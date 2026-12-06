@@ -21,13 +21,21 @@ Future<void> main() async {
   try {
     await Firebase.initializeApp(options: AppConfig.firebase);
   } catch (_) {/* the app still works without push */}
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.white,
-    statusBarIconBrightness: Brightness.dark,
-    systemNavigationBarColor: Colors.white,
-    systemNavigationBarIconBrightness: Brightness.dark,
-  ));
+  _systemBars(false);
   runApp(const GoKonekApp());
+}
+
+/// Follows gokonek.com's own Night Mode, so the app's bars match the page.
+final darkMode = ValueNotifier<bool>(false);
+const _nightBg = Color(0xFF16181C);
+
+void _systemBars(bool dark) {
+  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+    statusBarColor: dark ? _nightBg : Colors.white,
+    statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+    systemNavigationBarColor: dark ? _nightBg : Colors.white,
+    systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+  ));
 }
 
 class GoKonekApp extends StatelessWidget {
@@ -35,14 +43,23 @@ class GoKonekApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: AppConfig.appName,
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: AppConfig.brand, primary: AppConfig.brand),
-        useMaterial3: true,
+    return ValueListenableBuilder<bool>(
+      valueListenable: darkMode,
+      builder: (context, dark, _) => MaterialApp(
+        title: AppConfig.appName,
+        debugShowCheckedModeBanner: false,
+        themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: AppConfig.brand, primary: AppConfig.brand),
+          useMaterial3: true,
+        ),
+        darkTheme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: AppConfig.brand, brightness: Brightness.dark, primary: const Color(0xFFE04A6E), surface: _nightBg),
+          scaffoldBackgroundColor: _nightBg,
+          useMaterial3: true,
+        ),
+        home: const Shell(),
       ),
-      home: const Shell(),
     );
   }
 }
@@ -198,6 +215,20 @@ class _ShellState extends State<Shell> {
     _open(url);
   }
 
+  /// Switches gokonek.com's own Night Mode (saved on the member's account), the app follows the page.
+  Future<void> _toggleDark() async {
+    final want = !darkMode.value;
+    darkMode.value = want; // feel instant
+    _systemBars(want);
+    await _web?.evaluateJavascript(source: WebTweaks.toggleNight(want));
+  }
+
+  void _onTheme(bool dark) {
+    if (dark == darkMode.value) return;
+    darkMode.value = dark;
+    _systemBars(dark);
+  }
+
   Future<void> _open(String url) async {
     setState(() => _offline = false);
     await _web?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
@@ -304,14 +335,35 @@ class _ShellState extends State<Shell> {
           for (final l in links)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(l.icon, color: AppConfig.ink),
+              leading: Icon(l.icon),
               title: Text(l.label, style: const TextStyle(fontWeight: FontWeight.w600)),
-              trailing: const Icon(Icons.chevron_right, color: Colors.black38),
+              trailing: const Icon(Icons.chevron_right, size: 20),
               onTap: () {
                 Navigator.pop(ctx);
                 _open(l.url);
               },
             ),
+          if (!links.any((l) => l.url.contains('/settings')))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Settings', style: TextStyle(fontWeight: FontWeight.w600)),
+              trailing: const Icon(Icons.chevron_right, size: 20),
+              onTap: () {
+                Navigator.pop(ctx);
+                _open('${AppConfig.site}/settings');
+              },
+            ),
+          ValueListenableBuilder<bool>(
+            valueListenable: darkMode,
+            builder: (_, dark, __) => SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: Icon(dark ? Icons.dark_mode : Icons.dark_mode_outlined),
+              title: const Text('Dark mode', style: TextStyle(fontWeight: FontWeight.w600)),
+              value: dark,
+              onChanged: (_) => _toggleDark(),
+            ),
+          ),
           const Divider(),
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -377,7 +429,7 @@ class _ShellState extends State<Shell> {
         if (!didPop) _onBack();
       },
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         body: SafeArea(
           bottom: false,
           child: Stack(children: [
@@ -408,6 +460,9 @@ class _ShellState extends State<Shell> {
               onWebViewCreated: (c) {
                 _web = c;
                 if (_pendingPush != null) { final p = _pendingPush!; _pendingPush = null; Future.delayed(const Duration(milliseconds: 600), () => _open(p)); }
+                c.addJavaScriptHandler(handlerName: 'gkTheme', callback: (args) {
+                  if (args.isNotEmpty) _onTheme(args[0] == true);
+                });
                 c.addJavaScriptHandler(handlerName: 'gkUser', callback: (args) {
                   if (args.isNotEmpty && args[0] is Map) _onUser(args[0] as Map);
                 });
@@ -495,7 +550,7 @@ class _ShellState extends State<Shell> {
         bottomNavigationBar: _immersive ? null : NavigationBar(
           selectedIndex: _tab < 0 ? 0 : _tab,
           height: 64,
-          backgroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           indicatorColor: _tab < 0 ? Colors.transparent : AppConfig.brand.withValues(alpha: .12),
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           onDestinationSelected: (i) {
@@ -506,8 +561,8 @@ class _ShellState extends State<Shell> {
             _open(tabs[t].url);
           },
           destinations: [
-            NavigationDestination(icon: Icon(tabs[0].icon, color: _tab < 0 ? Colors.black87 : null), selectedIcon: Icon(tabs[0].iconOn, color: _tab < 0 ? Colors.black87 : AppConfig.brand), label: tabs[0].label),
-            NavigationDestination(icon: Icon(tabs[1].icon), selectedIcon: Icon(tabs[1].iconOn, color: AppConfig.brand), label: tabs[1].label),
+            NavigationDestination(icon: Icon(tabs[0].icon, color: _tab < 0 ? Theme.of(context).colorScheme.onSurface : null), selectedIcon: Icon(tabs[0].iconOn, color: _tab < 0 ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.primary), label: tabs[0].label),
+            NavigationDestination(icon: Icon(tabs[1].icon), selectedIcon: Icon(tabs[1].iconOn, color: Theme.of(context).colorScheme.primary), label: tabs[1].label),
             NavigationDestination(
               icon: Container(
                 width: 46, height: 34,
@@ -516,7 +571,7 @@ class _ShellState extends State<Shell> {
               ),
               label: 'Create',
             ),
-            NavigationDestination(icon: Icon(tabs[2].icon), selectedIcon: Icon(tabs[2].iconOn, color: AppConfig.brand), label: tabs[2].label),
+            NavigationDestination(icon: Icon(tabs[2].icon), selectedIcon: Icon(tabs[2].iconOn, color: Theme.of(context).colorScheme.primary), label: tabs[2].label),
             const NavigationDestination(icon: Icon(Icons.menu), label: 'Menu'),
           ],
         ),
@@ -532,7 +587,7 @@ class _OfflineScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       alignment: Alignment.center,
       padding: const EdgeInsets.all(32),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -540,7 +595,7 @@ class _OfflineScreen extends StatelessWidget {
         const SizedBox(height: 16),
         const Text('No internet connection', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        const Text('Check your Wi-Fi or mobile data, then try again.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+        const Text('Check your Wi-Fi or mobile data, then try again.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
         const SizedBox(height: 20),
         FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('Try again')),
       ]),

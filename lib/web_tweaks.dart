@@ -36,6 +36,14 @@ body { padding-bottom: 0 !important; -webkit-tap-highlight-color: transparent; }
     var signedIn = !!document.querySelector('.footer-bottom-bar') || !!document.querySelector('[href*="/signout"]');
     if (window.flutter_inappwebview) window.flutter_inappwebview.callHandler('gkMenu', {links: links, signedIn: signedIn});
   } catch (e) {}
+  /* the page's Night Mode, so the app's bars match (and follow later switches) */
+  try {
+    var b = document.body, send = function(){
+      if (window.flutter_inappwebview) window.flutter_inappwebview.callHandler('gkTheme', b.classList.contains('night-mode'));
+    };
+    send();
+    if (!window.__gkThemeObs) { window.__gkThemeObs = new MutationObserver(send); window.__gkThemeObs.observe(b, {attributes: true, attributeFilter: ['class']}); }
+  } catch (e) {}
   /* who is signed in, for push notifications (same cookies as the page) */
   try {
     if (/(^|\\.)gokonek\\.com\$/.test(location.hostname) && !window.__gkMe) {
@@ -55,6 +63,17 @@ body { padding-bottom: 0 !important; -webkit-tap-highlight-color: transparent; }
   if (e) { e.click(); return true; }
   return false;
 })(${_q(dataUrl)});
+''';
+
+  /// Uses gokonek.com's own Night Mode switch (it saves the choice); falls back to this page only.
+  static String toggleNight(bool on) => '''
+(function(on){
+  var b = document.body; if (!b) return;
+  if (b.classList.contains('night-mode') === on) return;
+  var e = document.querySelector('.js_theme-mode');
+  if (e) { e.click(); return; }
+  b.classList.toggle('night-mode', on);
+})($on);
 ''';
 
   static String _q(String s) => "'${s.replaceAll(r'\', r'\\').replaceAll("'", r"\'")}'";

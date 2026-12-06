@@ -47,6 +47,8 @@ jobs:
         run: |
           curl -fsSL -o assets/icon.png "https://gokonek-media.b-cdn.net/uploads/photos/2026/10/sngine_dd9f3d15c3cdb5d85f01d52835654f92.png" || cp tool/icon-fallback.png assets/icon.png
           file assets/icon.png
+          pip install --quiet pillow || pip install --quiet --break-system-packages pillow
+          python3 tool/make_icons.py
 
       - name: Packages, icon and splash
         run: |
