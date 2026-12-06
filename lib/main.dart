@@ -198,7 +198,7 @@ class _ShellState extends State<Shell> {
               onReceivedError: (c, req, err) {
                 _refresh.endRefreshing();
                 if (req.isForMainFrame ?? false) {
-                  const offlineTypes = [
+                  final offlineTypes = [
                     WebResourceErrorType.HOST_LOOKUP,
                     WebResourceErrorType.CANNOT_CONNECT_TO_HOST,
                     WebResourceErrorType.NOT_CONNECTED_TO_INTERNET,
