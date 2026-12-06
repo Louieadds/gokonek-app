@@ -118,3 +118,12 @@ jobs:
         with:
           name: emulator-shots
           path: shots/
+      - name: Keep the screenshots where they can be fetched
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat shots/report.txt || true
+          (cd shots && zip -q -r ../emulator-shots.zip .)
+          gh release view emulator -R ${{ github.repository }} >/dev/null 2>&1 || gh release create emulator -R ${{ github.repository }} --prerelease --latest=false --title "Virtual phone screenshots (not an app download)" --notes "Screenshots from the automatic test on a virtual Android phone."
+          gh release upload emulator emulator-shots.zip --clobber -R ${{ github.repository }}
