@@ -31,8 +31,8 @@ class AppTab {
 
 const tabs = <AppTab>[
   AppTab('Home', Icons.home_outlined, Icons.home, '${AppConfig.site}/', []),
-  AppTab('GoAuto', Icons.directions_car_outlined, Icons.directions_car, '${AppConfig.site}/goauto/', ['/goauto']),
-  AppTab('GoProperty', Icons.apartment_outlined, Icons.apartment, '${AppConfig.site}/goproperty/', ['/goproperty']),
+  AppTab('Reels', Icons.slow_motion_video_outlined, Icons.slow_motion_video, '${AppConfig.site}/reels', ['/reels']),
+  // index 2 is the Create (+) button, index 4 is Menu
   AppTab('Messages', Icons.chat_bubble_outline, Icons.chat_bubble, '${AppConfig.site}/messages', ['/messages']),
 ];
 
@@ -43,11 +43,47 @@ class MenuLink {
   const MenuLink(this.label, this.icon, this.url);
 }
 
+class Module {
+  final String label;
+  final IconData icon;
+  final String url;
+  final Color color;
+  const Module(this.label, this.icon, this.url, this.color);
+}
+
+const modules = <Module>[
+  Module('GoAuto', Icons.directions_car_filled, '${AppConfig.site}/goauto/', Color(0xFF8E1230)),
+  Module('GoProperty', Icons.apartment, '${AppConfig.site}/goproperty/', Color(0xFF1D4F91)),
+  Module('GoBusiness', Icons.storefront, '${AppConfig.site}/gobusiness', Color(0xFF0E7A43)),
+  Module('AgarwoodHub', Icons.park, '${AppConfig.site}/agarwood', Color(0xFF6B4F2A)),
+];
+
+/// What the Create (+) button offers. `modal` opens gokonek.com's own create window; `url` opens a page.
+class CreateItem {
+  final String label;
+  final IconData icon;
+  final String? modal;
+  final String? url;
+  const CreateItem(this.label, this.icon, {this.modal, this.url});
+}
+
+const createItems = <CreateItem>[
+  CreateItem('Post', Icons.edit_note, modal: 'posts/publisher.php'),
+  CreateItem('Story', Icons.amp_stories_outlined, modal: 'posts/story.php?do=create'),
+  CreateItem('Live', Icons.videocam_outlined, url: '${AppConfig.site}/live'),
+  CreateItem('Product', Icons.sell_outlined, modal: 'posts/product.php?do=create'),
+  CreateItem('Sell a vehicle', Icons.directions_car_outlined, url: '${AppConfig.site}/goauto/post'),
+  CreateItem('Blog', Icons.article_outlined, url: '${AppConfig.site}/blogs/new'),
+  CreateItem('Ads', Icons.campaign_outlined, url: '${AppConfig.site}/ads/new'),
+  CreateItem('Page', Icons.flag_outlined, modal: 'modules/add.php?type=page'),
+  CreateItem('Group', Icons.groups_outlined, modal: 'modules/add.php?type=group'),
+  CreateItem('Event', Icons.event_outlined, modal: 'modules/add.php?type=event'),
+];
+
+/// Shown in Menu when the page has not sent the member's own menu yet.
 const menuLinks = <MenuLink>[
-  MenuLink('GoBusiness', Icons.storefront_outlined, '${AppConfig.site}/gobusiness'),
-  MenuLink('AgarwoodHub', Icons.park_outlined, '${AppConfig.site}/agarwood'),
-  MenuLink('Search', Icons.search, '${AppConfig.site}/search/'),
-  MenuLink('Live', Icons.videocam_outlined, '${AppConfig.site}/live'),
+  MenuLink('Search', Icons.search, '${AppConfig.site}/search'),
   MenuLink('Friend requests', Icons.group_add_outlined, '${AppConfig.site}/people/friend_requests'),
+  MenuLink('Wallet', Icons.account_balance_wallet_outlined, '${AppConfig.site}/wallet'),
   MenuLink('Settings', Icons.settings_outlined, '${AppConfig.site}/settings'),
 ];

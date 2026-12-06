@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -11,6 +12,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'config.dart';
+import 'web_tweaks.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,6 +58,12 @@ class _ShellState extends State<Shell> {
   final _links = AppLinks();
   StreamSubscription<Uri>? _linkSub;
   String? _pendingCode;
+  String? _pendingModal;          // a create window to open once the home page has loaded
+  List<MenuLink> _memberMenu = [];  // the member's own gokonek.com menu, sent by the page
+  bool _signedIn = false;
+
+  /// tabs[] index -> bottom bar index (2 is Create, 4 is Menu)
+  static const _barOf = [0, 1, 3];
 
   @override
   void initState() {
@@ -115,9 +123,10 @@ class _ShellState extends State<Shell> {
 
   void _syncTab(Uri? u) {
     if (u == null || !_inside(u)) return;
-    var i = 0; // Home unless a module matches
+    var i = -1; // nothing lit for module pages; Home for the feed
+    if (u.path == '/' || u.path.isEmpty) i = 0;
     for (var t = 0; t < tabs.length; t++) {
-      if (tabs[t].match.any((p) => u.path.startsWith(p))) i = t;
+      if (tabs[t].match.any((p) => u.path.startsWith(p))) i = _barOf[t];
     }
     if (i != _tab) setState(() => _tab = i);
   }
@@ -130,7 +139,7 @@ class _ShellState extends State<Shell> {
   void _retry() async {
     setState(() => _offline = false);
     final cur = await _web?.getUrl();
-    await _web?.loadUrl(urlRequest: URLRequest(url: cur ?? WebUri(tabs[_tab].url)));
+    await _web?.loadUrl(urlRequest: URLRequest(url: cur ?? WebUri(tabs[0].url)));
   }
 
   Future<void> _external(Uri u) async {
@@ -155,23 +164,90 @@ class _ShellState extends State<Shell> {
     SystemNavigator.pop();
   }
 
-  void _menu() {
+  Future<void> _create(CreateItem it) async {
+    if (it.url != null) return _open(it.url!);
+    final ok = await _web?.evaluateJavascript(source: WebTweaks.openModal(it.modal!));
+    if (ok != true) {
+      // not on a gokonek.com page with the create windows (for example GoAuto): open the feed first
+      _pendingModal = it.modal;
+      await _open(tabs[0].url);
+    }
+  }
+
+  void _createSheet() {
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final m in menuLinks)
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Create', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            GridView.count(
+              crossAxisCount: 4,
+              shrinkWrap: true,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                for (final it in createItems)
+                  _Tile(icon: it.icon, label: it.label, color: AppConfig.brand, onTap: () {
+                    Navigator.pop(ctx);
+                    _create(it);
+                  }),
+              ],
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  void _menu() {
+    final links = _memberMenu.isNotEmpty ? _memberMenu : menuLinks;
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: .75,
+        maxChildSize: .95,
+        builder: (ctx, scroll) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+          const Text('GoKonek services', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 10),
+          GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              for (final m in modules)
+                _Tile(icon: m.icon, label: m.label, color: m.color, onTap: () {
+                  Navigator.pop(ctx);
+                  _open(m.url);
+                }),
+            ],
+          ),
+          const SizedBox(height: 18),
+          const Text('My account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          for (final l in links)
             ListTile(
-              leading: Icon(m.icon, color: AppConfig.ink),
-              title: Text(m.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(l.icon, color: AppConfig.ink),
+              title: Text(l.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+              trailing: const Icon(Icons.chevron_right, color: Colors.black38),
               onTap: () {
                 Navigator.pop(ctx);
-                _open(m.url);
+                _open(l.url);
               },
             ),
-          const Divider(height: 1),
+          const Divider(),
           ListTile(
+            contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.refresh),
             title: const Text('Reload page'),
             onTap: () {
@@ -180,6 +256,7 @@ class _ShellState extends State<Shell> {
             },
           ),
           ListTile(
+            contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.open_in_browser),
             title: const Text('Open this page in the browser'),
             onTap: () async {
@@ -188,10 +265,41 @@ class _ShellState extends State<Shell> {
               if (u != null) _external(u);
             },
           ),
-          const SizedBox(height: 8),
+          if (_signedIn)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.logout, color: Colors.redAccent),
+              title: const Text('Sign out', style: TextStyle(color: Colors.redAccent)),
+              onTap: () {
+                Navigator.pop(ctx);
+                _open('${AppConfig.site}/signout');
+              },
+            ),
         ]),
       ),
     );
+  }
+
+  static IconData _iconFor(String label) {
+    final l = label.toLowerCase();
+    if (l.contains('wallet')) return Icons.account_balance_wallet_outlined;
+    if (l.contains('pro') || l.contains('package')) return Icons.workspace_premium_outlined;
+    if (l.contains('studio') || l.contains('statistic')) return Icons.insights_outlined;
+    if (l.contains('support')) return Icons.support_agent;
+    if (l.contains('service')) return Icons.handyman_outlined;
+    if (l.contains('badge')) return Icons.verified_outlined;
+    if (l.contains('setting')) return Icons.settings_outlined;
+    if (l.contains('admin')) return Icons.admin_panel_settings_outlined;
+    if (l.contains('saved') || l.contains('bookmark')) return Icons.bookmark_border;
+    if (l.contains('friend') || l.contains('people')) return Icons.group_outlined;
+    if (l.contains('market') || l.contains('product')) return Icons.shopping_bag_outlined;
+    if (l.contains('page')) return Icons.flag_outlined;
+    if (l.contains('group')) return Icons.groups_outlined;
+    if (l.contains('event')) return Icons.event_outlined;
+    if (l.contains('blog')) return Icons.article_outlined;
+    if (l.contains('game')) return Icons.sports_esports_outlined;
+    if (l.contains('night') || l.contains('dark')) return Icons.dark_mode_outlined;
+    return Icons.person_outline;
   }
 
   @override
@@ -208,6 +316,10 @@ class _ShellState extends State<Shell> {
           child: Stack(children: [
             InAppWebView(
               initialUrlRequest: URLRequest(url: WebUri(tabs[0].url)),
+              initialUserScripts: UnmodifiableListView<UserScript>([
+                UserScript(source: WebTweaks.atStart, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START),
+                UserScript(source: WebTweaks.atEnd, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END),
+              ]),
               pullToRefreshController: _refresh,
               initialSettings: InAppWebViewSettings(
                 applicationNameForUserAgent: AppConfig.userAgentTag,
@@ -228,6 +340,18 @@ class _ShellState extends State<Shell> {
               ),
               onWebViewCreated: (c) {
                 _web = c;
+                c.addJavaScriptHandler(handlerName: 'gkMenu', callback: (args) {
+                  if (args.isEmpty || args[0] is! Map) return;
+                  final m = args[0] as Map;
+                  final list = <MenuLink>[];
+                  for (final x in (m['links'] as List? ?? [])) {
+                    if (x is Map && x['label'] is String && x['url'] is String) list.add(MenuLink(x['label'], _iconFor(x['label']), x['url']));
+                  }
+                  setState(() {
+                    if (list.isNotEmpty) _memberMenu = list;
+                    _signedIn = m['signedIn'] == true;
+                  });
+                });
                 final code = _pendingCode;
                 if (code != null) {
                   _pendingCode = null;
@@ -238,6 +362,11 @@ class _ShellState extends State<Shell> {
               onLoadStop: (c, url) async {
                 _refresh.endRefreshing();
                 _syncTab(url);
+                final modal = _pendingModal;
+                if (modal != null) {
+                  _pendingModal = null;
+                  await c.evaluateJavascript(source: WebTweaks.openModal(modal));
+                }
               },
               onUpdateVisitedHistory: (c, url, _) => _syncTab(url),
               onProgressChanged: (c, p) {
@@ -291,21 +420,30 @@ class _ShellState extends State<Shell> {
           ]),
         ),
         bottomNavigationBar: NavigationBar(
-          selectedIndex: _tab,
+          selectedIndex: _tab < 0 ? 0 : _tab,
           height: 64,
           backgroundColor: Colors.white,
-          indicatorColor: AppConfig.brand.withValues(alpha: .12),
+          indicatorColor: _tab < 0 ? Colors.transparent : AppConfig.brand.withValues(alpha: .12),
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           onDestinationSelected: (i) {
-            if (i == tabs.length) {
-              _menu();
-              return;
-            }
+            if (i == 2) return _createSheet();
+            if (i == 4) return _menu();
+            final t = _barOf.indexOf(i);
             setState(() => _tab = i);
-            _open(tabs[i].url);
+            _open(tabs[t].url);
           },
           destinations: [
-            for (final t in tabs) NavigationDestination(icon: Icon(t.icon), selectedIcon: Icon(t.iconOn, color: AppConfig.brand), label: t.label),
+            NavigationDestination(icon: Icon(tabs[0].icon, color: _tab < 0 ? Colors.black87 : null), selectedIcon: Icon(tabs[0].iconOn, color: _tab < 0 ? Colors.black87 : AppConfig.brand), label: tabs[0].label),
+            NavigationDestination(icon: Icon(tabs[1].icon), selectedIcon: Icon(tabs[1].iconOn, color: AppConfig.brand), label: tabs[1].label),
+            NavigationDestination(
+              icon: Container(
+                width: 46, height: 34,
+                decoration: BoxDecoration(color: AppConfig.brand, borderRadius: BorderRadius.circular(12)),
+                child: const Icon(Icons.add, color: Colors.white, size: 26),
+              ),
+              label: 'Create',
+            ),
+            NavigationDestination(icon: Icon(tabs[2].icon), selectedIcon: Icon(tabs[2].iconOn, color: AppConfig.brand), label: tabs[2].label),
             const NavigationDestination(icon: Icon(Icons.menu), label: 'Menu'),
           ],
         ),
@@ -332,6 +470,31 @@ class _OfflineScreen extends StatelessWidget {
         const Text('Check your Wi-Fi or mobile data, then try again.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
         const SizedBox(height: 20),
         FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+      ]),
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  const _Tile({required this.icon, required this.label, required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Container(
+          width: 48, height: 48,
+          decoration: BoxDecoration(color: color.withValues(alpha: .1), borderRadius: BorderRadius.circular(14)),
+          child: Icon(icon, color: color, size: 26),
+        ),
+        const SizedBox(height: 6),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
       ]),
     );
   }

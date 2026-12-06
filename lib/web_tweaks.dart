@@ -1,0 +1,52 @@
+/// Small changes the app makes to gokonek.com pages so they feel like an app, not a browser.
+/// Nothing on the website changes for people using a normal browser.
+class WebTweaks {
+  /// Hidden inside the app because the app has its own bottom menu.
+  static const hideCss = '''
+.footer-bottom-bar,            /* gokonek.com (Sngine) mobile bottom bar */
+.ga-bnav,                      /* GoAuto bottom bar */
+.ag-mobile-dock,               /* AgarwoodHub bottom bar */
+.gp-bnav, .gb-bnav,            /* GoProperty / GoBusiness bottom bars, if present */
+header.ga > div:first-child    /* GoAuto "gokonek.com home" strip */
+{ display: none !important; }
+body { padding-bottom: 0 !important; -webkit-tap-highlight-color: transparent; }
+.ga-foot { padding-bottom: 20px !important; }
+''';
+
+  /// Runs at the start of every page: adds the CSS before anything is drawn (no flash of the website menus).
+  static const atStart = '''
+(function(){
+  if (window.__gkStyle) return; window.__gkStyle = 1;
+  var s = document.createElement('style'); s.id = 'gk-app-style'; s.textContent = `$hideCss`;
+  (document.head || document.documentElement).appendChild(s);
+})();
+''';
+
+  /// Runs when the page is ready: sends the member's own gokonek.com menu (profile, wallet, ...) to the app.
+  static const atEnd = '''
+(function(){
+  try {
+    var links = [];
+    document.querySelectorAll('.footer-bottom-bar .dropdown-menu a[href]').forEach(function(a){
+      var h = a.getAttribute('href') || '';
+      var t = (a.textContent || '').replace(/\\s+/g, ' ').trim();
+      if (!t || h === '#' || h.indexOf('javascript') === 0 || h.indexOf('signout') > -1) return;
+      links.push({label: t.slice(0, 40), url: a.href});
+    });
+    var signedIn = !!document.querySelector('.footer-bottom-bar') || !!document.querySelector('[href*="/signout"]');
+    if (window.flutter_inappwebview) window.flutter_inappwebview.callHandler('gkMenu', {links: links, signedIn: signedIn});
+  } catch (e) {}
+})();
+''';
+
+  /// Opens one of gokonek.com's own "create" windows (post, story, product...) that the website menu would open.
+  static String openModal(String dataUrl) => '''
+(function(u){
+  var e = document.querySelector('.footer-bottom-bar [data-url="' + u + '"]') || document.querySelector('[data-url="' + u + '"]');
+  if (e) { e.click(); return true; }
+  return false;
+})(${_q(dataUrl)});
+''';
+
+  static String _q(String s) => "'${s.replaceAll(r'\', r'\\').replaceAll("'", r"\'")}'";
+}
