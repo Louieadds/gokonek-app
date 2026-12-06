@@ -7,6 +7,9 @@ log() { echo "$*" | tee -a shots/report.txt; }
 quiet() { adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1; }
 shot() { quiet; sleep 1; adb exec-out screencap -p > "shots/$1.png"; log "shot $1"; }
 
+log "android $(adb shell getprop ro.build.version.release) sdk $(adb shell getprop ro.build.version.sdk) abi $(adb shell getprop ro.product.cpu.abi)"
+out=$(adb install gokonek-beta.apk 2>&1); log "fresh install of this build: $out"
+adb uninstall $P >/dev/null 2>&1
 if [ -f old.apk ]; then
   adb install old.apk >/dev/null 2>&1 && log "old build installed: $(adb shell dumpsys package $P | grep -m1 versionCode | xargs)" || log "old build: install FAILED"
 fi
