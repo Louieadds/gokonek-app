@@ -44,6 +44,8 @@ jobs:
       - name: Packages, icon and splash
         run: |
           flutter pub get
+          # older plugins still ask for the retired 'proguard-android.txt'; newer Android build tools refuse it
+          find ~/.pub-cache/hosted -path '*/android/build.gradle*' -exec sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" {} +
           dart run flutter_launcher_icons
           dart run flutter_native_splash:create
 
