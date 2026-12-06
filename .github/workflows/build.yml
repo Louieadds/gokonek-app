@@ -34,14 +34,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: gokonek-test-signing-key-v1
+          key: gokonek-beta-signing-key-v1
 
       - name: Create the Android project files
         run: |
           flutter --version
           flutter create --org com.gokonek --project-name gokonek_app --platforms android .
           rm -rf test
-          python3 tool/patch_android.py com.gokonek.apptest "GoKonek Test"
+          python3 tool/patch_android.py com.gokonek.beta "GoKonek Beta"
 
       - name: App icon from gokonek.com
         run: |
@@ -59,21 +59,21 @@ jobs:
       - name: Build APK
         run: |
           flutter build apk --release --build-number ${{ github.run_number }}
-          cp build/app/outputs/flutter-apk/app-release.apk gokonek-test.apk
-          ls -la gokonek-test.apk
+          cp build/app/outputs/flutter-apk/app-release.apk gokonek-beta.apk
+          ls -la gokonek-beta.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: gokonek-test-apk
-          path: gokonek-test.apk
+          name: gokonek-beta.apk
+          path: gokonek-beta.apk
 
       - name: Publish as a download (Releases)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: test-${{ github.run_number }}
-          name: GoKonek Test build ${{ github.run_number }}
+          name: GoKonek Beta build ${{ github.run_number }}
           body: |
             Test build ${{ github.run_number }} (${{ github.sha }}).
-            On your phone, open https://github.com/${{ github.repository }}/releases/latest/download/gokonek-test.apk and install it.
-          files: gokonek-test.apk
+            On your phone, open https://github.com/${{ github.repository }}/releases/latest/download/gokonek-beta.apk and install it.
+          files: gokonek-beta.apk
           make_latest: true
