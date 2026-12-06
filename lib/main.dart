@@ -88,6 +88,8 @@ class _ShellState extends State<Shell> {
   String? _pushUser;
   String? _pushToken;
   String? _pendingPush;
+  OverlayEntry? _banner;
+  Timer? _bannerTimer;
 
   /// Pages that scroll inside themselves; pull-to-refresh would steal their swipes.
   static const _noPullPaths = ['/reels', '/messages', '/live', '/stories', '/watch'];
@@ -173,14 +175,14 @@ class _ShellState extends State<Shell> {
       final fm = FirebaseMessaging.instance;
       FirebaseMessaging.onMessageOpenedApp.listen((m) => _openPush(m.data['url']));
       fm.getInitialMessage().then((m) { if (m != null) _openPush(m.data['url']); });
-      FirebaseMessaging.onMessage.listen((m) {
+      FirebaseMessaging.onMessage.listen((m) async {
         final n = m.notification;
         if (n == null || !mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text([n.title, n.body].where((e) => (e ?? '').isNotEmpty).join('\n')),
-          duration: const Duration(seconds: 5),
-          action: SnackBarAction(label: 'Open', onPressed: () => _openPush(m.data['url'])),
-        ));
+        // already looking at that chat or page: no banner needed
+        final here = (await _web?.getUrl())?.toString() ?? '';
+        final url = (m.data['url'] ?? '').toString();
+        if (url.isNotEmpty && here.split('#').first == url) return;
+        _showTopBanner(n.title ?? '', n.body ?? '', url);
       });
       fm.onTokenRefresh.listen((t) { _pushToken = t; if (_pushUser != null) _sendToken('token', t); });
     }
@@ -198,6 +200,62 @@ class _ShellState extends State<Shell> {
       _pushUser = null;
       if (_pushToken != null) _sendToken('forget', _pushToken!);
     }
+  }
+
+
+  /// A message that arrives while the app is open: a small card at the top (like Messenger), never over the chat box.
+  void _showTopBanner(String title, String body, String url) {
+    _hideTopBanner();
+    final overlay = Overlay.maybeOf(context);
+    if (overlay == null) return;
+    final cs = Theme.of(context).colorScheme;
+    _banner = OverlayEntry(builder: (ctx) => Positioned(
+      left: 10, right: 10, top: MediaQuery.of(ctx).padding.top + 8,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: -1, end: 0),
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        builder: (_, v, child) => Transform.translate(offset: Offset(0, v * 90), child: child),
+        child: Dismissible(
+          key: const ValueKey('gk-banner'),
+          direction: DismissDirection.up,
+          onDismissed: (_) => _hideTopBanner(),
+          child: Material(
+            elevation: 8,
+            borderRadius: BorderRadius.circular(16),
+            color: cs.surfaceContainerHigh,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () { _hideTopBanner(); _openPush(url); },
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+                child: Row(children: [
+                  Container(
+                    width: 36, height: 36,
+                    decoration: BoxDecoration(color: AppConfig.brand.withValues(alpha: .12), shape: BoxShape.circle),
+                    child: const Icon(Icons.notifications_active_outlined, color: AppConfig.brand, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    if (title.isNotEmpty) Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                    if (body.isNotEmpty) Text(body, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+                  ])),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    overlay.insert(_banner!);
+    _bannerTimer = Timer(const Duration(seconds: 4), _hideTopBanner);
+  }
+
+  void _hideTopBanner() {
+    _bannerTimer?.cancel();
+    _bannerTimer = null;
+    _banner?.remove();
+    _banner = null;
   }
 
   /// Tell gokonek.com which phone belongs to the signed-in member (same cookies as the page).
