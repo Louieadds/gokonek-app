@@ -11,6 +11,10 @@ class AppConfig {
   /// Added to the browser user agent so the website can tell it is running in the app.
   static const userAgentTag = 'GoKonekApp/1.0';
 
+  /// Social sign-in (Google, Facebook...) runs in the phone's browser through this page, then comes back with a one-time code.
+  static const appLoginPage = '$site/app-login.php';
+  static const deepLinkScheme = 'gokonekapp';
+
   static const brand = Color(0xFF8E1230);
   static const ink = Color(0xFF16141B);
 }

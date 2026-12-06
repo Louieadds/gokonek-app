@@ -39,11 +39,26 @@ queries = '''
         <intent><action android:name="android.intent.action.SENDTO"/><data android:scheme="sms"/></intent>
         <intent><action android:name="android.media.action.IMAGE_CAPTURE"/></intent>
         <intent><action android:name="android.intent.action.GET_CONTENT"/><data android:mimeType="*/*"/></intent>
+        <intent><action android:name="android.intent.action.PROCESS_TEXT"/><data android:mimeType="text/plain"/></intent>
     </queries>
 '''
 if '<queries>' in s:
     s = re.sub(r'\s*<queries>.*?</queries>\s*', queries, s, flags=re.S)
 else:
     s = s.replace('</manifest>', queries + '</manifest>')
+# deep link back from social sign-in: gokonekapp://login
+link = '''
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="gokonekapp" android:host="login"/>
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
+'''
+if 'gokonekapp' not in s:
+    i = s.find('</activity>')
+    s = s[:i] + link + '        ' + s[i:]
+s = re.sub(r'android:launchMode="[^"]*"', 'android:launchMode="singleTask"', s, count=1)
 m.write_text(s)
 print('patched', m)

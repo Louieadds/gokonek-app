@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:app_links/app_links.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -49,6 +53,9 @@ class _ShellState extends State<Shell> {
   bool _offline = false;
   int _tab = 0;
   DateTime? _lastBack;
+  final _links = AppLinks();
+  StreamSubscription<Uri>? _linkSub;
+  String? _pendingCode;
 
   @override
   void initState() {
@@ -57,6 +64,9 @@ class _ShellState extends State<Shell> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await [Permission.camera, Permission.photos].request();
     });
+    // Coming back from social sign-in in the browser: gokonekapp://login?t=CODE
+    _linkSub = _links.uriLinkStream.listen(_onDeepLink);
+    _links.getInitialLink().then((u) { if (u != null) _onDeepLink(u); });
     _refresh = PullToRefreshController(
       settings: PullToRefreshSettings(color: AppConfig.brand),
       onRefresh: () async {
@@ -67,6 +77,38 @@ class _ShellState extends State<Shell> {
         }
       },
     );
+  }
+
+  @override
+  void dispose() {
+    _linkSub?.cancel();
+    super.dispose();
+  }
+
+  void _onDeepLink(Uri u) {
+    if (u.scheme != AppConfig.deepLinkScheme || u.host != 'login') return;
+    final code = u.queryParameters['t'] ?? '';
+    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(code)) return;
+    if (_web == null) {
+      _pendingCode = code;
+    } else {
+      _finishSignIn(code);
+    }
+  }
+
+  /// Sends the one-time code as POST (never in a URL); the page sets the normal gokonek.com session and opens the home page.
+  Future<void> _finishSignIn(String code) async {
+    setState(() { _offline = false; _tab = 0; });
+    await _web?.postUrl(url: WebUri(AppConfig.appLoginPage), postData: Uint8List.fromList(utf8.encode('t=$code')));
+  }
+
+  /// gokonek.com/connect/google (or facebook...) cannot run inside the app, so it runs in the phone's browser.
+  Future<bool> _socialSignIn(Uri u) async {
+    final seg = u.pathSegments;
+    if (!_inside(u) || seg.length < 2 || seg[0] != 'connect') return false;
+    final provider = seg[1].replaceAll(RegExp(r'[^a-z]'), '');
+    await _external(Uri.parse('${AppConfig.appLoginPage}?p=$provider'));
+    return true;
   }
 
   bool _inside(Uri u) => (u.scheme == 'https' || u.scheme == 'http') && AppConfig.insideHosts.contains(u.host);
@@ -184,7 +226,14 @@ class _ShellState extends State<Shell> {
                 allowContentAccess: true,
                 useHybridComposition: true,
               ),
-              onWebViewCreated: (c) => _web = c,
+              onWebViewCreated: (c) {
+                _web = c;
+                final code = _pendingCode;
+                if (code != null) {
+                  _pendingCode = null;
+                  _finishSignIn(code);
+                }
+              },
               onLoadStart: (c, url) => _syncTab(url),
               onLoadStop: (c, url) async {
                 _refresh.endRefreshing();
@@ -212,6 +261,7 @@ class _ShellState extends State<Shell> {
                 final u = action.request.url;
                 if (u == null) return NavigationActionPolicy.ALLOW;
                 if (u.scheme == 'about' || u.scheme == 'data' || u.scheme == 'blob' || u.scheme == 'javascript') return NavigationActionPolicy.ALLOW;
+                if (await _socialSignIn(u)) return NavigationActionPolicy.CANCEL;
                 if (_inside(u)) return NavigationActionPolicy.ALLOW;
                 // tel:, mailto:, sms:, viber:, whatsapp:, maps and other websites open outside the app
                 await _external(u);
