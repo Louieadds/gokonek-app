@@ -587,9 +587,20 @@ class _ShellState extends State<Shell> {
               onPermissionRequest: (c, req) async {
                 final wantsCam = req.resources.contains(PermissionResourceType.CAMERA);
                 final wantsMic = req.resources.contains(PermissionResourceType.MICROPHONE);
-                if (wantsCam) await Permission.camera.request();
-                if (wantsMic) await Permission.microphone.request();
-                return PermissionResponse(resources: req.resources, action: PermissionResponseAction.GRANT);
+                final camOk = !wantsCam || (await Permission.camera.request()).isGranted;
+                final micOk = !wantsMic || (await Permission.microphone.request()).isGranted;
+                if ((!camOk || !micOk) && mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text('Allow ${!micOk ? 'the microphone' : ''}${!micOk && !camOk ? ' and ' : ''}${!camOk ? 'the camera' : ''} for GoKonek so the other person can hear and see you.'),
+                    duration: const Duration(seconds: 6),
+                    action: SnackBarAction(label: 'Settings', onPressed: () => openAppSettings()),
+                  ));
+                }
+                // only hand over what the phone really allowed, so the call does not run with a silent mic
+                final ok = req.resources.where((r) =>
+                    (r != PermissionResourceType.CAMERA || camOk) && (r != PermissionResourceType.MICROPHONE || micOk)).toList();
+                if (ok.isEmpty) return PermissionResponse(resources: req.resources, action: PermissionResponseAction.DENY);
+                return PermissionResponse(resources: ok, action: PermissionResponseAction.GRANT);
               },
               onDownloadStartRequest: (c, req) => _external(req.url),
               onEnterFullscreen: (c) => SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
