@@ -8,6 +8,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -61,6 +62,12 @@ class _ShellState extends State<Shell> {
   String? _pendingModal;          // a create window to open once the home page has loaded
   List<MenuLink> _memberMenu = [];  // the member's own gokonek.com menu, sent by the page
   bool _signedIn = false;
+  bool _immersive = false;          // Reels: full screen, no bottom menu, no pull-to-refresh
+  bool _pushReady = false;
+  String? _pushUser;
+
+  /// Pages that scroll inside themselves; pull-to-refresh would steal their swipes.
+  static const _noPullPaths = ['/reels', '/messages', '/live', '/stories', '/watch'];
 
   /// tabs[] index -> bottom bar index (2 is Create, 4 is Menu)
   static const _barOf = [0, 1, 3];
@@ -128,7 +135,32 @@ class _ShellState extends State<Shell> {
     for (var t = 0; t < tabs.length; t++) {
       if (tabs[t].match.any((p) => u.path.startsWith(p))) i = _barOf[t];
     }
-    if (i != _tab) setState(() => _tab = i);
+    final imm = u.path.startsWith('/reels');
+    if (i != _tab || imm != _immersive) setState(() { _tab = i; _immersive = imm; });
+    _refresh.setEnabled(!_noPullPaths.any((p) => u.path.startsWith(p)));
+  }
+
+  /// Push notifications: start OneSignal with the site's App ID and link this phone to the signed-in member.
+  void _onUser(Map j) {
+    final appId = (j['onesignal_app_id'] ?? '').toString();
+    final uid = j['user_id'];
+    if (appId.isEmpty) return;
+    if (!_pushReady) {
+      _pushReady = true;
+      OneSignal.initialize(appId);
+      OneSignal.Notifications.addClickListener((event) {
+        final url = event.notification.additionalData?['url'];
+        if (url is String && url.startsWith('https://')) _open(url);
+      });
+      OneSignal.Notifications.requestPermission(true);
+    }
+    if (uid != null && uid.toString() != _pushUser) {
+      _pushUser = uid.toString();
+      OneSignal.login(_pushUser!);
+    } else if (uid == null && _pushUser != null) {
+      _pushUser = null;
+      OneSignal.logout();
+    }
   }
 
   Future<void> _open(String url) async {
@@ -340,6 +372,9 @@ class _ShellState extends State<Shell> {
               ),
               onWebViewCreated: (c) {
                 _web = c;
+                c.addJavaScriptHandler(handlerName: 'gkUser', callback: (args) {
+                  if (args.isNotEmpty && args[0] is Map) _onUser(args[0] as Map);
+                });
                 c.addJavaScriptHandler(handlerName: 'gkMenu', callback: (args) {
                   if (args.isEmpty || args[0] is! Map) return;
                   final m = args[0] as Map;
@@ -408,6 +443,8 @@ class _ShellState extends State<Shell> {
                 return PermissionResponse(resources: req.resources, action: PermissionResponseAction.GRANT);
               },
               onDownloadStartRequest: (c, req) => _external(req.url),
+              onEnterFullscreen: (c) => SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+              onExitFullscreen: (c) => SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
             ),
             if (_progress < 1)
               Positioned(
@@ -419,7 +456,7 @@ class _ShellState extends State<Shell> {
             if (_offline) _OfflineScreen(onRetry: _retry),
           ]),
         ),
-        bottomNavigationBar: NavigationBar(
+        bottomNavigationBar: _immersive ? null : NavigationBar(
           selectedIndex: _tab < 0 ? 0 : _tab,
           height: 64,
           backgroundColor: Colors.white,

@@ -36,6 +36,15 @@ body { padding-bottom: 0 !important; -webkit-tap-highlight-color: transparent; }
     var signedIn = !!document.querySelector('.footer-bottom-bar') || !!document.querySelector('[href*="/signout"]');
     if (window.flutter_inappwebview) window.flutter_inappwebview.callHandler('gkMenu', {links: links, signedIn: signedIn});
   } catch (e) {}
+  /* who is signed in, for push notifications (same cookies as the page) */
+  try {
+    if (/(^|\\.)gokonek\\.com\$/.test(location.hostname) && !window.__gkMe) {
+      window.__gkMe = 1;
+      fetch('/gkapp/app.php?me=1', {credentials: 'same-origin'}).then(function(r){ return r.json(); }).then(function(j){
+        if (window.flutter_inappwebview) window.flutter_inappwebview.callHandler('gkUser', j);
+      }).catch(function(){});
+    }
+  } catch (e) {}
 })();
 ''';
 
