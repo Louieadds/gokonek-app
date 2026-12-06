@@ -1,0 +1,49 @@
+"""Run after `flutter create`: sets the app id, name, permissions and minimum Android version.
+
+Usage: python3 tool/patch_android.py <applicationId> "<App label>"
+"""
+import pathlib, re, sys
+
+app_id = sys.argv[1] if len(sys.argv) > 1 else 'com.gokonek.apptest'
+label = sys.argv[2] if len(sys.argv) > 2 else 'GoKonek Test'
+root = pathlib.Path(__file__).resolve().parent.parent / 'android' / 'app'
+
+# build.gradle(.kts): applicationId and minSdk
+for name in ('build.gradle.kts', 'build.gradle'):
+    f = root / name
+    if not f.exists():
+        continue
+    s = f.read_text()
+    s = re.sub(r'applicationId\s*=?\s*"[^"]+"', f'applicationId = "{app_id}"' if name.endswith('kts') else f'applicationId "{app_id}"', s)
+    s = re.sub(r'minSdk(?:Version)?\s*=?\s*flutter\.minSdkVersion', 'minSdk = 23' if name.endswith('kts') else 'minSdkVersion 23', s)
+    f.write_text(s)
+    print('patched', f)
+
+# AndroidManifest.xml: permissions, label, links the app may open
+m = root / 'src' / 'main' / 'AndroidManifest.xml'
+s = m.read_text()
+perms = ['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.ACCESS_FINE_LOCATION',
+         'android.permission.ACCESS_COARSE_LOCATION', 'android.permission.CAMERA', 'android.permission.RECORD_AUDIO',
+         'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO']
+add = ''.join(f'    <uses-permission android:name="{p}"/>\n' for p in perms if p not in s)
+s = s.replace('<application', add + '    <application', 1) if add else s
+s = re.sub(r'android:label="[^"]*"', f'android:label="{label}"', s, count=1)
+if 'usesCleartextTraffic' not in s:
+    s = s.replace('<application', '<application android:usesCleartextTraffic="false"', 1)
+queries = '''
+    <queries>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="http"/></intent>
+        <intent><action android:name="android.intent.action.DIAL"/><data android:scheme="tel"/></intent>
+        <intent><action android:name="android.intent.action.SENDTO"/><data android:scheme="mailto"/></intent>
+        <intent><action android:name="android.intent.action.SENDTO"/><data android:scheme="sms"/></intent>
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE"/></intent>
+        <intent><action android:name="android.intent.action.GET_CONTENT"/><data android:mimeType="*/*"/></intent>
+    </queries>
+'''
+if '<queries>' in s:
+    s = re.sub(r'\s*<queries>.*?</queries>\s*', queries, s, flags=re.S)
+else:
+    s = s.replace('</manifest>', queries + '</manifest>')
+m.write_text(s)
+print('patched', m)
