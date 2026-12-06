@@ -1,7 +1,17 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 /// Everything you may want to change about the app lives here.
 class AppConfig {
+  /// Firebase project GoKonek (gokonek-f126a), Android app com.gokonek.beta. These are public app identifiers, not secrets.
+  static const firebase = FirebaseOptions(
+    apiKey: 'AIzaSyBbuUhWL8PVm0Vygg7Y9TH6K3Z1QtnNSiM',
+    appId: '1:386255337785:android:d887c4e3dc5862f8fb10e8',
+    messagingSenderId: '386255337785',
+    projectId: 'gokonek-f126a',
+    storageBucket: 'gokonek-f126a.firebasestorage.app',
+  );
+
   static const appName = 'GoKonek';
   static const site = 'https://gokonek.com';
 

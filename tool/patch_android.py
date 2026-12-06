@@ -24,7 +24,7 @@ m = root / 'src' / 'main' / 'AndroidManifest.xml'
 s = m.read_text()
 perms = ['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.ACCESS_FINE_LOCATION',
          'android.permission.ACCESS_COARSE_LOCATION', 'android.permission.CAMERA', 'android.permission.RECORD_AUDIO',
-         'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO']
+         'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.POST_NOTIFICATIONS']
 add = ''.join(f'    <uses-permission android:name="{p}"/>\n' for p in perms if p not in s)
 s = s.replace('<application', add + '    <application', 1) if add else s
 s = re.sub(r'android:label="[^"]*"', f'android:label="{label}"', s, count=1)
@@ -60,5 +60,13 @@ if 'gokonekapp' not in s:
     i = s.find('</activity>')
     s = s[:i] + link + '        ' + s[i:]
 s = re.sub(r'android:launchMode="[^"]*"', 'android:launchMode="singleTask"', s, count=1)
+# push notifications: brand colour and a channel name for Firebase messages
+if 'default_notification_color' not in s:
+    meta = ('        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/gk_brand"/>\n')
+    i = s.rfind('</application>')
+    s = s[:i] + meta + '    ' + s[i:]
+values = root / 'src' / 'main' / 'res' / 'values'
+values.mkdir(parents=True, exist_ok=True)
+(values / 'gk_colors.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="gk_brand">#8E1230</color></resources>\n')
 m.write_text(s)
 print('patched', m)

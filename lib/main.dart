@@ -8,7 +8,8 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:onesignal_flutter/onesignal_flutter.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -17,6 +18,9 @@ import 'web_tweaks.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp(options: AppConfig.firebase);
+  } catch (_) {/* the app still works without push */}
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.white,
     statusBarIconBrightness: Brightness.dark,
@@ -65,6 +69,8 @@ class _ShellState extends State<Shell> {
   bool _immersive = false;          // Reels: full screen, no bottom menu, no pull-to-refresh
   bool _pushReady = false;
   String? _pushUser;
+  String? _pushToken;
+  String? _pendingPush;
 
   /// Pages that scroll inside themselves; pull-to-refresh would steal their swipes.
   static const _noPullPaths = ['/reels', '/messages', '/live', '/stories', '/watch'];
@@ -140,27 +146,56 @@ class _ShellState extends State<Shell> {
     _refresh.setEnabled(!_noPullPaths.any((p) => u.path.startsWith(p)));
   }
 
-  /// Push notifications: start OneSignal with the site's App ID and link this phone to the signed-in member.
+  /// Push notifications (Firebase Cloud Messaging, no cost): ask once, then link this phone to the signed-in member.
   void _onUser(Map j) {
-    final appId = (j['onesignal_app_id'] ?? '').toString();
     final uid = j['user_id'];
-    if (appId.isEmpty) return;
+    final on = (j['push'] ?? '').toString() == 'fcm';
+    if (Firebase.apps.isEmpty) return;
     if (!_pushReady) {
       _pushReady = true;
-      OneSignal.initialize(appId);
-      OneSignal.Notifications.addClickListener((event) {
-        final url = event.notification.additionalData?['url'];
-        if (url is String && url.startsWith('https://')) _open(url);
+      final fm = FirebaseMessaging.instance;
+      FirebaseMessaging.onMessageOpenedApp.listen((m) => _openPush(m.data['url']));
+      fm.getInitialMessage().then((m) { if (m != null) _openPush(m.data['url']); });
+      FirebaseMessaging.onMessage.listen((m) {
+        final n = m.notification;
+        if (n == null || !mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text([n.title, n.body].where((e) => (e ?? '').isNotEmpty).join('\n')),
+          duration: const Duration(seconds: 5),
+          action: SnackBarAction(label: 'Open', onPressed: () => _openPush(m.data['url'])),
+        ));
       });
-      OneSignal.Notifications.requestPermission(true);
+      fm.onTokenRefresh.listen((t) { _pushToken = t; if (_pushUser != null) _sendToken('token', t); });
     }
+    if (!on) return;
     if (uid != null && uid.toString() != _pushUser) {
       _pushUser = uid.toString();
-      OneSignal.login(_pushUser!);
+      () async {
+        try {
+          await FirebaseMessaging.instance.requestPermission();
+          _pushToken ??= await FirebaseMessaging.instance.getToken();
+          if (_pushToken != null) _sendToken('token', _pushToken!);
+        } catch (_) {}
+      }();
     } else if (uid == null && _pushUser != null) {
       _pushUser = null;
-      OneSignal.logout();
+      if (_pushToken != null) _sendToken('forget', _pushToken!);
     }
+  }
+
+  /// Tell gokonek.com which phone belongs to the signed-in member (same cookies as the page).
+  void _sendToken(String action, String token) {
+    final body = jsonEncode('action=$action&token=${Uri.encodeQueryComponent(token)}');
+    _web?.evaluateJavascript(source:
+        "fetch('/gkapp/app.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:$body}).catch(function(){});");
+  }
+
+  void _openPush(dynamic url) {
+    if (url is! String) return;
+    final u = Uri.tryParse(url);
+    if (u == null || u.scheme != 'https' || !_inside(u)) return;
+    if (_web == null) { _pendingPush = url; return; }
+    _open(url);
   }
 
   Future<void> _open(String url) async {
@@ -372,6 +407,7 @@ class _ShellState extends State<Shell> {
               ),
               onWebViewCreated: (c) {
                 _web = c;
+                if (_pendingPush != null) { final p = _pendingPush!; _pendingPush = null; Future.delayed(const Duration(milliseconds: 600), () => _open(p)); }
                 c.addJavaScriptHandler(handlerName: 'gkUser', callback: (args) {
                   if (args.isNotEmpty && args[0] is Map) _onUser(args[0] as Map);
                 });
