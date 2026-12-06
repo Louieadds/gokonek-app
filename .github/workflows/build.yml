@@ -79,3 +79,42 @@ jobs:
             On your phone, open https://github.com/${{ github.repository }}/releases/latest/download/gokonek-beta.apk and install it.
           files: gokonek-beta.apk
           make_latest: true
+
+  # A virtual Android phone: installs the previous build, updates to this one, opens the app and takes screenshots.
+  emulator:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: gokonek-beta.apk
+      - name: Previous build (to test updating)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prev=$(gh api repos/${{ github.repository }}/releases --jq '.[1].tag_name' || true)
+          echo "previous: $prev"
+          [ -n "$prev" ] && curl -fsSL -o old.apk "https://github.com/${{ github.repository }}/releases/download/$prev/gokonek-beta.apk" || true
+          ls -la *.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run on the virtual phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: bash tool/emu_test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-shots
+          path: shots/
