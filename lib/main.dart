@@ -92,6 +92,7 @@ class _ShellState extends State<Shell> {
   String? _pushToken;
   String? _pendingPush;
   bool _callService = false;
+  bool _inCall = false;
   OverlayEntry? _banner;
   Timer? _bannerTimer;
 
@@ -119,7 +120,7 @@ class _ShellState extends State<Shell> {
         if (_offline) {
           _retry();
         } else {
-          await _web?.reload();
+          if (!_inCall) await _web?.reload();
         }
       },
     );
@@ -295,7 +296,16 @@ class _ShellState extends State<Shell> {
 
   /// While a call is connected, Android keeps the app alive in the background (a small "call in progress"
   /// notice), so the call goes on when you switch apps or pick a photo.
+  /// Opening another page would drop the call, so the app's own buttons wait until the call is ended.
+  bool _blockedByCall() {
+    if (!_inCall) return false;
+    _showTopBanner('You are in a call', 'Tap End on the call first to open another page.', '');
+    return true;
+  }
+
   Future<void> _onCall(bool on, bool video) async {
+    _inCall = on;
+    _refresh.setEnabled(!on && !_immersive);
     try {
       if (on && !_callService) {
         if (!await Permission.microphone.isGranted) return;
@@ -332,6 +342,7 @@ class _ShellState extends State<Shell> {
   }
 
   Future<void> _open(String url) async {
+    if (_blockedByCall()) return;
     setState(() => _offline = false);
     await _web?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
   }
@@ -349,6 +360,7 @@ class _ShellState extends State<Shell> {
   }
 
   Future<void> _onBack() async {
+    if (_blockedByCall()) return;
     final web = _web;
     if (web != null && await web.canGoBack()) {
       await web.goBack();
@@ -365,6 +377,7 @@ class _ShellState extends State<Shell> {
   }
 
   Future<void> _create(CreateItem it) async {
+    if (_blockedByCall()) return;
     if (it.url != null) return _open(it.url!);
     final ok = await _web?.evaluateJavascript(source: WebTweaks.openModal(it.modal!));
     if (ok != true) {
@@ -482,7 +495,7 @@ class _ShellState extends State<Shell> {
             title: const Text('Reload page'),
             onTap: () {
               Navigator.pop(ctx);
-              _web?.reload();
+              if (!_blockedByCall()) _web?.reload();
             },
           ),
           ListTile(
@@ -679,6 +692,7 @@ class _ShellState extends State<Shell> {
           indicatorColor: _tab < 0 ? Colors.transparent : AppConfig.brand.withValues(alpha: .12),
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           onDestinationSelected: (i) {
+            if (_blockedByCall()) return;
             if (i == 2) return _createSheet();
             if (i == 4) return _menu();
             final t = _barOf.indexOf(i);
