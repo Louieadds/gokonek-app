@@ -21,8 +21,8 @@ def place(canvas, width_share):
     c.alpha_composite(l, ((canvas - l.width) // 2, (canvas - l.height) // 2))
     return c
 
-place(1000, .96).save(a / 'splash.png')          # flutter_native_splash treats it as 4x: about 240dp wide
+place(1000, .56).save(a / 'splash.png')          # flutter_native_splash treats it as 4x: about 140dp wide, normal app size
 # Android 12+: 288dp square, only the middle circle (2/3) shows; keep the logo's corners inside it
 diag = (w * w + h * h) ** .5
-place(1152, 0.64 * max(w, h) / diag).save(a / 'splash12.png')
+place(1152, 0.62 * max(w, h) / diag).save(a / 'splash12.png')  # about 145dp wide, inside the round frame
 print('logo box', box, 'splash pictures made')
