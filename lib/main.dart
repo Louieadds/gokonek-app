@@ -14,6 +14,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'config.dart';
+import 'updater.dart';
 import 'web_tweaks.dart';
 
 Future<void> main() async {
@@ -103,6 +104,8 @@ class _ShellState extends State<Shell> {
     // Ask once for camera and photos so "add photo" can offer the camera as well as the gallery.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await [Permission.camera, Permission.photos].request();
+      // a newer version on GitHub? offer it (downloads and installs from inside the app)
+      Future.delayed(const Duration(seconds: 4), () { if (mounted) Updater.check(context); });
     });
     // Coming back from social sign-in in the browser: gokonekapp://login?t=CODE
     _linkSub = _links.uriLinkStream.listen(_onDeepLink);
@@ -423,6 +426,15 @@ class _ShellState extends State<Shell> {
             ),
           ),
           const Divider(),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.system_update_outlined),
+            title: const Text('Check for updates'),
+            onTap: () {
+              Navigator.pop(ctx);
+              Updater.check(context, quiet: false);
+            },
+          ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.refresh),

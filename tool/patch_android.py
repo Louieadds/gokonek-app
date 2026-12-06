@@ -24,7 +24,7 @@ m = root / 'src' / 'main' / 'AndroidManifest.xml'
 s = m.read_text()
 perms = ['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.ACCESS_FINE_LOCATION',
          'android.permission.ACCESS_COARSE_LOCATION', 'android.permission.CAMERA', 'android.permission.RECORD_AUDIO',
-         'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.POST_NOTIFICATIONS']
+         'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.POST_NOTIFICATIONS', 'android.permission.REQUEST_INSTALL_PACKAGES']
 add = ''.join(f'    <uses-permission android:name="{p}"/>\n' for p in perms if p not in s)
 s = s.replace('<application', add + '    <application', 1) if add else s
 s = re.sub(r'android:label="[^"]*"', f'android:label="{label}"', s, count=1)
@@ -65,6 +65,17 @@ if 'default_notification_color' not in s:
     meta = ('        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/gk_brand"/>\n')
     i = s.rfind('</application>')
     s = s[:i] + meta + '    ' + s[i:]
+# in-app updates (ota_update): a file provider so Android's installer can open the downloaded update
+if 'ota_update_provider' not in s:
+    prov = ('        <provider android:name="sk.fourq.otaupdate.OtaUpdateFileProvider" android:authorities="${applicationId}.ota_update_provider" '
+            'android:exported="false" android:grantUriPermissions="true">\n'
+            '            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/filepaths"/>\n'
+            '        </provider>\n')
+    i = s.rfind('</application>')
+    s = s[:i] + prov + '    ' + s[i:]
+xml = root / 'src' / 'main' / 'res' / 'xml'
+xml.mkdir(parents=True, exist_ok=True)
+(xml / 'filepaths.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<paths><external-path name="external_download" path="Download"/><files-path name="files" path="."/><cache-path name="cache" path="."/><external-files-path name="external_files" path="."/></paths>\n')
 values = root / 'src' / 'main' / 'res' / 'values'
 values.mkdir(parents=True, exist_ok=True)
 (values / 'gk_colors.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="gk_brand">#8E1230</color></resources>\n')
