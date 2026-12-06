@@ -16,6 +16,14 @@ for name in ('build.gradle.kts', 'build.gradle'):
     s = f.read_text()
     s = re.sub(r'applicationId\s*=?\s*"[^"]+"', f'applicationId = "{app_id}"' if name.endswith('kts') else f'applicationId "{app_id}"', s)
     s = re.sub(r'minSdk(?:Version)?\s*=?\s*flutter\.minSdkVersion', 'minSdk = 23' if name.endswith('kts') else 'minSdkVersion 23', s)
+    # ota_update (in-app updates) needs Java library desugaring
+    if 'CoreLibraryDesugaring' not in s and 'coreLibraryDesugaring' not in s:
+        if name.endswith('kts'):
+            s = re.sub(r'compileOptions\s*\{', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', s, count=1)
+            s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+        else:
+            s = re.sub(r'compileOptions\s*\{', 'compileOptions {\n        coreLibraryDesugaringEnabled true', s, count=1)
+            s += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
     f.write_text(s)
     print('patched', f)
 
