@@ -32,7 +32,7 @@ m = root / 'src' / 'main' / 'AndroidManifest.xml'
 s = m.read_text()
 perms = ['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.ACCESS_FINE_LOCATION',
          'android.permission.ACCESS_COARSE_LOCATION', 'android.permission.CAMERA', 'android.permission.RECORD_AUDIO',
-         'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.POST_NOTIFICATIONS', 'android.permission.REQUEST_INSTALL_PACKAGES']
+         'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.POST_NOTIFICATIONS', 'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MICROPHONE', 'android.permission.FOREGROUND_SERVICE_CAMERA', 'android.permission.WAKE_LOCK']
 add = ''.join(f'    <uses-permission android:name="{p}"/>\n' for p in perms if p not in s)
 s = s.replace('<application', add + '    <application', 1) if add else s
 s = re.sub(r'android:label="[^"]*"', f'android:label="{label}"', s, count=1)
@@ -73,6 +73,11 @@ if 'default_notification_color' not in s:
     meta = ('        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/gk_brand"/>\n')
     i = s.rfind('</application>')
     s = s[:i] + meta + '    ' + s[i:]
+# calls keep running in the background: a foreground service while a call is connected
+if 'flutter_foreground_task' not in s:
+    svc = '        <service android:name="com.pravera.flutter_foreground_task.service.ForegroundService" android:foregroundServiceType="microphone|camera" android:exported="false"/>\n'
+    i = s.rfind('</application>')
+    s = s[:i] + svc + '    ' + s[i:]
 # in-app updates (ota_update): a file provider so Android's installer can open the downloaded update
 if 'ota_update_provider' not in s:
     prov = ('        <provider android:name="sk.fourq.otaupdate.OtaUpdateFileProvider" android:authorities="${applicationId}.ota_update_provider" '

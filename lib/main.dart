@@ -7,6 +7,7 @@ import 'package:app_links/app_links.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -19,6 +20,7 @@ import 'web_tweaks.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  FlutterForegroundTask.initCommunicationPort();
   try {
     await Firebase.initializeApp(options: AppConfig.firebase);
   } catch (_) {/* the app still works without push */}
@@ -89,6 +91,7 @@ class _ShellState extends State<Shell> {
   String? _pushUser;
   String? _pushToken;
   String? _pendingPush;
+  bool _callService = false;
   OverlayEntry? _banner;
   Timer? _bannerTimer;
 
@@ -288,6 +291,44 @@ class _ShellState extends State<Shell> {
     if (dark == darkMode.value) return;
     darkMode.value = dark;
     _systemBars(dark);
+  }
+
+  /// While a call is connected, Android keeps the app alive in the background (a small "call in progress"
+  /// notice), so the call goes on when you switch apps or pick a photo.
+  Future<void> _onCall(bool on, bool video) async {
+    try {
+      if (on && !_callService) {
+        if (!await Permission.microphone.isGranted) return;
+        final types = [ForegroundServiceTypes.microphone];
+        if (video && await Permission.camera.isGranted) types.add(ForegroundServiceTypes.camera);
+        FlutterForegroundTask.init(
+          androidNotificationOptions: AndroidNotificationOptions(
+            channelId: 'gokonek_call',
+            channelName: 'Ongoing call',
+            channelImportance: NotificationChannelImportance.LOW,
+            priority: NotificationPriority.LOW,
+          ),
+          iosNotificationOptions: const IOSNotificationOptions(),
+          foregroundTaskOptions: ForegroundTaskOptions(
+            eventAction: ForegroundTaskEventAction.nothing(),
+            allowWakeLock: true,
+            allowWifiLock: true,
+          ),
+        );
+        _callService = true;
+        await FlutterForegroundTask.startService(
+          serviceId: 4100,
+          serviceTypes: types,
+          notificationTitle: 'GoKonek call in progress',
+          notificationText: 'Tap to go back to the call',
+        );
+      } else if (!on && _callService) {
+        _callService = false;
+        await FlutterForegroundTask.stopService();
+      }
+    } catch (_) {
+      _callService = false;
+    }
   }
 
   Future<void> _open(String url) async {
@@ -530,6 +571,9 @@ class _ShellState extends State<Shell> {
               onWebViewCreated: (c) {
                 _web = c;
                 if (_pendingPush != null) { final p = _pendingPush!; _pendingPush = null; Future.delayed(const Duration(milliseconds: 600), () => _open(p)); }
+                c.addJavaScriptHandler(handlerName: 'gkCall', callback: (args) {
+                  if (args.isNotEmpty && args[0] is Map) _onCall(args[0]['on'] == true, args[0]['video'] == true);
+                });
                 c.addJavaScriptHandler(handlerName: 'gkTheme', callback: (args) {
                   if (args.isNotEmpty) _onTheme(args[0] == true);
                 });
@@ -554,7 +598,7 @@ class _ShellState extends State<Shell> {
                   _finishSignIn(code);
                 }
               },
-              onLoadStart: (c, url) => _syncTab(url),
+              onLoadStart: (c, url) { _syncTab(url); _onCall(false, false); /* a new page means no call */ },
               onLoadStop: (c, url) async {
                 _refresh.endRefreshing();
                 _syncTab(url);
