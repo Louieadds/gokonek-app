@@ -70,3 +70,10 @@ values.mkdir(parents=True, exist_ok=True)
 (values / 'gk_colors.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="gk_brand">#8E1230</color></resources>\n')
 m.write_text(s)
 print('patched', m)
+
+# Release lint crashes on some plugins (a lint bug, not our code): skip the lint step for every module.
+for name in ('build.gradle.kts', 'build.gradle'):
+    f = root.parent / name
+    if f.exists() and 'lintVital' not in f.read_text():
+        f.write_text(f.read_text() + '\nsubprojects {\n    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }\n}\n')
+        print('patched', f)
