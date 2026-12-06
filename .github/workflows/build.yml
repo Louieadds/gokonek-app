@@ -29,6 +29,13 @@ jobs:
           channel: stable
           cache: true
 
+      # Keep the same test signing key between builds, so a new APK installs as an update over the old one
+      - name: Reuse the test signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: gokonek-test-signing-key-v1
+
       - name: Create the Android project files
         run: |
           flutter --version
