@@ -44,6 +44,39 @@ body { padding-bottom: 0 !important; -webkit-tap-highlight-color: transparent; }
     send();
     if (!window.__gkThemeObs) { window.__gkThemeObs = new MutationObserver(send); window.__gkThemeObs.observe(b, {attributes: true, attributeFilter: ['class']}); }
   } catch (e) {}
+  try {
+/* Reels: next / previous by swipe, mouse wheel, drag or arrow keys (backs up the website's own swipe) */
+(function () {
+  if (!/^\\/reels/.test(location.pathname) || window.__gkReels) return; window.__gkReels = 1;
+  /* the website puts an empty <script> between reels, which stops its own next/previous from finding the next reel */
+  function clean() { document.querySelectorAll('.reels-wrapper > script').forEach(function (s) { s.remove(); }); }
+  clean();
+  var w = document.querySelector('.reels-wrapper');
+  if (w && window.MutationObserver) new MutationObserver(clean).observe(w, {childList: true});
+  function cur() { return document.querySelector('.reel-container:not(.hidden)'); }
+  var busy = 0;
+  function move(dir) {
+    var c = cur(); if (!c || busy || !window.jQuery) return;
+    if (dir > 0 && typeof window.next_reel === 'function') window.next_reel(jQuery(c));
+    if (dir < 0 && typeof window.prev_reel === 'function') window.prev_reel(jQuery(c));
+    busy = 1; setTimeout(function () { busy = 0; }, 650);
+  }
+  window.addEventListener('wheel', function (e) { if (Math.abs(e.deltaY) > 25) move(e.deltaY > 0 ? 1 : -1); }, {passive: true});
+  window.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown' || e.key === 'PageDown') move(1); if (e.key === 'ArrowUp' || e.key === 'PageUp') move(-1); });
+  var y0 = null, t0 = 0, before = null;
+  function start(y) { y0 = y; t0 = Date.now(); before = cur(); }
+  function end(y) {
+    if (y0 === null) return; var dy = y0 - y, dt = Date.now() - t0; y0 = null;
+    if (Math.abs(dy) < 50 || dt > 900) return;
+    var was = before;
+    setTimeout(function () { if (cur() === was) move(dy > 0 ? 1 : -1); }, 380); /* only if the website did not move already */
+  }
+  document.addEventListener('touchstart', function (e) { if (e.touches.length === 1) start(e.touches[0].clientY); }, {passive: true});
+  document.addEventListener('touchend', function (e) { if (e.changedTouches.length) end(e.changedTouches[0].clientY); }, {passive: true});
+  document.addEventListener('mousedown', function (e) { if (e.target.closest('.reel-video-wrapper')) start(e.clientY); });
+  document.addEventListener('mouseup', function (e) { end(e.clientY); });
+})();
+  } catch (e) {}
   /* who is signed in, for push notifications (same cookies as the page) */
   try {
     if (/(^|\\.)gokonek\\.com\$/.test(location.hostname) && !window.__gkMe) {
