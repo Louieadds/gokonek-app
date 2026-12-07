@@ -74,6 +74,9 @@ class NativeCall extends ChangeNotifier {
       _engine = e;
       await e.initialize(RtcEngineContext(appId: appId, channelProfile: ChannelProfileType.channelProfileCommunication));
       e.registerEventHandler(RtcEngineEventHandler(
+        onJoinChannelSuccess: (c, _) {
+          e.setEnableSpeakerphone(speaker);
+        },
         onUserJoined: (c, uid, _) {
           remoteUid = uid;
           _since ??= DateTime.now();
@@ -118,10 +121,13 @@ class NativeCall extends ChangeNotifier {
           notice = 'Camera is not available, voice only.';
         }
       }
-      await e.joinChannel(
+      // The website joins with the member id as a text account, so the app must too,
+      // otherwise the two sides do not see each other.
+      await e.setDefaultAudioRouteToSpeakerphone(true);
+      await e.joinChannelWithUserAccount(
         token: token,
         channelId: room,
-        uid: uid,
+        userAccount: '$uid',
         options: ChannelMediaOptions(
           channelProfile: ChannelProfileType.channelProfileCommunication,
           clientRoleType: ClientRoleType.clientRoleBroadcaster,
@@ -131,7 +137,6 @@ class NativeCall extends ChangeNotifier {
           autoSubscribeVideo: true,
         ),
       );
-      await e.setEnableSpeakerphone(true);
       if (notice == 'Connecting…') notice = 'Waiting for the other person…';
       notifyListeners();
     } catch (err) {
