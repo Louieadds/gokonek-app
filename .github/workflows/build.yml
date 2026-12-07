@@ -55,6 +55,9 @@ jobs:
           flutter pub get
           # older plugins still ask for the retired 'proguard-android.txt'; newer Android build tools refuse it
           find ~/.pub-cache/hosted -path '*/android/build.gradle*' -exec sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" {} +
+          # the Agora plugin still compiles against an old Android SDK, which newer androidx libraries refuse
+          find ~/.pub-cache/hosted -path '*agora_rtc_engine*/android/build.gradle*' -exec sed -i -E "s/compileSdk(Version)?[ =]+[0-9]+/compileSdk\1 36/" {} +
+          grep -rn "compileSdk" ~/.pub-cache/hosted/*/agora_rtc_engine*/android/build.gradle* || true
           dart run flutter_launcher_icons
           dart run flutter_native_splash:create
 
