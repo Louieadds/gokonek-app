@@ -16,6 +16,7 @@ body { padding-bottom: 0 !important; -webkit-tap-highlight-color: transparent; }
   /// Runs at the start of every page: adds the CSS before anything is drawn (no flash of the website menus).
   static const atStart = '''
 (function(){
+  window.__gkNative = 1; /* this app can hold calls itself, so they survive page changes */
   if (window.__gkStyle) return; window.__gkStyle = 1;
   var s = document.createElement('style'); s.id = 'gk-app-style'; s.textContent = `$hideCss`;
   (document.head || document.documentElement).appendChild(s);

@@ -15,6 +15,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'config.dart';
+import 'native_call.dart';
 import 'updater.dart';
 import 'web_tweaks.dart';
 
@@ -93,6 +94,8 @@ class _ShellState extends State<Shell> {
   String? _pendingPush;
   bool _callService = false;
   bool _inCall = false;
+  final NativeCall _call = NativeCall();
+  Timer? _callBeat;
   OverlayEntry? _banner;
   Timer? _bannerTimer;
 
@@ -303,9 +306,59 @@ class _ShellState extends State<Shell> {
     return true;
   }
 
+  /// A call handled by the web page: leaving the page would drop it, so the app's buttons wait.
   Future<void> _onCall(bool on, bool video) async {
+    if (_call.active) return; // the app itself holds the call: pages are free to change
     _inCall = on;
     _refresh.setEnabled(!on && !_immersive);
+    await _callSvc(on, video);
+  }
+
+  /// Run a JavaScript snippet that talks to gokonek.com with the member's own session.
+  Future<void> _site(String js) async {
+    try {
+      await _web?.evaluateJavascript(source: js);
+    } catch (_) {}
+  }
+
+  static const _hdr = "{'X-Requested-With':'XMLHttpRequest','Content-Type':'application/x-www-form-urlencoded'}";
+
+  /// The web page hands a connected call over to the app.
+  Future<void> _nativeCallStart(Map m) async {
+    if (_call.active) return;
+    final id = int.tryParse('${m['callId']}') ?? 0;
+    final uid = int.tryParse('${m['uid']}') ?? 0;
+    final video = m['video'] == true;
+    _inCall = false;
+    await _callSvc(true, video);
+    _call.onEnded = (callId, secs) {
+      _callBeat?.cancel();
+      _callBeat = null;
+      _callSvc(false, false);
+      _site("(function(){var h=$_hdr;"
+          "fetch('/gkapp/app.php',{method:'POST',credentials:'same-origin',headers:h,body:'action=callend&id=$callId&secs=$secs'})"
+          ".catch(function(){}).then(function(){return fetch('/includes/ajax/chat/call.php',{method:'POST',credentials:'same-origin',headers:h,body:'do=decline_call&id=$callId'});})"
+          ".catch(function(){}).then(function(){try{window.__gkNativeCall=0;if(typeof chat_incall_process!=='undefined')chat_incall_process=false;"
+          "if(/^\\/messages/.test(location.pathname))location.reload();}catch(e){}});})();");
+    };
+    _callBeat?.cancel();
+    _callBeat = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (!_call.active) return;
+      _site("fetch('/includes/ajax/chat/call.php',{method:'POST',credentials:'same-origin',headers:$_hdr,body:'do=update_call&id=$id'}).catch(function(){});");
+    });
+    await _call.start(
+      appId: '${m['appId']}',
+      token: '${m['token']}',
+      room: '${m['room']}',
+      uid: uid,
+      video: video,
+      callId: id,
+      name: '${m['name'] ?? ''}',
+    );
+  }
+
+  /// Keeps Android from pausing the app during a call (a small "call in progress" notice).
+  Future<void> _callSvc(bool on, bool video) async {
     try {
       if (on && !_callService) {
         if (!await Permission.microphone.isGranted) return;
@@ -360,6 +413,7 @@ class _ShellState extends State<Shell> {
   }
 
   Future<void> _onBack() async {
+    if (_call.active && !_call.minimized) return _call.setMinimized(true);
     if (_blockedByCall()) return;
     final web = _web;
     if (web != null && await web.canGoBack()) {
@@ -547,6 +601,13 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
+    return Stack(children: [
+      Positioned.fill(child: _shell(context)),
+      NativeCallOverlay(call: _call),
+    ]);
+  }
+
+  Widget _shell(BuildContext context) {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -584,6 +645,9 @@ class _ShellState extends State<Shell> {
               onWebViewCreated: (c) {
                 _web = c;
                 if (_pendingPush != null) { final p = _pendingPush!; _pendingPush = null; Future.delayed(const Duration(milliseconds: 600), () => _open(p)); }
+                c.addJavaScriptHandler(handlerName: 'gkCallStart', callback: (args) {
+                  if (args.isNotEmpty && args[0] is Map) _nativeCallStart(args[0] as Map);
+                });
                 c.addJavaScriptHandler(handlerName: 'gkCall', callback: (args) {
                   if (args.isNotEmpty && args[0] is Map) _onCall(args[0]['on'] == true, args[0]['video'] == true);
                 });

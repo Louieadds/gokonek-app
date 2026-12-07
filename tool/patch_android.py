@@ -32,7 +32,7 @@ m = root / 'src' / 'main' / 'AndroidManifest.xml'
 s = m.read_text()
 perms = ['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.ACCESS_FINE_LOCATION',
          'android.permission.ACCESS_COARSE_LOCATION', 'android.permission.CAMERA', 'android.permission.RECORD_AUDIO',
-         'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.POST_NOTIFICATIONS', 'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MICROPHONE', 'android.permission.FOREGROUND_SERVICE_CAMERA', 'android.permission.WAKE_LOCK']
+         'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.POST_NOTIFICATIONS', 'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MICROPHONE', 'android.permission.FOREGROUND_SERVICE_CAMERA', 'android.permission.WAKE_LOCK', 'android.permission.BLUETOOTH_CONNECT', 'android.permission.READ_PHONE_STATE']
 add = ''.join(f'    <uses-permission android:name="{p}"/>\n' for p in perms if p not in s)
 s = s.replace('<application', add + '    <application', 1) if add else s
 s = re.sub(r'android:label="[^"]*"', f'android:label="{label}"', s, count=1)
