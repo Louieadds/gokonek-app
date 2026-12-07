@@ -192,7 +192,14 @@ class _ShellState extends State<Shell> {
       FirebaseMessaging.onMessageOpenedApp.listen((m) => _openPush(m.data['url']));
       fm.getInitialMessage().then((m) { if (m != null) _openPush(m.data['url']); });
       FirebaseMessaging.onMessage.listen((m) async {
-        if ('${m.data['kind']}' == 'call_end') { gkBackgroundMessage(m); return; }
+        final kind = '${m.data['kind']}';
+        if (kind == 'call_end') { gkBackgroundMessage(m); return; }
+        if (kind == 'call') {
+          // The app is still open behind the lock screen or in the background: the page cannot ring there,
+          // so show the ringing screen. When the member is looking at the app, the page's own Answer shows.
+          if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) await showIncomingCall(m.data);
+          return;
+        }
         final n = m.notification;
         if (n == null || !mounted) return;
         // already looking at that chat or page: no banner needed
