@@ -76,8 +76,14 @@ class NativeCall extends ChangeNotifier {
       e.registerEventHandler(RtcEngineEventHandler(
         onJoinChannelSuccess: (c, _) {
           e.setEnableSpeakerphone(speaker);
+          // The ringing screen can leave the sound on the earpiece: set the loudspeaker again once it has let go.
+          for (final ms in const [1200, 3000]) {
+            Future.delayed(Duration(milliseconds: ms), () { if (active) _engine?.setEnableSpeakerphone(speaker); });
+          }
         },
         onUserJoined: (c, uid, _) {
+          e.setEnableSpeakerphone(speaker);
+          e.adjustPlaybackSignalVolume(100);
           remoteUid = uid;
           _since ??= DateTime.now();
           notice = null;

@@ -33,13 +33,22 @@ Future<void> showIncomingCall(Map<String, dynamic> d) async {
       isShowFullLockedScreen: true,
     ),
   );
-  await FlutterCallkitIncoming.showCallkitIncoming(params);
+  try {
+    await FlutterCallkitIncoming.showCallkitIncoming(params);
+    // ignore: avoid_print
+    print('GKCALL ring shown for call $id');
+  } catch (e) {
+    // ignore: avoid_print
+    print('GKCALL ring failed: $e');
+  }
 }
 
 /// Runs even when the app is closed: a call push starts the ringing screen, a "call ended" push stops it.
 @pragma('vm:entry-point')
 Future<void> gkBackgroundMessage(RemoteMessage m) async {
   final kind = '${m.data['kind']}';
+  // ignore: avoid_print
+  print('GKCALL push in background, kind=$kind');
   if (kind == 'call') {
     await showIncomingCall(m.data);
   } else if (kind == 'call_end') {

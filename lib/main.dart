@@ -197,7 +197,10 @@ class _ShellState extends State<Shell> {
         if (kind == 'call') {
           // The app is still open behind the lock screen or in the background: the page cannot ring there,
           // so show the ringing screen. When the member is looking at the app, the page's own Answer shows.
-          if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) await showIncomingCall(m.data);
+          // ignore: avoid_print
+          print('GKCALL push in app, state=${WidgetsBinding.instance.lifecycleState} native=${_call.active}');
+          // Always ring from the push: the page behind a lock screen cannot be trusted to ring.
+          if (!_call.active) await showIncomingCall(m.data);
           return;
         }
         final n = m.notification;
@@ -404,6 +407,7 @@ class _ShellState extends State<Shell> {
   /// The web page hands a connected call over to the app.
   Future<void> _nativeCallStart(Map m) async {
     if (_call.active) return;
+    FlutterCallkitIncoming.endAllCalls(); // the ringing screen is done once the call itself starts
     final id = int.tryParse('${m['callId']}') ?? 0;
     final uid = int.tryParse('${m['uid']}') ?? 0;
     final video = m['video'] == true;
