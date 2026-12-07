@@ -204,6 +204,7 @@ class _ShellState extends State<Shell> {
       fm.onTokenRefresh.listen((t) { _pushToken = t; if (_pushUser != null) _sendToken('token', t); });
     }
     if (!on) return;
+    if (uid != null) _askFullScreenCalls();
     if (uid != null && uid.toString() != _pushUser) {
       _pushUser = uid.toString();
       () async {
@@ -283,6 +284,33 @@ class _ShellState extends State<Shell> {
   }
 
   DateTime? _autoAnswerUntil;
+
+  bool _askedFullScreen = false;
+
+  /// Android only shows the full-screen ringing screen on a locked phone if the member allows it once.
+  Future<void> _askFullScreenCalls() async {
+    if (_askedFullScreen || !mounted) return;
+    _askedFullScreen = true;
+    try {
+      final ok = await FlutterCallkitIncoming.canUseFullScreenIntent();
+      if (ok == true) return;
+      final seen = await FlutterForegroundTask.getData<String>(key: 'gk_fsi_asked');
+      if (seen == '1' || !mounted) return;
+      await FlutterForegroundTask.saveData(key: 'gk_fsi_asked', value: '1');
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Show calls on the lock screen'),
+          content: const Text('To see who is calling when your phone is locked, allow full-screen notifications for GoKonek on the next screen.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Allow')),
+          ],
+        ),
+      );
+      if (go == true) await FlutterCallkitIncoming.requestFullIntentPermission();
+    } catch (_) {/* older Android: nothing to ask */}
+  }
 
   /// Answer was tapped on the ringing screen: open the app and press the page's own Answer for the member.
   void _ringEvents() {
