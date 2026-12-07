@@ -344,9 +344,13 @@ class _ShellState extends State<Shell> {
       "else if(n>60){clearInterval(t);window.__gkAns=0;}},500);})();";
 
   void _answerFromRing() {
-    _autoAnswerUntil = DateTime.now().add(const Duration(seconds: 30));
+    final now = DateTime.now();
+    final prev = _autoAnswerUntil;
+    if (prev != null && prev.difference(now).inSeconds > 35) return; // same tap reported twice
+    _autoAnswerUntil = now.add(const Duration(seconds: 40));
     FlutterCallkitIncoming.endAllCalls();
-    _web?.evaluateJavascript(source: _answerJs);
+    // A page that sat behind the lock screen has stopped checking for calls: load it fresh, then answer.
+    _web?.reload();
   }
 
   void _openPush(dynamic url) {
