@@ -14,7 +14,11 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:flutter_callkit_incoming/entities/entities.dart';
+import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
+
 import 'config.dart';
+import 'incoming_call.dart';
 import 'native_call.dart';
 import 'updater.dart';
 import 'web_tweaks.dart';
@@ -24,6 +28,7 @@ Future<void> main() async {
   FlutterForegroundTask.initCommunicationPort();
   try {
     await Firebase.initializeApp(options: AppConfig.firebase);
+    FirebaseMessaging.onBackgroundMessage(gkBackgroundMessage);
   } catch (_) {/* the app still works without push */}
   _systemBars(false);
   runApp(const GoKonekApp());
@@ -108,6 +113,7 @@ class _ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
+    _ringEvents();
     // Ask once for camera and photos so "add photo" can offer the camera as well as the gallery.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await [Permission.camera, Permission.photos].request();
@@ -186,6 +192,7 @@ class _ShellState extends State<Shell> {
       FirebaseMessaging.onMessageOpenedApp.listen((m) => _openPush(m.data['url']));
       fm.getInitialMessage().then((m) { if (m != null) _openPush(m.data['url']); });
       FirebaseMessaging.onMessage.listen((m) async {
+        if ('${m.data['kind']}' == 'call_end') { gkBackgroundMessage(m); return; }
         final n = m.notification;
         if (n == null || !mounted) return;
         // already looking at that chat or page: no banner needed
@@ -273,6 +280,38 @@ class _ShellState extends State<Shell> {
     final body = jsonEncode('action=$action&token=${Uri.encodeQueryComponent(token)}');
     _web?.evaluateJavascript(source:
         "fetch('/gkapp/app.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:$body}).catch(function(){});");
+  }
+
+  DateTime? _autoAnswerUntil;
+
+  /// Answer was tapped on the ringing screen: open the app and press the page's own Answer for the member.
+  void _ringEvents() {
+    FlutterCallkitIncoming.onEvent.listen((e) {
+      if (e == null) return;
+      final body = e.body is Map ? e.body as Map : const {};
+      final extra = body['extra'] is Map ? body['extra'] as Map : const {};
+      final id = '${extra['call_id'] ?? ''}';
+      if (e.event == Event.actionCallAccept) {
+        _answerFromRing();
+      } else if (e.event == Event.actionCallDecline && id.isNotEmpty && RegExp(r'^\d+$').hasMatch(id)) {
+        _site("fetch('/includes/ajax/chat/call.php',{method:'POST',credentials:'same-origin',headers:$_hdr,body:'do=decline_call&id=$id'}).catch(function(){});");
+      }
+    });
+    // opened by tapping Answer while the app was closed
+    FlutterCallkitIncoming.activeCalls().then((calls) {
+      if (calls is List && calls.any((c) => c is Map && (c['isAccepted'] == true || c['accepted'] == true))) _answerFromRing();
+    }).catchError((_) {});
+  }
+
+  static const String _answerJs = "(function(){if(window.__gkAns)return;window.__gkAns=1;var n=0;var t=setInterval(function(){n++;"
+      "var b=document.querySelector('#modal .js_chat-call-answer, #modal [class*=call-answer]');"
+      "if(b&&window.jQuery&&jQuery('#modal').hasClass('show')){clearInterval(t);window.__gkAns=0;b.click();}"
+      "else if(n>60){clearInterval(t);window.__gkAns=0;}},500);})();";
+
+  void _answerFromRing() {
+    _autoAnswerUntil = DateTime.now().add(const Duration(seconds: 30));
+    FlutterCallkitIncoming.endAllCalls();
+    _web?.evaluateJavascript(source: _answerJs);
   }
 
   void _openPush(dynamic url) {
@@ -679,6 +718,8 @@ class _ShellState extends State<Shell> {
               onLoadStop: (c, url) async {
                 _refresh.endRefreshing();
                 _syncTab(url);
+                final until = _autoAnswerUntil;
+                if (until != null && DateTime.now().isBefore(until)) await c.evaluateJavascript(source: _answerJs);
                 final modal = _pendingModal;
                 if (modal != null) {
                   _pendingModal = null;
