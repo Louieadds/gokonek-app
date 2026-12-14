@@ -33,7 +33,9 @@ jobs:
           [ -n "$PW" ] || { echo "::error::UPLOAD_KEY_PASSWORD secret is missing"; exit 1; }
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:PW -in tool/upload-key.p12.enc -out "$RUNNER_TEMP/upload.p12"
           java -version 2>&1 | head -1
-          keytool -list -keystore "$RUNNER_TEMP/upload.p12" -storetype PKCS12 -storepass "$PW" | grep -iE "upload|entries"
+          echo "password length: ${#PW}; key file: $(stat -c %s "$RUNNER_TEMP/upload.p12") bytes"
+          openssl pkcs12 -in "$RUNNER_TEMP/upload.p12" -passin env:PW -nokeys -noout && echo "openssl opens the key file" || echo "openssl cannot open the key file"
+          for J in "$JAVA_HOME" ${JAVA_HOME_17_X64:-} ${JAVA_HOME_21_X64:-}; do echo "== $J"; "$J/bin/keytool" -list -keystore "$RUNNER_TEMP/upload.p12" -storetype PKCS12 -storepass "$PW" 2>&1 | grep -vi "fingerprint" | head -6 || true; done
           # a plain Java keystore that every Android build tool reads the same way
           keytool -importkeystore -noprompt -srckeystore "$RUNNER_TEMP/upload.p12" -srcstoretype PKCS12 -srcstorepass "$PW" -srcalias upload \
             -destkeystore "$RUNNER_TEMP/upload.jks" -deststoretype JKS -deststorepass "$PW" -destkeypass "$PW"
