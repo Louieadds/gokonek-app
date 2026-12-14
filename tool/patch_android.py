@@ -53,7 +53,7 @@ android {
             storePassword = System.getenv("UPLOAD_KEY_PASSWORD")
             keyAlias = "upload"
             keyPassword = System.getenv("UPLOAD_KEY_PASSWORD")
-            storeType = "PKCS12"
+            storeType = "JKS"
         }
     }
     buildTypes {

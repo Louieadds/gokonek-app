@@ -32,7 +32,14 @@ jobs:
         run: |
           [ -n "$PW" ] || { echo "::error::UPLOAD_KEY_PASSWORD secret is missing"; exit 1; }
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:PW -in tool/upload-key.p12.enc -out "$RUNNER_TEMP/upload.p12"
-          echo "UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.p12" >> "$GITHUB_ENV"
+          java -version 2>&1 | head -1
+          keytool -list -keystore "$RUNNER_TEMP/upload.p12" -storetype PKCS12 -storepass "$PW" | grep -iE "upload|entries"
+          # a plain Java keystore that every Android build tool reads the same way
+          keytool -importkeystore -noprompt -srckeystore "$RUNNER_TEMP/upload.p12" -srcstoretype PKCS12 -srcstorepass "$PW" -srcalias upload \
+            -destkeystore "$RUNNER_TEMP/upload.jks" -deststoretype JKS -deststorepass "$PW" -destkeypass "$PW"
+          rm -f "$RUNNER_TEMP/upload.p12"
+          printf 'storeFile=%s\nstoreType=JKS\nkeyAlias=upload\n' "$RUNNER_TEMP/upload.jks" > "$RUNNER_TEMP/upload.properties"
+          echo "UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
       - name: Create the Android project files (Play Store)
         run: |
           flutter create --org com.gokonek --project-name gokonek_app --platforms android .
@@ -55,7 +62,7 @@ jobs:
           UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
         run: |
           V=$((1000 + ${{ github.run_number }}))
-          flutter build appbundle --release --dart-define=PLAY_STORE=true --build-number $V --build-name 2.0.${{ github.run_number }}
+          flutter build appbundle --release --no-pub --dart-define=PLAY_STORE=true --build-number $V --build-name 2.0.${{ github.run_number }}
           flutter build apk --release --dart-define=PLAY_STORE=true --target-platform android-arm64 --build-number $V --build-name 2.0.${{ github.run_number }}
           mkdir out
           cp build/app/outputs/bundle/release/app-release.aab out/gokonek-playstore-$V.aab
