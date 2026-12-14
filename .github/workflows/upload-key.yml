@@ -3,6 +3,7 @@ name: Play Store upload key
 # Makes the Play Store upload key once, keeps it in this repo only encrypted with the
 # UPLOAD_KEY_PASSWORD secret (which only the owner knows), and publishes the public
 # certificate (upload_certificate.pem) for Play Console > App signing > Upload key > Request reset.
+# Run again from the Actions tab (Run workflow) to get the certificate again.
 on:
   workflow_dispatch:
   push:
