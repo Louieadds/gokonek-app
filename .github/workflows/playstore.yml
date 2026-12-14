@@ -32,15 +32,18 @@ jobs:
         run: |
           [ -n "$PW" ] || { echo "::error::UPLOAD_KEY_PASSWORD secret is missing"; exit 1; }
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:PW -in tool/upload-key.p12.enc -out "$RUNNER_TEMP/upload.p12"
-          java -version 2>&1 | head -1
-          echo "password length: ${#PW}; key file: $(stat -c %s "$RUNNER_TEMP/upload.p12") bytes"
-          openssl pkcs12 -in "$RUNNER_TEMP/upload.p12" -passin env:PW -nokeys -noout && echo "openssl opens the key file" || echo "openssl cannot open the key file"
-          for J in "$JAVA_HOME" ${JAVA_HOME_17_X64:-} ${JAVA_HOME_21_X64:-}; do echo "== $J"; "$J/bin/keytool" -list -keystore "$RUNNER_TEMP/upload.p12" -storetype PKCS12 -storepass "$PW" 2>&1 | grep -vi "fingerprint" | head -6 || true; done
-          # a plain Java keystore that every Android build tool reads the same way
-          keytool -importkeystore -noprompt -srckeystore "$RUNNER_TEMP/upload.p12" -srcstoretype PKCS12 -srcstorepass "$PW" -srcalias upload \
-            -destkeystore "$RUNNER_TEMP/upload.jks" -deststoretype JKS -deststorepass "$PW" -destkeypass "$PW"
-          rm -f "$RUNNER_TEMP/upload.p12"
-          printf 'storeFile=%s\nstoreType=JKS\nkeyAlias=upload\n' "$RUNNER_TEMP/upload.jks" > "$RUNNER_TEMP/upload.properties"
+          # Java reads this password differently from openssl (special characters), so re-wrap the same key with a plain derived password
+          PW2=$(printf '%s' "$PW" | sha256sum | cut -c1-40)
+          echo "::add-mask::$PW2"
+          openssl pkcs12 -in "$RUNNER_TEMP/upload.p12" -passin env:PW -nodes -out "$RUNNER_TEMP/upload.pem"
+          PW2="$PW2" openssl pkcs12 -export -in "$RUNNER_TEMP/upload.pem" -name upload -passout env:PW2 \
+            -keypbe AES-256-CBC -certpbe AES-256-CBC -macalg sha256 -out "$RUNNER_TEMP/upload-java.p12"
+          rm -f "$RUNNER_TEMP/upload.pem" "$RUNNER_TEMP/upload.p12"
+          keytool -importkeystore -noprompt -srckeystore "$RUNNER_TEMP/upload-java.p12" -srcstoretype PKCS12 -srcstorepass "$PW2" -srcalias upload \
+            -destkeystore "$RUNNER_TEMP/upload.jks" -deststoretype JKS -deststorepass "$PW2" -destkeypass "$PW2"
+          rm -f "$RUNNER_TEMP/upload-java.p12"
+          keytool -list -v -keystore "$RUNNER_TEMP/upload.jks" -storepass "$PW2" | grep -E "Alias|SHA256:"
+          printf '%s' "$PW2" > "$RUNNER_TEMP/upload.pw"
           echo "UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
       - name: Create the Android project files (Play Store)
         run: |
@@ -60,9 +63,8 @@ jobs:
           dart run flutter_launcher_icons
           dart run flutter_native_splash:create
       - name: Build the .aab and a test .apk
-        env:
-          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
         run: |
+          export UPLOAD_KEY_PASSWORD="$(cat "$RUNNER_TEMP/upload.pw")"
           V=$((1000 + ${{ github.run_number }}))
           flutter build appbundle --release --no-pub --dart-define=PLAY_STORE=true --build-number $V --build-name 2.0.${{ github.run_number }}
           flutter build apk --release --dart-define=PLAY_STORE=true --target-platform android-arm64 --build-number $V --build-name 2.0.${{ github.run_number }}
@@ -71,7 +73,7 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk out/gokonek-playstore-test-$V.apk
           keytool -printcert -jarfile out/gokonek-playstore-test-$V.apk | grep -E "SHA256|Owner" || true
           grep -c REQUEST_INSTALL_PACKAGES build/app/intermediates/merged_manifests/release/*/AndroidManifest.xml 2>/dev/null || echo "install permission: none"
-          rm -f "$UPLOAD_KEYSTORE"
+          rm -f "$UPLOAD_KEYSTORE" "$RUNNER_TEMP/upload.pw"
           ls -la out
       - uses: actions/upload-artifact@v4
         with:
