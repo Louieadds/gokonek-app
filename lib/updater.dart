@@ -13,7 +13,14 @@ class Updater {
   static bool _busy = false;
 
   /// [quiet]: on start-up, say nothing when already up to date.
+  /// Built with --dart-define=PLAY_STORE=true: updates come from Google Play only (Play policy), never from GitHub.
+  static const bool playStore = bool.fromEnvironment('PLAY_STORE');
+
   static Future<void> check(BuildContext context, {bool quiet = true}) async {
+    if (playStore) {
+      if (!quiet && context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Updates come from Google Play.')));
+      return;
+    }
     if (_busy) return;
     try {
       final info = await PackageInfo.fromPlatform();

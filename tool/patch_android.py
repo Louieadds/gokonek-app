@@ -6,6 +6,7 @@ import pathlib, re, sys
 
 app_id = sys.argv[1] if len(sys.argv) > 1 else 'com.gokonek.apptest'
 label = sys.argv[2] if len(sys.argv) > 2 else 'GoKonek Test'
+play = len(sys.argv) > 3 and sys.argv[3] == 'play'  # Play Store build: upload-key signing, target Android 16, no self-update permission
 root = pathlib.Path(__file__).resolve().parent.parent / 'android' / 'app'
 
 # build.gradle(.kts): applicationId and minSdk
@@ -42,6 +43,26 @@ for name in ('build.gradle.kts', 'build.gradle'):
             s += '\nandroid {\n    buildTypes {\n        getByName("release") {\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")\n        }\n    }\n}\n'
         else:
             s += "\nandroid {\n    buildTypes {\n        release {\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'\n        }\n    }\n}\n"
+    if play and name.endswith('kts'):
+        s = re.sub(r'targetSdk\s*=\s*[^\n]+', 'targetSdk = 36', s)
+        s += '''
+android {
+    signingConfigs {
+        create("upload") {
+            storeFile = file(System.getenv("UPLOAD_KEYSTORE") ?: "missing.p12")
+            storePassword = System.getenv("UPLOAD_KEY_PASSWORD")
+            keyAlias = "upload"
+            keyPassword = System.getenv("UPLOAD_KEY_PASSWORD")
+            storeType = "PKCS12"
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("upload")
+        }
+    }
+}
+'''
     f.write_text(s)
     print('patched', f)
 
@@ -51,6 +72,8 @@ s = m.read_text()
 perms = ['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.ACCESS_FINE_LOCATION',
          'android.permission.ACCESS_COARSE_LOCATION', 'android.permission.CAMERA', 'android.permission.RECORD_AUDIO',
          'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.POST_NOTIFICATIONS', 'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MICROPHONE', 'android.permission.FOREGROUND_SERVICE_CAMERA', 'android.permission.WAKE_LOCK', 'android.permission.BLUETOOTH_CONNECT', 'android.permission.READ_PHONE_STATE']
+if play:
+    perms = [p for p in perms if p != 'android.permission.REQUEST_INSTALL_PACKAGES']
 add = ''.join(f'    <uses-permission android:name="{p}"/>\n' for p in perms if p not in s)
 s = s.replace('<application', add + '    <application', 1) if add else s
 s = re.sub(r'android:label="[^"]*"', f'android:label="{label}"', s, count=1)
@@ -110,6 +133,12 @@ xml.mkdir(parents=True, exist_ok=True)
 values = root / 'src' / 'main' / 'res' / 'values'
 values.mkdir(parents=True, exist_ok=True)
 (values / 'gk_colors.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="gk_brand">#8E1230</color></resources>\n')
+if play:
+    # a plugin may still ask for it: take it out of the merged manifest (Play only allows it for real app stores/installers)
+    if 'xmlns:tools' not in s:
+        s = s.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
+    if 'REQUEST_INSTALL_PACKAGES" tools:node="remove"' not in s:
+        s = s.replace('<application', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove"/>\n    <application', 1)
 m.write_text(s)
 print('patched', m)
 

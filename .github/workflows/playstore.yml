@@ -1,0 +1,70 @@
+name: Play Store build
+
+# Builds the Google Play version of the app (com.gokonek.app, the existing "Gokonek.com" listing):
+# signed with the upload key (tool/upload-key.p12.enc + UPLOAD_KEY_PASSWORD secret), target Android 16,
+# no self-update from GitHub. Gives an .aab for Play Console and an .apk to try on a phone first.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/playstore.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Open the upload key
+        env:
+          PW: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          [ -n "$PW" ] || { echo "::error::UPLOAD_KEY_PASSWORD secret is missing"; exit 1; }
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:PW -in tool/upload-key.p12.enc -out "$RUNNER_TEMP/upload.p12"
+          echo "UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.p12" >> "$GITHUB_ENV"
+      - name: Create the Android project files (Play Store)
+        run: |
+          flutter create --org com.gokonek --project-name gokonek_app --platforms android .
+          rm -rf test
+          python3 tool/patch_android.py com.gokonek.app "Gokonek.com" play
+      - name: App icon from gokonek.com
+        run: |
+          curl -fsSL -o assets/icon.png "https://gokonek-media.b-cdn.net/uploads/photos/2026/10/sngine_dd9f3d15c3cdb5d85f01d52835654f92.png" || cp tool/icon-fallback.png assets/icon.png
+          pip install --quiet pillow || pip install --quiet --break-system-packages pillow
+          python3 tool/make_icons.py
+      - name: Packages, icon and splash
+        run: |
+          flutter pub get
+          find ~/.pub-cache/hosted -path '*/android/build.gradle*' -exec sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" {} +
+          find ~/.pub-cache/hosted -path '*/android/build.gradle*' -exec sed -i -E -e "s/safeExtGet\('compileSdkVersion', *[0-9]+\)/36/" -e "s/(compileSdk(Version)?[ =]+)(2[0-9]|3[0-3])\b/\136/" {} +
+          dart run flutter_launcher_icons
+          dart run flutter_native_splash:create
+      - name: Build the .aab and a test .apk
+        env:
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          V=$((1000 + ${{ github.run_number }}))
+          flutter build appbundle --release --dart-define=PLAY_STORE=true --build-number $V --build-name 2.0.${{ github.run_number }}
+          flutter build apk --release --dart-define=PLAY_STORE=true --target-platform android-arm64 --build-number $V --build-name 2.0.${{ github.run_number }}
+          mkdir out
+          cp build/app/outputs/bundle/release/app-release.aab out/gokonek-playstore-$V.aab
+          cp build/app/outputs/flutter-apk/app-release.apk out/gokonek-playstore-test-$V.apk
+          keytool -printcert -jarfile out/gokonek-playstore-test-$V.apk | grep -E "SHA256|Owner" || true
+          grep -c REQUEST_INSTALL_PACKAGES build/app/intermediates/merged_manifests/release/*/AndroidManifest.xml 2>/dev/null || echo "install permission: none"
+          rm -f "$UPLOAD_KEYSTORE"
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gokonek-playstore
+          path: out/
