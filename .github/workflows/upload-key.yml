@@ -1,0 +1,48 @@
+name: Play Store upload key
+
+# Makes the Play Store upload key once, keeps it in this repo only encrypted with the
+# UPLOAD_KEY_PASSWORD secret (which only the owner knows), and publishes the public
+# certificate (upload_certificate.pem) for Play Console > App signing > Upload key > Request reset.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/upload-key.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the password secret
+        env:
+          PW: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$PW" ]; then echo "::error::Add the repository secret UPLOAD_KEY_PASSWORD first (Settings > Secrets and variables > Actions), then run this again."; exit 1; fi
+          if [ ${#PW} -lt 24 ]; then echo "::error::UPLOAD_KEY_PASSWORD must be at least 24 characters (use a password manager to make one)."; exit 1; fi
+      - name: Make the key (first time) or open the saved one
+        env:
+          PW: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -f tool/upload-key.p12.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:PW -in tool/upload-key.p12.enc -out upload.p12
+          else
+            keytool -genkeypair -alias upload -keyalg RSA -keysize 4096 -validity 10000 -storetype PKCS12 \
+              -keystore upload.p12 -storepass "$PW" -keypass "$PW" -dname "CN=GoKonek, O=GoKonek, C=PH"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:PW -in upload.p12 -out tool/upload-key.p12.enc
+            git config user.name "github-actions[bot]"
+            git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+            git add tool/upload-key.p12.enc
+            git commit -m "Play Store upload key (encrypted with the UPLOAD_KEY_PASSWORD secret)"
+            git push
+          fi
+          keytool -export -rfc -alias upload -file upload_certificate.pem -keystore upload.p12 -storepass "$PW"
+          keytool -list -v -keystore upload.p12 -storepass "$PW" | grep -E "SHA1|SHA256" || true
+          rm -f upload.p12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upload_certificate
+          path: upload_certificate.pem
