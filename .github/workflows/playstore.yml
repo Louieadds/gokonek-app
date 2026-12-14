@@ -2,7 +2,7 @@ name: Play Store build
 
 # Builds the Google Play version of the app (com.gokonek.app, the existing "Gokonek.com" listing):
 # signed with the upload key (tool/upload-key.p12.enc + UPLOAD_KEY_PASSWORD secret), target Android 16,
-# no self-update from GitHub. Gives an .aab for Play Console and an .apk to try on a phone first.
+# no self-update from GitHub, its own Firebase app for push. Gives an .aab for Play Console and an .apk to try on a phone first.
 on:
   workflow_dispatch:
   push:
