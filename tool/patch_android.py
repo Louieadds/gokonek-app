@@ -139,6 +139,13 @@ if play:
         s = s.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
     if 'REQUEST_INSTALL_PACKAGES" tools:node="remove"' not in s:
         s = s.replace('<application', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove"/>\n    <application', 1)
+    # Play build: no screen sharing (Agora adds it by default; we never use it) and no installer permission
+    for p in ('android.permission.INSTALL_PACKAGES', 'android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION'):
+        if f'{p}" tools:node="remove"' not in s:
+            s = s.replace('<application', f'    <uses-permission android:name="{p}" tools:node="remove"/>\n    <application', 1)
+    if 'LocalScreenSharingService" tools:node="remove"' not in s:
+        i = s.rfind('</application>')
+        s = s[:i] + '        <service android:name="io.agora.rtc2.extensions.MediaProjectionMgr$LocalScreenSharingService" tools:node="remove"/>\n    ' + s[i:]
 m.write_text(s)
 print('patched', m)
 

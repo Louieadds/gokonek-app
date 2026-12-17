@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/playstore.yml']
+    paths: ['.github/workflows/playstore.yml', 'tool/patch_android.py']
 
 permissions:
   contents: write
