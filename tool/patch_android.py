@@ -27,7 +27,7 @@ for name in ('build.gradle.kts', 'build.gradle'):
             s += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
     # Smaller download: leave out 32-bit libraries and the Agora extras the app does not use, and compress the rest.
     if 'useLegacyPackaging' not in s:
-        drop = ['lib/armeabi-v7a/**', 'lib/x86/**'] + ['**/libagora_%s_extension.so' % n for n in (
+        drop = ([] if play else ['lib/armeabi-v7a/**', 'lib/x86/**']) + ['**/libagora_%s_extension.so' % n for n in (
             'lip_sync', 'clear_vision', 'spatial_audio', 'segmentation', 'face_capture', 'face_detection',
             'content_inspect', 'video_av1_encoder', 'screen_capture', 'video_quality_analyzer', 'audio_beauty')]
         if name.endswith('kts'):
