@@ -10,7 +10,7 @@ on:
     paths: ['.github/workflows/playstore.yml']
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   aab:
@@ -79,3 +79,12 @@ jobs:
         with:
           name: gokonek-playstore
           path: out/
+      - name: Easy download of the .aab (a GitHub release that is not marked latest, so the beta update link is untouched)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: playstore-${{ github.run_number }}
+          name: Play Store bundle ${{ github.run_number }}
+          body: For Play Console > Production > Create new release. Upload the .aab file only.
+          files: out/*.aab
+          prerelease: true
+          make_latest: false
