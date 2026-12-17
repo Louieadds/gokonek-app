@@ -66,7 +66,7 @@ jobs:
         run: |
           export UPLOAD_KEY_PASSWORD="$(cat "$RUNNER_TEMP/upload.pw")"
           V=$((1000 + ${{ github.run_number }}))
-          flutter build appbundle --release --no-pub --dart-define=PLAY_STORE=true --build-number $V --build-name 2.0.${{ github.run_number }}
+          flutter build appbundle --release --no-pub --dart-define=PLAY_STORE=true --target-platform android-arm,android-arm64,android-x64 --build-number $V --build-name 2.0.${{ github.run_number }}
           flutter build apk --release --dart-define=PLAY_STORE=true --target-platform android-arm64 --build-number $V --build-name 2.0.${{ github.run_number }}
           mkdir out
           cp build/app/outputs/bundle/release/app-release.aab out/gokonek-playstore-$V.aab
