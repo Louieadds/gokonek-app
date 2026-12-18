@@ -40,10 +40,13 @@ jobs:
       - name: App icon and splash
         run: |
           curl -fsSL -o assets/icon.png "https://gokonek-media.b-cdn.net/uploads/photos/2026/10/sngine_dd9f3d15c3cdb5d85f01d52835654f92.png" || cp tool/icon-fallback.png assets/icon.png
-          pip3 install --quiet pillow || pip3 install --quiet --break-system-packages pillow
+          pip3 install --quiet --break-system-packages pillow
           python3 tool/make_icons.py
-          dart run flutter_launcher_icons
-          dart run flutter_native_splash:create
+          # iPhone-only settings (the Android parts of pubspec.yaml need the android/ folder)
+          printf 'flutter_launcher_icons:\n  android: false\n  ios: true\n  remove_alpha_ios: true\n  image_path: "assets/icon.png"\n' > icons-ios.yaml
+          printf 'flutter_native_splash:\n  android: false\n  ios: true\n  web: false\n  color: "#FFFFFF"\n  image: assets/splash.png\n  color_dark: "#16181C"\n' > splash-ios.yaml
+          dart run flutter_launcher_icons -f icons-ios.yaml
+          dart run flutter_native_splash:create --path=splash-ios.yaml
 
       - name: Build for real iPhones (unsigned, checks that it compiles)
         run: |
