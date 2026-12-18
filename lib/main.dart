@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:app_links/app_links.dart';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
@@ -765,8 +766,11 @@ class _ShellState extends State<Shell> {
                   _finishSignIn(code);
                 }
               },
-              onLoadStart: (c, url) { _syncTab(url); _onCall(false, false); /* a new page means no call */ },
+              onConsoleMessage: kDebugMode ? (c, m) => debugPrint('GKWEB console ${m.messageLevel}: ${m.message}') : null,
+              onReceivedHttpError: kDebugMode ? (c, req, res) => debugPrint('GKWEB http ${res.statusCode} ${req.url}') : null,
+              onLoadStart: (c, url) { if (kDebugMode) debugPrint('GKWEB start $url'); _syncTab(url); _onCall(false, false); /* a new page means no call */ },
               onLoadStop: (c, url) async {
+                if (kDebugMode) debugPrint('GKWEB stop $url ${await c.getTitle()}');
                 _refresh.endRefreshing();
                 _syncTab(url);
                 final until = _autoAnswerUntil;
@@ -783,6 +787,7 @@ class _ShellState extends State<Shell> {
                 setState(() => _progress = p / 100);
               },
               onReceivedError: (c, req, err) {
+                if (kDebugMode) debugPrint('GKWEB error ${err.type} ${err.description} ${req.url}');
                 _refresh.endRefreshing();
                 if (req.isForMainFrame ?? false) {
                   final offlineTypes = [

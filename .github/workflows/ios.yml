@@ -59,6 +59,8 @@ jobs:
       - name: Run on a virtual iPhone and take screenshots
         run: |
           mkdir -p shots
+          ( curl -sS -o /dev/null -w 'gokonek.com from this Mac: HTTP %{http_code} in %{time_total}s\n' https://gokonek.com/ ;
+            curl -sS -A 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 GoKonekApp/1.0' https://gokonek.com/ | head -c 1500 ) > shots/site-check.txt 2>&1 || true
           DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; n=[x for r in d if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone 16 Pro') or x['name'].startswith('iPhone 16')] or [x for r in d if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone')]; print(n[0]['udid'])")
           echo "device $DEV"
           xcrun simctl boot "$DEV"
@@ -70,6 +72,7 @@ jobs:
           xcrun simctl launch "$DEV" com.gokonek.app
           sleep 4;  xcrun simctl io "$DEV" screenshot shots/1-start.png
           sleep 25; xcrun simctl io "$DEV" screenshot shots/2-home.png
+          sleep 30; xcrun simctl io "$DEV" screenshot shots/2b-home-60s.png
           xcrun simctl ui "$DEV" appearance dark
           sleep 6;  xcrun simctl io "$DEV" screenshot shots/3-dark.png
           xcrun simctl ui "$DEV" appearance light
@@ -79,7 +82,16 @@ jobs:
           sleep 15
           xcrun simctl openurl "$DEV" "gokonekapp://login?t=0000" || true
           sleep 5;  xcrun simctl io "$DEV" screenshot shots/4-link.png
-          xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "Runner"' --style compact > shots/app-log.txt 2>&1 || true
+          # same app with Flutter's older graphics engine, to compare
+          xcrun simctl terminate "$DEV" com.gokonek.app || true
+          APP=build/ios/iphonesimulator/Runner.app
+          plutil -replace FLTEnableImpeller -bool NO "$APP/Info.plist"
+          codesign --force --sign - --deep "$APP" || true
+          xcrun simctl install "$DEV" "$APP"
+          xcrun simctl launch "$DEV" com.gokonek.app
+          sleep 40; xcrun simctl io "$DEV" screenshot shots/5-no-impeller.png
+          xcrun simctl spawn "$DEV" log show --last 6m --predicate 'process == "Runner"' --style compact > shots/app-log.txt 2>&1 || true
+          grep -E "GKWEB|flutter:" shots/app-log.txt > shots/web-log.txt || true
           ls -la shots
 
       - name: Save the unsigned iPhone build
