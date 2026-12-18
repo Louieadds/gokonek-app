@@ -1,0 +1,95 @@
+name: Build iPhone app
+
+# Builds the iPhone version on GitHub's Mac (free for this public repo), runs it on a virtual iPhone
+# and saves screenshots. Installing on a real iPhone / TestFlight / App Store needs the Apple Developer account
+# (signing step is added once the account and its keys are ready).
+on:
+  push:
+    branches: [main, ios-app]
+    paths-ignore: ['.github/workflows/build.yml', '.github/workflows/playstore.yml', '.github/workflows/upload-key.yml', 'tool/patch_android.py', 'README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create the iPhone project files
+        run: |
+          flutter --version
+          xcodebuild -version
+          flutter create --org com.gokonek --project-name gokonek_app --platforms ios .
+          rm -rf test
+          flutter pub get
+          python3 tool/patch_ios.py com.gokonek.app "GoKonek"
+
+      - name: App icon and splash
+        run: |
+          curl -fsSL -o assets/icon.png "https://gokonek-media.b-cdn.net/uploads/photos/2026/10/sngine_dd9f3d15c3cdb5d85f01d52835654f92.png" || cp tool/icon-fallback.png assets/icon.png
+          pip3 install --quiet pillow || pip3 install --quiet --break-system-packages pillow
+          python3 tool/make_icons.py
+          dart run flutter_launcher_icons
+          dart run flutter_native_splash:create
+
+      - name: Build for real iPhones (unsigned, checks that it compiles)
+        run: |
+          flutter build ios --release --no-codesign --build-number ${{ github.run_number }} --build-name 1.0.${{ github.run_number }}
+          du -sh build/ios/iphoneos/Runner.app
+
+      - name: Build for the virtual iPhone
+        run: flutter build ios --simulator --debug --build-number ${{ github.run_number }} --build-name 1.0.${{ github.run_number }}
+
+      - name: Run on a virtual iPhone and take screenshots
+        run: |
+          mkdir -p shots
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; n=[x for r in d if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone 16 Pro') or x['name'].startswith('iPhone 16')] or [x for r in d if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone')]; print(n[0]['udid'])")
+          echo "device $DEV"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 || true
+          xcrun simctl install "$DEV" build/ios/iphonesimulator/Runner.app
+          xcrun simctl privacy "$DEV" grant photos com.gokonek.app || true
+          xcrun simctl privacy "$DEV" grant microphone com.gokonek.app || true
+          xcrun simctl launch "$DEV" com.gokonek.app
+          sleep 4;  xcrun simctl io "$DEV" screenshot shots/1-start.png
+          sleep 25; xcrun simctl io "$DEV" screenshot shots/2-home.png
+          xcrun simctl ui "$DEV" appearance dark
+          sleep 6;  xcrun simctl io "$DEV" screenshot shots/3-dark.png
+          xcrun simctl ui "$DEV" appearance light
+          xcrun simctl terminate "$DEV" com.gokonek.app || true
+          # a social sign-in return link must open the app
+          xcrun simctl launch "$DEV" com.gokonek.app
+          sleep 15
+          xcrun simctl openurl "$DEV" "gokonekapp://login?t=0000" || true
+          sleep 5;  xcrun simctl io "$DEV" screenshot shots/4-link.png
+          xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "Runner"' --style compact > shots/app-log.txt 2>&1 || true
+          ls -la shots
+
+      - name: Save the unsigned iPhone build
+        run: |
+          cd build/ios/iphoneos && mkdir Payload && cp -R Runner.app Payload/ && zip -qr ../../../gokonek-ios-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screenshots
+          path: shots/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gokonek-ios-unsigned
+          path: gokonek-ios-unsigned.ipa

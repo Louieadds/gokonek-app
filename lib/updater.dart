@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -17,6 +18,7 @@ class Updater {
   static const bool playStore = bool.fromEnvironment('PLAY_STORE');
 
   static Future<void> check(BuildContext context, {bool quiet = true}) async {
+    if (!Platform.isAndroid) return; // iPhone updates come from the App Store / TestFlight only
     if (playStore) {
       if (!quiet && context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Updates come from Google Play.')));
       return;

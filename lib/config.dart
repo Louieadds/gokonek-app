@@ -13,6 +13,9 @@ class AppConfig {
     storageBucket: 'gokonek-f126a.firebasestorage.app',
   );
 
+  /// iPhone push: build with --dart-define=IOS_PUSH=true once ios/Runner/GoogleService-Info.plist is in place.
+  static const iosPush = bool.fromEnvironment('IOS_PUSH');
+
   static const appName = 'GoKonek';
   static const site = 'https://gokonek.com';
 

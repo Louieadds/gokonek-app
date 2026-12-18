@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:app_links/app_links.dart';
@@ -25,11 +26,15 @@ import 'web_tweaks.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  FlutterForegroundTask.initCommunicationPort();
-  try {
-    await Firebase.initializeApp(options: AppConfig.firebase);
-    FirebaseMessaging.onBackgroundMessage(gkBackgroundMessage);
-  } catch (_) {/* the app still works without push */}
+  if (Platform.isAndroid) FlutterForegroundTask.initCommunicationPort();
+  // Push: Android uses the Firebase ids in config.dart. iPhone push turns on once the iOS app is added in Firebase
+  // (GoogleService-Info.plist) and the Apple push key is uploaded; until then the iPhone app simply runs without push.
+  if (Platform.isAndroid || AppConfig.iosPush) {
+    try {
+      await Firebase.initializeApp(options: Platform.isIOS ? null : AppConfig.firebase);
+      FirebaseMessaging.onBackgroundMessage(gkBackgroundMessage);
+    } catch (_) {/* the app still works without push */}
+  }
   _systemBars(false);
   runApp(const GoKonekApp());
 }
@@ -116,6 +121,8 @@ class _ShellState extends State<Shell> {
     _ringEvents();
     // Ask once for camera and photos so "add photo" can offer the camera as well as the gallery.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // iPhone asks for camera/photos the moment they are used (Apple's rule), so only Android asks up front.
+      if (!Platform.isAndroid) return;
       await [Permission.camera, Permission.photos].request();
       // a newer version on GitHub? offer it (downloads and installs from inside the app)
       Future.delayed(const Duration(seconds: 4), () { if (mounted) Updater.check(context); });
@@ -299,7 +306,7 @@ class _ShellState extends State<Shell> {
 
   /// Android only shows the full-screen ringing screen on a locked phone if the member allows it once.
   Future<void> _askFullScreenCalls() async {
-    if (_askedFullScreen || !mounted) return;
+    if (_askedFullScreen || !mounted || !Platform.isAndroid) return;
     _askedFullScreen = true;
     try {
       final ok = await FlutterCallkitIncoming.canUseFullScreenIntent();
@@ -441,6 +448,7 @@ class _ShellState extends State<Shell> {
 
   /// Keeps Android from pausing the app during a call (a small "call in progress" notice).
   Future<void> _callSvc(bool on, bool video) async {
+    if (!Platform.isAndroid) return; // iPhone keeps calls alive through its background audio mode instead
     try {
       if (on && !_callService) {
         if (!await Permission.microphone.isGranted) return;
@@ -616,7 +624,7 @@ class _ShellState extends State<Shell> {
             ),
           ),
           const Divider(),
-          ListTile(
+          if (Platform.isAndroid) ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.system_update_outlined),
             title: const Text('Check for updates'),
