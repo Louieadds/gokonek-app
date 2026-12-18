@@ -69,29 +69,28 @@ jobs:
           xcrun simctl install "$DEV" build/ios/iphonesimulator/Runner.app
           xcrun simctl privacy "$DEV" grant photos com.gokonek.app || true
           xcrun simctl privacy "$DEV" grant microphone com.gokonek.app || true
-          xcrun simctl launch "$DEV" com.gokonek.app
-          sleep 4;  xcrun simctl io "$DEV" screenshot shots/1-start.png
-          sleep 25; xcrun simctl io "$DEV" screenshot shots/2-home.png
-          sleep 30; xcrun simctl io "$DEV" screenshot shots/2b-home-60s.png
-          xcrun simctl ui "$DEV" appearance dark
-          sleep 6;  xcrun simctl io "$DEV" screenshot shots/3-dark.png
-          xcrun simctl ui "$DEV" appearance light
-          xcrun simctl terminate "$DEV" com.gokonek.app || true
-          # a social sign-in return link must open the app
-          xcrun simctl launch "$DEV" com.gokonek.app
-          sleep 15
-          xcrun simctl openurl "$DEV" "gokonekapp://login?t=0000" || true
-          sleep 5;  xcrun simctl io "$DEV" screenshot shots/4-link.png
-          # same app with Flutter's older graphics engine, to compare
-          xcrun simctl terminate "$DEV" com.gokonek.app || true
           APP=build/ios/iphonesimulator/Runner.app
+          # waits until the app logs that gokonek.com finished loading (up to 150 s), then takes the screenshot
+          shoot() {
+            xcrun simctl launch --console-pty "$DEV" com.gokonek.app > "shots/$1.log" 2>&1 &
+            T0=$(date +%s)
+            sleep 4; xcrun simctl io "$DEV" screenshot "shots/$1-start.png"
+            for i in $(seq 1 75); do grep -q "GKWEB stop" "shots/$1.log" && break; sleep 2; done
+            echo "$1: page finished after $(( $(date +%s) - T0 ))s" | tee -a shots/timing.txt
+            sleep 4; xcrun simctl io "$DEV" screenshot "shots/$1.png"
+            xcrun simctl terminate "$DEV" com.gokonek.app || true; sleep 2
+          }
+          shoot 1-impeller-first
+          shoot 2-impeller-second
+          xcrun simctl ui "$DEV" appearance dark
+          shoot 3-dark
+          xcrun simctl ui "$DEV" appearance light
+          # same app with Flutter's older graphics engine, to compare
           plutil -replace FLTEnableImpeller -bool NO "$APP/Info.plist"
           codesign --force --sign - --deep "$APP" || true
           xcrun simctl install "$DEV" "$APP"
-          xcrun simctl launch "$DEV" com.gokonek.app
-          sleep 40; xcrun simctl io "$DEV" screenshot shots/5-no-impeller.png
-          xcrun simctl spawn "$DEV" log show --last 6m --predicate 'process == "Runner"' --style compact > shots/app-log.txt 2>&1 || true
-          grep -E "GKWEB|flutter:" shots/app-log.txt > shots/web-log.txt || true
+          shoot 4-no-impeller
+          cat shots/*.log | grep -E "GKWEB|flutter" > shots/web-log.txt || true
           ls -la shots
 
       - name: Save the unsigned iPhone build
