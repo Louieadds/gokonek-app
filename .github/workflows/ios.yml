@@ -69,28 +69,26 @@ jobs:
           xcrun simctl install "$DEV" build/ios/iphonesimulator/Runner.app
           xcrun simctl privacy "$DEV" grant photos com.gokonek.app || true
           xcrun simctl privacy "$DEV" grant microphone com.gokonek.app || true
-          APP=build/ios/iphonesimulator/Runner.app
-          # waits until the app logs that gokonek.com finished loading (up to 150 s), then takes the screenshot
-          shoot() {
-            xcrun simctl launch --console-pty "$DEV" com.gokonek.app > "shots/$1.log" 2>&1 &
-            T0=$(date +%s)
-            sleep 4; xcrun simctl io "$DEV" screenshot "shots/$1-start.png"
-            for i in $(seq 1 75); do grep -q "GKWEB stop" "shots/$1.log" && break; sleep 2; done
-            echo "$1: page finished after $(( $(date +%s) - T0 ))s" | tee -a shots/timing.txt
-            sleep 4; xcrun simctl io "$DEV" screenshot "shots/$1.png"
+          # first start fills the cache (GitHub's virtual iPhone loads gokonek.com slowly the first time)
+          xcrun simctl launch "$DEV" com.gokonek.app; sleep 100
+          xcrun simctl io "$DEV" screenshot shots/0-first-start.png
+          xcrun simctl terminate "$DEV" com.gokonek.app || true
+          shoot() {  # name, page
+            SIMCTL_CHILD_GK_START="$2" xcrun simctl launch "$DEV" com.gokonek.app
+            sleep "${3:-45}"; xcrun simctl io "$DEV" screenshot "shots/$1.png"
             xcrun simctl terminate "$DEV" com.gokonek.app || true; sleep 2
           }
-          shoot 1-impeller-first
-          shoot 2-impeller-second
+          shoot 1-home https://gokonek.com/
+          shoot 2-goauto https://gokonek.com/goauto/ 60
+          shoot 3-goproperty https://gokonek.com/goproperty/ 60
+          shoot 4-agarwoodhub https://gokonek.com/agarwood 60
+          shoot 5-marketplace https://gokonek.com/market 60
+          shoot 6-signin https://gokonek.com/signin 45
           xcrun simctl ui "$DEV" appearance dark
-          shoot 3-dark
+          shoot 7-dark https://gokonek.com/
           xcrun simctl ui "$DEV" appearance light
-          # same app with Flutter's older graphics engine, to compare
-          plutil -replace FLTEnableImpeller -bool NO "$APP/Info.plist"
-          codesign --force --sign - --deep "$APP" || true
-          xcrun simctl install "$DEV" "$APP"
-          shoot 4-no-impeller
-          cat shots/*.log | grep -E "GKWEB|flutter" > shots/web-log.txt || true
+          xcrun simctl spawn "$DEV" log show --last 15m --predicate 'process == "Runner"' --style compact > shots/app-log.txt 2>&1 || true
+          grep -E "GKWEB|flutter:" shots/app-log.txt | grep -v console > shots/web-log.txt || true
           ls -la shots
 
       - name: Save the unsigned iPhone build

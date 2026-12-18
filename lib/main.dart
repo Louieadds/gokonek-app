@@ -710,7 +710,8 @@ class _ShellState extends State<Shell> {
           bottom: false,
           child: Stack(children: [
             InAppWebView(
-              initialUrlRequest: URLRequest(url: WebUri(tabs[0].url)),
+              // test builds only: the screenshot robot can start on any page (GK_START=https://gokonek.com/goauto/)
+              initialUrlRequest: URLRequest(url: WebUri(kDebugMode ? (Platform.environment['GK_START'] ?? tabs[0].url) : tabs[0].url)),
               initialUserScripts: UnmodifiableListView<UserScript>([
                 UserScript(source: WebTweaks.atStart, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START),
                 UserScript(source: WebTweaks.atEnd, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END),
@@ -804,6 +805,9 @@ class _ShellState extends State<Shell> {
                 final u = action.request.url;
                 if (u == null) return NavigationActionPolicy.ALLOW;
                 if (u.scheme == 'about' || u.scheme == 'data' || u.scheme == 'blob' || u.scheme == 'javascript') return NavigationActionPolicy.ALLOW;
+                // Ads, YouTube and maps inside a page load in their own frames; on iPhone those also come through here.
+                // Only a whole-page change may leave the app, otherwise an ad would throw the member out to Safari.
+                if (action.isForMainFrame == false) return NavigationActionPolicy.ALLOW;
                 if (await _socialSignIn(u)) return NavigationActionPolicy.CANCEL;
                 if (_inside(u)) return NavigationActionPolicy.ALLOW;
                 // tel:, mailto:, sms:, viber:, whatsapp:, maps and other websites open outside the app
