@@ -7,7 +7,8 @@ class WebTweaks {
 .ga-bnav,                      /* GoAuto bottom bar */
 .ag-mobile-dock,               /* AgarwoodHub bottom bar */
 .gp-bnav, .gb-bnav,            /* GoProperty / GoBusiness bottom bars, if present */
-header.ga > div:first-child    /* GoAuto "gokonek.com home" strip */
+header.ga > div:first-child,   /* GoAuto "gokonek.com home" strip */
+.pwa_install_banner, #PWAInstallBanner, #gkapp-promo   /* "install the website" / "get the app" boxes: already in the app */
 { display: none !important; }
 body { padding-bottom: 0 !important; -webkit-tap-highlight-color: transparent; }
 .ga-foot { padding-bottom: 20px !important; }
