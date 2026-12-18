@@ -13,6 +13,16 @@ body { padding-bottom: 0 !important; -webkit-tap-highlight-color: transparent; }
 .ga-foot { padding-bottom: 20px !important; }
 ''';
 
+  /// A <style> added before the page is drawn (each id once per page).
+  static String style(String id, String css) => '''
+(function(){
+  if (document.getElementById('$id')) return;
+  var s = document.createElement('style'); s.id = '$id'; s.textContent = ${_jsString(css)};
+  (document.head || document.documentElement).appendChild(s);
+})();
+''';
+  static String _jsString(String v) => '"${v.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', ' ')}"';
+
   /// Runs at the start of every page: adds the CSS before anything is drawn (no flash of the website menus).
   static const atStart = '''
 (function(){

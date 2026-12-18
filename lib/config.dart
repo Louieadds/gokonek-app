@@ -13,8 +13,17 @@ class AppConfig {
     storageBucket: 'gokonek-f126a.firebasestorage.app',
   );
 
-  /// iPhone push: build with --dart-define=IOS_PUSH=true once ios/Runner/GoogleService-Info.plist is in place.
-  static const iosPush = bool.fromEnvironment('IOS_PUSH');
+  /// iPhone push: Firebase project gokonek-f126a › Add app › iOS (bundle id com.gokonek.app), then the iOS build passes
+  /// FB_IOS_APP_ID and FB_IOS_API_KEY (GitHub secrets). Until then the iPhone app runs without push.
+  static const firebaseIos = FirebaseOptions(
+    apiKey: String.fromEnvironment('FB_IOS_API_KEY'),
+    appId: String.fromEnvironment('FB_IOS_APP_ID'),
+    messagingSenderId: '386255337785',
+    projectId: 'gokonek-f126a',
+    storageBucket: 'gokonek-f126a.firebasestorage.app',
+    iosBundleId: 'com.gokonek.app',
+  );
+  static const iosPush = String.fromEnvironment('FB_IOS_APP_ID') != '';
 
   static const appName = 'GoKonek';
   static const site = 'https://gokonek.com';

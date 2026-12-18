@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 import 'dart:typed_data';
 
 import 'package:app_links/app_links.dart';
@@ -22,6 +22,7 @@ import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'config.dart';
 import 'incoming_call.dart';
 import 'native_call.dart';
+import 'store_rules.dart';
 import 'updater.dart';
 import 'web_tweaks.dart';
 
@@ -29,10 +30,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (Platform.isAndroid) FlutterForegroundTask.initCommunicationPort();
   // Push: Android uses the Firebase ids in config.dart. iPhone push turns on once the iOS app is added in Firebase
-  // (GoogleService-Info.plist) and the Apple push key is uploaded; until then the iPhone app simply runs without push.
+  // and the Apple push key is uploaded there (see AppConfig.firebaseIos); until then the iPhone app simply runs without push.
   if (Platform.isAndroid || AppConfig.iosPush) {
     try {
-      await Firebase.initializeApp(options: Platform.isIOS ? null : AppConfig.firebase);
+      await Firebase.initializeApp(options: Platform.isIOS ? AppConfig.firebaseIos : AppConfig.firebase);
       FirebaseMessaging.onBackgroundMessage(gkBackgroundMessage);
     } catch (_) {/* the app still works without push */}
   }
@@ -151,6 +152,7 @@ class _ShellState extends State<Shell> {
 
   void _onDeepLink(Uri u) {
     if (u.scheme != AppConfig.deepLinkScheme || u.host != 'login') return;
+    if (Platform.isIOS) closeInAppWebView().catchError((_) {});
     final code = u.queryParameters['t'] ?? '';
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(code)) return;
     if (_web == null) {
@@ -171,7 +173,12 @@ class _ShellState extends State<Shell> {
     final seg = u.pathSegments;
     if (!_inside(u) || seg.length < 2 || seg[0] != 'connect') return false;
     final provider = seg[1].replaceAll(RegExp(r'[^a-z]'), '');
-    await _external(Uri.parse('${AppConfig.appLoginPage}?p=$provider'));
+    final page = Uri.parse('${AppConfig.appLoginPage}?p=$provider');
+    if (Platform.isIOS) {
+      try { await launchUrl(page, mode: LaunchMode.inAppBrowserView); } catch (_) { await _external(page); }
+    } else {
+      await _external(page);
+    }
     return true;
   }
 
@@ -485,8 +492,25 @@ class _ShellState extends State<Shell> {
     }
   }
 
+  /// Test builds only: the screenshot robot writes the page to open in the app's Documents/gk_start.txt.
+  static String? _robotStart() {
+    try {
+      final f = File('${Platform.environment['HOME']}/Documents/gk_start.txt');
+      if (f.existsSync()) return f.readAsStringSync().trim();
+    } catch (_) {}
+    return null;
+  }
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+  }
+
   Future<void> _open(String url) async {
     if (_blockedByCall()) return;
+    final target = Uri.tryParse(url);
+    if (target != null && StoreRules.isBlocked(target)) return _say(StoreRules.notice);
     setState(() => _offline = false);
     await _web?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
   }
@@ -563,7 +587,8 @@ class _ShellState extends State<Shell> {
   }
 
   void _menu() {
-    final links = _memberMenu.isNotEmpty ? _memberMenu : menuLinks;
+    final links = (_memberMenu.isNotEmpty ? _memberMenu : menuLinks)
+        .where((l) => !StoreRules.isBlocked(Uri.tryParse(l.url) ?? Uri())).toList();
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
@@ -653,6 +678,35 @@ class _ShellState extends State<Shell> {
               if (u != null) _external(u);
             },
           ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: const Text('Privacy policy'),
+            onTap: () {
+              Navigator.pop(ctx);
+              _open('${AppConfig.site}/static/privacy');
+            },
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.support_agent),
+            title: const Text('Help and contact'),
+            onTap: () {
+              Navigator.pop(ctx);
+              _open('${AppConfig.site}/contacts');
+            },
+          ),
+          // App Store rule 5.1.1(v): members can delete their account from inside the app (gokonek.com's own page)
+          if (_signedIn)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.person_remove_outlined, color: Colors.redAccent),
+              title: const Text('Delete my account', style: TextStyle(color: Colors.redAccent)),
+              onTap: () {
+                Navigator.pop(ctx);
+                _open('${AppConfig.site}/settings/delete');
+              },
+            ),
           if (_signedIn)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -711,14 +765,15 @@ class _ShellState extends State<Shell> {
           child: Stack(children: [
             InAppWebView(
               // test builds only: the screenshot robot can start on any page (GK_START=https://gokonek.com/goauto/)
-              initialUrlRequest: URLRequest(url: WebUri(kDebugMode ? (Platform.environment['GK_START'] ?? tabs[0].url) : tabs[0].url)),
+              initialUrlRequest: URLRequest(url: WebUri(kDebugMode ? (_robotStart() ?? tabs[0].url) : tabs[0].url)),
               initialUserScripts: UnmodifiableListView<UserScript>([
                 UserScript(source: WebTweaks.atStart, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START),
                 UserScript(source: WebTweaks.atEnd, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END),
+                if (StoreRules.active) UserScript(source: WebTweaks.style('gk-store-style', StoreRules.css), injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START),
               ]),
               pullToRefreshController: _refresh,
               initialSettings: InAppWebViewSettings(
-                applicationNameForUserAgent: AppConfig.userAgentTag,
+                applicationNameForUserAgent: Platform.isIOS ? '${AppConfig.userAgentTag} GoKonekIOS' : AppConfig.userAgentTag,
                 useShouldOverrideUrlLoading: true,
                 mediaPlaybackRequiresUserGesture: false,
                 allowsInlineMediaPlayback: true,
@@ -772,6 +827,10 @@ class _ShellState extends State<Shell> {
               onLoadStart: (c, url) { if (kDebugMode) debugPrint('GKWEB start $url'); _syncTab(url); _onCall(false, false); /* a new page means no call */ },
               onLoadStop: (c, url) async {
                 if (kDebugMode) debugPrint('GKWEB stop $url ${await c.getTitle()}');
+                // screenshot robot (test builds): close the cookie notice so the page shows
+                if (kDebugMode && _robotStart() != null) {
+                  await c.evaluateJavascript(source: "document.querySelectorAll('button,a').forEach(function(b){if(/^\\s*Accept all\\s*\$/i.test(b.textContent||''))b.click();});");
+                }
                 _refresh.endRefreshing();
                 _syncTab(url);
                 final until = _autoAnswerUntil;
@@ -809,6 +868,10 @@ class _ShellState extends State<Shell> {
                 // Only a whole-page change may leave the app, otherwise an ad would throw the member out to Safari.
                 if (action.isForMainFrame == false) return NavigationActionPolicy.ALLOW;
                 if (await _socialSignIn(u)) return NavigationActionPolicy.CANCEL;
+                if (_inside(u) && StoreRules.isBlocked(u)) {
+                  _say(StoreRules.notice);
+                  return NavigationActionPolicy.CANCEL;
+                }
                 if (_inside(u)) return NavigationActionPolicy.ALLOW;
                 // tel:, mailto:, sms:, viber:, whatsapp:, maps and other websites open outside the app
                 await _external(u);
