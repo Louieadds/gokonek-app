@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +31,7 @@ jobs:
       - name: Create the iPhone project files
         run: |
           flutter --version
-          xcodebuild -version
+          xcodebuild -version; ls -d /Applications/Xcode* || true
           flutter create --org com.gokonek --project-name gokonek_app --platforms ios .
           rm -rf test
           flutter pub get
