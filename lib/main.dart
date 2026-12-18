@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:io' show File, Platform;
+import 'dart:io' show Directory, File, Platform;
 import 'dart:typed_data';
 
 import 'package:app_links/app_links.dart';
@@ -495,7 +495,8 @@ class _ShellState extends State<Shell> {
   /// Test builds only: the screenshot robot writes the page to open in the app's Documents/gk_start.txt.
   static String? _robotStart() {
     try {
-      final f = File('${Platform.environment['HOME']}/Documents/gk_start.txt');
+      // the app's own folder: <container>/tmp is Directory.systemTemp, Documents sits beside it
+      final f = File('${Directory.systemTemp.parent.path}/Documents/gk_start.txt');
       if (f.existsSync()) return f.readAsStringSync().trim();
     } catch (_) {}
     return null;
