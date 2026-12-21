@@ -1,4 +1,5 @@
 name: Play Store build
+# 1010 (2.0.10): hidden install banner in the app, Privacy / Help / Delete my account in the Menu, icon and splash
 
 # Builds the Google Play version of the app (com.gokonek.app, the existing "Gokonek.com" listing):
 # signed with the upload key (tool/upload-key.p12.enc + UPLOAD_KEY_PASSWORD secret), target Android 16,
