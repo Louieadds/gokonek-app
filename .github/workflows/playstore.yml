@@ -4,21 +4,51 @@ name: Play Store build
 # Builds the Google Play version of the app (com.gokonek.app, the existing "Gokonek.com" listing):
 # signed with the upload key (tool/upload-key.p12.enc + UPLOAD_KEY_PASSWORD secret), target Android 16,
 # no self-update from GitHub, its own Firebase app for push. Gives an .aab for Play Console and an .apk to try on a phone first.
+# Automatic: when "Build test APK" passes on main (it also opens the app on virtual phones) and the app itself changed
+# since the last Play build, the new version is built and sent to Google Play production. Google still reviews each one.
+# Notes shown to users: tool/play_release_notes.txt
 on:
   workflow_dispatch:
-  push:
+  workflow_run:
+    workflows: ['Build test APK']
+    types: [completed]
     branches: [main]
-    paths: ['.github/workflows/playstore.yml', 'tool/patch_android.py']
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: play-store
+  cancel-in-progress: false
 
 jobs:
+  changed:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.c.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      - id: c
+        run: |
+          last=$(git tag -l 'playstore-*' | sort -t- -k2 -n | tail -1)
+          if [ "${{ github.event_name }}" = workflow_dispatch ] || [ -z "$last" ] || ! git diff --quiet "$last" HEAD -- lib assets pubspec.yaml tool/patch_android.py tool/make_icons.py; then go=true; else go=false; fi
+          echo "last Play build: $last, send a new one: $go"; echo "go=$go" >> "$GITHUB_OUTPUT"
+
   aab:
+    needs: changed
+    if: needs.changed.outputs.go == 'true'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -84,8 +114,39 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: playstore-${{ github.run_number }}
+          target_commitish: ${{ github.event.workflow_run.head_sha || github.sha }}
           name: Play Store bundle ${{ github.run_number }}
           body: For Play Console > Production > Create new release. Upload the .aab file only.
           files: out/*.aab
           prerelease: true
           make_latest: false
+
+  send:
+    needs: aab
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # short-lived Google sign-in; no key is stored anywhere
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: gokonek-playstore
+          path: out
+      - id: google
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/855522308983/locations/global/workloadIdentityPools/github/providers/gokonek-app
+          service_account: play-publisher@gokonek-508015.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Send to Google Play (production)
+        env:
+          PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: |
+          V=$((1000 + ${{ github.run_number }}))
+          python3 tool/play_upload.py "out/gokonek-playstore-$V.aab" "$V" "2.0.${{ github.run_number }}"

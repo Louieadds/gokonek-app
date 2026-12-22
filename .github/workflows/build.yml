@@ -3,7 +3,7 @@ name: Build test APK
 on:
   push:
     branches: [main]
-    paths-ignore: ['.github/workflows/upload-key.yml', '.github/workflows/playstore.yml', 'tool/upload-key.p12.enc']
+    paths-ignore: ['.github/workflows/upload-key.yml', '.github/workflows/playstore.yml', 'tool/upload-key.p12.enc', 'tool/play_upload.py', 'tool/play_release_notes.txt', 'tool/setup_play_publisher.sh', 'README.md']
   workflow_dispatch:
 
 permissions:
