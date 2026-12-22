@@ -138,7 +138,13 @@ class _ShellState extends State<Shell> {
         if (_offline) {
           _retry();
         } else {
-          if (!_inCall) await _web?.reload();
+          if (!_inCall) {
+            if (await _duringUpload(WebTweaks.reloadDuringUpload)) {
+              _refresh.endRefreshing();
+            } else {
+              await _web?.reload();
+            }
+          }
         }
       },
     );
@@ -513,7 +519,18 @@ class _ShellState extends State<Shell> {
     final target = Uri.tryParse(url);
     if (target != null && StoreRules.isBlocked(target)) return _say(StoreRules.notice);
     setState(() => _offline = false);
+    // a video is still uploading: open the page on top of it, so the upload goes on
+    if (target != null && target.path != '/signout' && await _duringUpload(WebTweaks.openDuringUpload(url))) return;
     await _web?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+  }
+
+  /// True when gokonek.com is uploading a My Day, reel or video and took care of the step itself.
+  Future<bool> _duringUpload(String js) async {
+    try {
+      return await _web?.evaluateJavascript(source: js) == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   void _retry() async {

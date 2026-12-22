@@ -104,10 +104,26 @@ body { padding-bottom: 0 !important; -webkit-tap-highlight-color: transparent; }
   /// Opens one of gokonek.com's own "create" windows (post, story, product...) that the website menu would open.
   static String openModal(String dataUrl) => '''
 (function(u){
-  var e = document.querySelector('.footer-bottom-bar [data-url="' + u + '"]') || document.querySelector('[data-url="' + u + '"]');
+  /* while a video uploads, the page you see is inside a frame */
+  var f = document.querySelector('.lq-upload-browse:not([hidden]) iframe'), d = (f && f.contentDocument) || document;
+  var e = d.querySelector('.footer-bottom-bar [data-url="' + u + '"]') || d.querySelector('[data-url="' + u + '"]');
   if (e) { e.click(); return true; }
   return false;
 })(${_q(dataUrl)});
+''';
+
+  /// While a My Day, reel or video is uploading, gokonek.com opens the next page on top so the upload is not cut.
+  static String openDuringUpload(String url) => '''
+(function(u){
+  try { var l = window.LumaqodeDirectUploads; return !!(l && l.open && l.active() && l.open(u)); } catch (e) { return false; }
+})(${_q(url)});
+''';
+
+  /// Pull to refresh during an upload: refresh only the page on top.
+  static const reloadDuringUpload = '''
+(function(){
+  try { var l = window.LumaqodeDirectUploads; return !!(l && l.reload && l.active() && l.reload()); } catch (e) { return false; }
+})();
 ''';
 
   /// Uses gokonek.com's own Night Mode switch (it saves the choice); falls back to this page only.
