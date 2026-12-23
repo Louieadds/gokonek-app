@@ -76,8 +76,8 @@ class Module {
 
 const modules = <Module>[
   Module('GoAuto', Icons.directions_car_filled, '${AppConfig.site}/goauto/', Color(0xFF8E1230)),
-  Module('GoProperty', Icons.apartment, '${AppConfig.site}/goproperty/', Color(0xFF1D4F91)),
-  Module('GoBusiness', Icons.storefront, '${AppConfig.site}/gobusiness', Color(0xFF0E7A43)),
+  Module('GoProperty', Icons.apartment, '${AppConfig.site}/goproperty/', Color(0xFF0E7A43)),
+  Module('GoBusiness', Icons.storefront, '${AppConfig.site}/gobusiness', Color(0xFF1D4F91)),
   Module('AgarwoodHub', Icons.park, '${AppConfig.site}/agarwood', Color(0xFF6B4F2A)),
 ];
 
