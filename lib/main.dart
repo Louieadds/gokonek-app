@@ -104,6 +104,11 @@ class _ShellState extends State<Shell> {
   String? _pushUser;
   String? _pushToken;
   String? _pendingPush;
+  static const _shareChannel = MethodChannel('gokonek/share');
+  List<Map> _shared = [];           // pictures shared from the phone's gallery, waiting for the post window
+  bool _sharing = false;
+  bool _shareTriedHome = false;
+  bool _pageReady = false;
   bool _callService = false;
   bool _inCall = false;
   final NativeCall _call = NativeCall();
@@ -132,6 +137,11 @@ class _ShellState extends State<Shell> {
     // Coming back from social sign-in in the browser: gokonekapp://login?t=CODE
     _linkSub = _links.uriLinkStream.listen(_onDeepLink);
     _links.getInitialLink().then((u) { if (u != null) _onDeepLink(u); });
+    // Pictures shared to GoKonek from the gallery or another app (Android)
+    if (Platform.isAndroid) {
+      _shareChannel.setMethodCallHandler((call) async { if (call.method == 'shared') _takeShare(); });
+      _takeShare();
+    }
     _refresh = PullToRefreshController(
       settings: PullToRefreshSettings(color: AppConfig.brand),
       onRefresh: () async {
@@ -166,6 +176,77 @@ class _ShellState extends State<Shell> {
     } else {
       _finishSignIn(code);
     }
+  }
+
+  /// Collects the shared pictures from Android, then opens the post window with them.
+  Future<void> _takeShare() async {
+    try {
+      final r = await _shareChannel.invokeMapMethod<String, dynamic>('take');
+      final files = (r?['files'] as List? ?? []).whereType<Map>().toList();
+      if ((r?['skipped'] as int? ?? 0) > 0) _say('Some pictures could not be added (up to 10 pictures, 30 MB each).');
+      if (files.isEmpty) return;
+      if (!_sharing) _dropShared(); // while sending, the old ones are still being read
+      _shared = files;
+      _shareTriedHome = false;
+      await _deliverShare();
+    } catch (_) {/* nothing was shared */}
+  }
+
+  void _dropShared() {
+    for (final f in _shared) { File('${f['path']}').delete().ignore(); }
+    _shared = [];
+  }
+
+  /// Hands the pictures to gokonek.com's own post window. Needs a signed-in gokonek.com page; otherwise they wait for one.
+  Future<void> _deliverShare() async {
+    final web = _web;
+    if (_shared.isEmpty || _sharing || web == null || !_pageReady) return; // onLoadStop tries again
+    if (_blockedByCall()) return;
+    _sharing = true;
+    var goHome = false;
+    var again = false; // another picture was shared while this one was being added
+    try {
+      var ok = false;
+      for (var i = 0; i < 12 && !ok; i++) {
+        ok = await web.evaluateJavascript(source: WebTweaks.share('ready()')) == true;
+        if (!ok) await Future.delayed(const Duration(milliseconds: 500));
+      }
+      if (!ok) {
+        // a page without the post window (GoAuto, a call...) -> the feed; still none there means signed out
+        if (!_shareTriedHome) {
+          _shareTriedHome = true;
+          goHome = true;
+        } else {
+          _say('Sign in to GoKonek to post your picture.');
+        }
+        return;
+      }
+      final files = _shared;
+      if (await web.evaluateJavascript(source: WebTweaks.share('start()')) != true) return;
+      const step = 300 * 1024; // divisible by 3, so every piece is complete base64
+      for (var i = 0; i < files.length; i++) {
+        final bytes = await File('${files[i]['path']}').readAsBytes();
+        for (var at = 0; at < bytes.length; at += step) {
+          final end = at + step < bytes.length ? at + step : bytes.length;
+          final piece = base64Encode(Uint8List.sublistView(bytes, at, end));
+          if (await web.evaluateJavascript(source: WebTweaks.share("add($i,'${files[i]['type']}','$piece')")) != true) return; // the page changed: next page tries again
+        }
+      }
+      if (await web.evaluateJavascript(source: WebTweaks.share('open()')) == true) {
+        if (identical(files, _shared)) {
+          _dropShared();
+        } else {
+          again = true;
+        }
+      }
+    } catch (_) {
+      _dropShared();
+      _say('The picture could not be added. Please try again.');
+    } finally {
+      _sharing = false;
+      if (goHome) _open(tabs[0].url);
+    }
+    if (again) _deliverShare();
   }
 
   /// Sends the one-time code as POST (never in a URL); the page sets the normal gokonek.com session and opens the home page.
@@ -842,7 +923,7 @@ class _ShellState extends State<Shell> {
               },
               onConsoleMessage: kDebugMode ? (c, m) => debugPrint('GKWEB console ${m.messageLevel}: ${m.message}') : null,
               onReceivedHttpError: kDebugMode ? (c, req, res) => debugPrint('GKWEB http ${res.statusCode} ${req.url}') : null,
-              onLoadStart: (c, url) { if (kDebugMode) debugPrint('GKWEB start $url'); _syncTab(url); _onCall(false, false); /* a new page means no call */ },
+              onLoadStart: (c, url) { if (kDebugMode) debugPrint('GKWEB start $url'); _pageReady = false; _syncTab(url); _onCall(false, false); /* a new page means no call */ },
               onLoadStop: (c, url) async {
                 if (kDebugMode) debugPrint('GKWEB stop $url ${await c.getTitle()}');
                 // screenshot robot (test builds): close the cookie notice so the page shows
@@ -858,6 +939,8 @@ class _ShellState extends State<Shell> {
                   _pendingModal = null;
                   await c.evaluateJavascript(source: WebTweaks.openModal(modal));
                 }
+                _pageReady = true;
+                _deliverShare();
               },
               onUpdateVisitedHistory: (c, url, _) => _syncTab(url),
               onProgressChanged: (c, p) {

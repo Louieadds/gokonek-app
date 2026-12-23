@@ -35,6 +35,13 @@ adb shell input tap $((W/2)) $((H*95/100)); sleep 3; shot 04-create
 adb shell input keyevent 4; sleep 1
 adb shell input tap $((W*3/10)) $((H*95/100)); sleep 12; shot 05-reels
 adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*3/10)) 200; sleep 5; shot 06-reels-next
+# Share list: GoKonek must be offered for pictures, and must open with one without crashing
+log "in the Share list for pictures: $(adb shell cmd package query-activities --brief -a android.intent.action.SEND -t image/png | grep -c "$P/")"
+adb shell 'mkdir -p /sdcard/Pictures; screencap -p /sdcard/Pictures/gkshare.png'
+adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1; sleep 4
+id=$(adb shell content query --uri content://media/external/images/media --projection _id | grep -o '_id=[0-9]*' | tail -1 | cut -d= -f2)
+log "share picture $id: $(adb shell am start -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/$id -n $P/com.gokonek.gokonek_app.MainActivity 2>&1 | tr '\n' ' ')"
+sleep 9; shot 07-share; sleep 12; shot 08-share-later
 log "app still running: $(adb shell pidof $P || echo NO)"
 adb logcat -d -s flutter:* AndroidRuntime:E chromium:E 2>/dev/null | tail -60 > shots/logcat.txt || true
 exit 0

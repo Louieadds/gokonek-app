@@ -112,6 +112,14 @@ body { padding-bottom: 0 !important; -webkit-tap-highlight-color: transparent; }
 })(${_q(dataUrl)});
 ''';
 
+  /// Calls gokonek.com's gkShare (gkapp/site.js): shared pictures go into the site's own post window.
+  static String share(String call) => '''
+(function(){
+  var f = document.querySelector('.lq-upload-browse:not([hidden]) iframe'), w = (f && f.contentWindow) || window;
+  return !!(w.gkShare && w.gkShare.$call);
+})();
+''';
+
   /// While a My Day, reel or video is uploading, gokonek.com opens the next page on top so the upload is not cut.
   static String openDuringUpload(String url) => '''
 (function(u){

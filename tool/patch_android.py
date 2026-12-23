@@ -108,6 +108,22 @@ link = '''
 if 'gokonekapp' not in s:
     i = s.find('</activity>')
     s = s[:i] + link + '        ' + s[i:]
+# the phone's Share list: pictures from the gallery or another app
+share = '''
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+'''
+if 'android.intent.action.SEND_MULTIPLE' not in s:
+    i = s.find('</activity>')
+    s = s[:i] + share + '        ' + s[i:]
+activity = next((root / 'src' / 'main').rglob('MainActivity.kt'))
+package = re.search(r'^package .+$', activity.read_text(), re.M).group(0)
+activity.write_text(package + '\n\n' + (pathlib.Path(__file__).resolve().parent / 'MainActivity.kt.txt').read_text())
+print('patched', activity)
 s = re.sub(r'android:launchMode="[^"]*"', 'android:launchMode="singleTask"', s, count=1)
 # push notifications: brand colour and a channel name for Firebase messages
 if 'default_notification_color' not in s:
