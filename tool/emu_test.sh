@@ -30,6 +30,10 @@ quiet
 size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${size%x*}; H=${size#*x}
 log "screen $W x $H"
 adb shell input tap $((W*9/10)) $((H*95/100)); sleep 3; shot 03-menu
+# GoServices: first tile of the second row in the Menu
+adb shell input tap $((W*15/100)) $((H*51/100)); sleep 25; shot 03b-goservices
+adb shell input tap $((W/10)) $((H*95/100)); sleep 12
+adb shell input tap $((W*9/10)) $((H*95/100)); sleep 3
 adb shell input keyevent 4; sleep 1
 adb shell input tap $((W/2)) $((H*95/100)); sleep 3; shot 04-create
 adb shell input keyevent 4; sleep 1

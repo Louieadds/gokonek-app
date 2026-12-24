@@ -20,6 +20,7 @@ class StoreRules {
     RegExp(r'^/goproperty/(plans|checkout|advertise|promote)(/|$)'),
     RegExp(r'^/goproperty/dashboard/(promote|billing|plan|plans)(/|$)'),
     RegExp(r'^/goauto/(packages|checkout|payment|create-ad)(/|$)'),
+    RegExp(r'^/goservices/(plans|sponsor|billing|receipt)(/|$)'),
     // any module: these words as a whole part of the address
     RegExp(r'/(upgrade|premium|topup|top-up|recharge|add-funds|buy-coins|coins)(/|$)'),
   ];
@@ -33,6 +34,7 @@ a[href*="/agarwood/badges"], a[href*="/gomatch/premium"], a[href$="/ads"], a[hre
 a[href*="/boosted"], a[href*="/gobusiness/billing"], a[href*="/gobusiness/sponsor-event"],
 a[href*="/goproperty/plans"], a[href*="/goproperty/checkout"], a[href*="/goproperty/advertise"], a[href*="/goproperty/promote"],
 a[href*="/goauto/packages"], a[href*="/goauto/checkout"], a[href*="/goauto/payment"], a[href*="/goauto/create-ad"],
+a[href*="/goservices/plans"], a[href*="/goservices/sponsor"], a[href*="/goservices/billing"],
 .js_boost-post, .js_boost-page, .js_boost-group, .js_boost-event,
 [data-url*="monetization/controller.php?do=get_plans"],
 .gkvs-pay, .js_bs_addfunds, .bs-btn-checkout

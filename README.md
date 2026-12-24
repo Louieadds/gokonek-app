@@ -1,7 +1,7 @@
 # GoKonek app
 
 Flutter app for the whole of **gokonek.com**: feed, profiles, messages, notifications, and every module
-(GoAuto, GoProperty, GoBusiness, AgarwoodHub).
+(GoAuto, GoProperty, GoBusiness, AgarwoodHub, GoServices).
 
 - `lib/config.dart`: site address, bottom tabs and menu links.
 - `lib/main.dart`: the app shell (bottom menu, pull to refresh, back button, offline screen, camera/photo upload, location).

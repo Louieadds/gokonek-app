@@ -79,6 +79,7 @@ const modules = <Module>[
   Module('GoProperty', Icons.apartment, '${AppConfig.site}/goproperty/', Color(0xFF0E7A43)),
   Module('GoBusiness', Icons.storefront, '${AppConfig.site}/gobusiness', Color(0xFF1D4F91)),
   Module('AgarwoodHub', Icons.park, '${AppConfig.site}/agarwood', Color(0xFF6B4F2A)),
+  Module('GoServices', Icons.home_repair_service, '${AppConfig.site}/goservices/', Color(0xFF4D61CF)),
 ];
 
 /// What the Create (+) button offers. `modal` opens gokonek.com's own create window; `url` opens a page.
@@ -96,6 +97,7 @@ const createItems = <CreateItem>[
   CreateItem('Live', Icons.videocam_outlined, url: '${AppConfig.site}/live'),
   CreateItem('Product', Icons.sell_outlined, modal: 'posts/product.php?do=create'),
   CreateItem('Sell a vehicle', Icons.directions_car_outlined, url: '${AppConfig.site}/goauto/post'),
+  CreateItem('Offer a service', Icons.home_repair_service_outlined, url: '${AppConfig.site}/goservices/post'),
   CreateItem('Blog', Icons.article_outlined, url: '${AppConfig.site}/blogs/new'),
   CreateItem('Ads', Icons.campaign_outlined, url: '${AppConfig.site}/ads/new'),
   CreateItem('Page', Icons.flag_outlined, modal: 'modules/add.php?type=page'),
