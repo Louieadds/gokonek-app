@@ -95,6 +95,8 @@ class _ShellState extends State<Shell> {
   DateTime? _lastBack;
   final _links = AppLinks();
   StreamSubscription<Uri>? _linkSub;
+  AppLifecycleListener? _life;
+  DateTime? _hiddenAt;
   String? _pendingCode;
   String? _pendingModal;          // a create window to open once the home page has loaded
   List<MenuLink> _memberMenu = [];  // the member's own gokonek.com menu, sent by the page
@@ -131,9 +133,20 @@ class _ShellState extends State<Shell> {
       // iPhone asks for camera/photos the moment they are used (Apple's rule), so only Android asks up front.
       if (!Platform.isAndroid) return;
       await [Permission.camera, Permission.photos].request();
-      // a newer version on GitHub? offer it (downloads and installs from inside the app)
-      Future.delayed(const Duration(seconds: 4), () { if (mounted) Updater.check(context); });
+      // a newer version? offer it inside the app (Google Play's update screen; the beta downloads from GitHub)
+      Future.delayed(const Duration(seconds: 4), () { if (mounted) Updater.check(context, canInterrupt: _canInterrupt); });
     });
+    // Phones keep the app open for days: look again when it comes back after a long time away
+    // (not after a short trip to the gallery or camera, which would cut a post being written).
+    _life = AppLifecycleListener(
+      onHide: () => _hiddenAt = DateTime.now(),
+      onResume: () {
+        final h = _hiddenAt;
+        _hiddenAt = null;
+        if (h == null || DateTime.now().difference(h) < const Duration(minutes: 30)) return;
+        Future.delayed(const Duration(seconds: 3), () { if (mounted) Updater.check(context, canInterrupt: _canInterrupt); });
+      },
+    );
     // Coming back from social sign-in in the browser: gokonekapp://login?t=CODE
     _linkSub = _links.uriLinkStream.listen(_onDeepLink);
     _links.getInitialLink().then((u) { if (u != null) _onDeepLink(u); });
@@ -163,7 +176,21 @@ class _ShellState extends State<Shell> {
   @override
   void dispose() {
     _linkSub?.cancel();
+    _life?.dispose();
     super.dispose();
+  }
+
+  /// False while a call, a shared picture or a video upload is going on: an update would cut it.
+  Future<bool> _canInterrupt() async {
+    if (_inCall || _call.active || _sharing || _shared.isNotEmpty) return false;
+    final until = _autoAnswerUntil; // a call was just answered and is still connecting
+    if (until != null && DateTime.now().isBefore(until)) return false;
+    try {
+      final up = await _web?.evaluateJavascript(source: WebTweaks.uploading).timeout(const Duration(seconds: 3));
+      return up != true;
+    } catch (_) {
+      return true;
+    }
   }
 
   void _onDeepLink(Uri u) {
@@ -755,7 +782,7 @@ class _ShellState extends State<Shell> {
             title: const Text('Check for updates'),
             onTap: () {
               Navigator.pop(ctx);
-              Updater.check(context, quiet: false);
+              Updater.check(context, quiet: false, canInterrupt: _canInterrupt);
             },
           ),
           ListTile(

@@ -127,6 +127,13 @@ body { padding-bottom: 0 !important; -webkit-tap-highlight-color: transparent; }
 })(${_q(url)});
 ''';
 
+  /// Is a My Day, reel or video still uploading?
+  static const uploading = '''
+(function(){
+  try { var l = window.LumaqodeDirectUploads; return !!(l && l.active && l.active()); } catch (e) { return false; }
+})();
+''';
+
   /// Pull to refresh during an upload: refresh only the page on top.
   static const reloadDuringUpload = '''
 (function(){

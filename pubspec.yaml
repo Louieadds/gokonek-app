@@ -15,6 +15,7 @@ dependencies:
   app_links: ^6.3.3
   package_info_plus: '>=8.0.0 <11.0.0'
   ota_update: '>=6.0.0 <8.0.0'
+  in_app_update: ^4.2.3  # Google Play's own update screen (Play Store build)
   http: '>=1.2.0 <2.0.0'
   flutter_foreground_task: '>=8.10.0 <10.0.0'
   flutter_callkit_incoming: ^2.5.8
