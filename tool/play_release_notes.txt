@@ -1,1 +1,2 @@
 New: GoServices. Find trusted local services near you, post what you need and get quotes, or offer your own service. Open it from the Menu.
+GoServices also has a cleaner look and works in dark mode.
