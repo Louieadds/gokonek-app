@@ -164,7 +164,7 @@ class _QuestionState extends State<Question> {
       case 'hidden':
         return const SizedBox();
       case 'head':
-        return Padding(padding: const EdgeInsets.only(top: 4, bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${f['label']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), if ('${f['help'] ?? ''}'.isNotEmpty) Text('${f['help']}', style: TextStyle(color: c.onSurfaceVariant))]));
+        return Padding(padding: const EdgeInsets.only(top: 4, bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${f['label']}'.replaceAll(RegExp(r' \*(?= |$)| Optional$'), ''), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), if ('${f['help'] ?? ''}'.isNotEmpty) Text('${f['help']}', style: TextStyle(color: c.onSurfaceVariant))]));
       case 'gallery':
         final List on = f['v'] is List ? f['v'] as List : (f['v'] = <dynamic>[]);
         w = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -431,7 +431,9 @@ class _SiteFormState extends State<SiteForm> {
     final get = widget.form['kind'] == 'get', steps = _steps(), many = steps.length > 1, c = Theme.of(context).colorScheme;
     if (_step >= steps.length) _step = steps.length - 1;
     final shown = steps[_step], last = _step == steps.length - 1;
-    final buttons = (widget.form['buttons'] as List? ?? []).whereType<Map>().toList();
+    // the one that publishes or saves comes first
+    int rank(Map b) => const ['publish', 'save'].contains(b['v']) ? 0 : b['v'] == 'schedule' ? 2 : 1;
+    final all = [for (final b in (widget.form['buttons'] as List? ?? []).whereType<Map>()) if (b['v'] != 'preview') b], buttons = [for (var r = 0; r < 3; r++) ...all.where((b) => rank(b) == r)];
     // a search box with many filters: the first line, and the rest behind one tap
     final first = shown.where((f) => f['type'] == 'text' || f['type'] == 'search').firstOrNull;
     final short = get && shown.length > 2 && !_all && first != null;

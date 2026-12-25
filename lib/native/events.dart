@@ -226,7 +226,7 @@ class _EventsPageState extends State<EventsPage> {
     );
   }
 
-  Widget _row(List<Json> l) => SizedBox(height: 304, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 5), children: [for (final e in l) EventCard(e, _token, key: ObjectKey(e), small: true)]));
+  Widget _row(List<Json> l) => SizedBox(height: 288, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 5), children: [for (final e in l) EventCard(e, _token, key: ObjectKey(e), small: true)]));
 
   Widget _discover(BuildContext context) {
     final near = _maps(_top['nearby']), feat = _maps(_top['featured']);
@@ -551,7 +551,7 @@ class _EventPageState extends State<EventPage> {
           if ('${e['about'] ?? ''}'.isNotEmpty) _box(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('About this event', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)), const SizedBox(height: 8), SelectableText('${e['about']}', style: const TextStyle(height: 1.5))])),
           if ((e['photos'] as List? ?? []).isNotEmpty) ...[headline('Photos'), SizedBox(height: 130, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [for (final (i, p) in (e['photos'] as List).indexed) Padding(padding: const EdgeInsets.only(right: 8), child: GestureDetector(onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PhotoList([for (final x in e['photos'] as List) '$x'], i))), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 180, child: Pic('$p', height: 130, parts: 2)))))])), const SizedBox(height: 12)],
           if ((e['facts'] as List? ?? []).isNotEmpty) _box(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final f in (e['facts'] as List).whereType<List>()) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${f[0]}', style: TextStyle(fontSize: 12.5, color: c.onSurfaceVariant)), Text('${f[1]}', style: const TextStyle(fontWeight: FontWeight.w600))]))])),
-          if (_more.isNotEmpty) ...[headline('More events'), SizedBox(height: 304, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 5), children: [for (final x in _more) EventCard(x, _token, key: ObjectKey(x), small: true)]))],
+          if (_more.isNotEmpty) ...[headline('More events'), SizedBox(height: 288, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 5), children: [for (final x in _more) EventCard(x, _token, key: ObjectKey(x), small: true)]))],
         ]),
       ),
     );
