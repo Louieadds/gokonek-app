@@ -65,7 +65,7 @@ jobs:
       - name: Check the code
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings lib > analyze.txt; r=$?
-          grep -E 'error|warning' analyze.txt || true
+          head -c 9000 analyze.txt
           exit $r
 
       - name: Open every native screen with sample data

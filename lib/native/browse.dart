@@ -58,7 +58,8 @@ class _BrowsePageState extends State<BrowsePage> {
 
   @override
   Widget build(BuildContext context) {
-    final (title, text, color, icon, none, add, to) = _kinds[widget.kind]!, c = Theme.of(context).colorScheme;
+    final (title, text, color, icon, none, add, to) = _kinds[widget.kind]!;
+    final c = Theme.of(context).colorScheme;
     final find = _cat > 0 || _q.text.trim().isNotEmpty;
     return Scaffold(
       backgroundColor: pageGrey(context),

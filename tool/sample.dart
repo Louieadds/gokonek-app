@@ -91,6 +91,22 @@ Json _page(String path) {
       {'t': 'h', 'v': 'Similar', 'l': 2}, {'t': 'list', 'v': [for (final y in _listing(m[1]!).skip(2)) {'title': y['title'], 'sub': '${y['price']} · ${y['sub']}', 'image': y['image'], 'badge': y['badge'], 'url': y['url']}]},
     ]};
   }
+  final post = RegExp(r'^/(goauto|goproperty|goservices|goevents)/(post|create|offer|post-request)').firstMatch(path);
+  if (post != null) {
+    Json f(String n, String type, String label, [Json more = const {}]) => {'n': n, 'type': type, 'label': label, 'v': '', ...more};
+    Json head(String l, String h) => {'n': '', 'type': 'head', 'label': l, 'help': h, 'first': true};
+    Json pick(String n, String l, List<String> o) => f(n, 'pick', l, {'v': o.first, 'opts': [for (final x in o) [x, x]]});
+    final (title, fields) = switch (post[1]!) {
+      'goevents' => ('Create an event', [head('About', 'What is it, and what should people expect?'), f('title', 'text', 'Event name', {'req': true}), f('cover', 'file', 'Cover photo'), f('description', 'long', 'Description', {'req': true}), pick('category', 'Category', ['Festival', 'Workshop', 'Concert']),
+        head('When', ''), f('all_day', 'yes', 'All day', {'v': false, 'on': '1'}), f('start_date', 'date', 'Starts', {'v': '2027-01-09'}), f('start_time', 'time', 'Time', {'v': '09:00', 'when': [['all_day', ['1'], true]]}),
+        head('Where', ''), pick('loc', 'Where', ['In person', 'Online']), f('venue', 'text', 'Venue name', {'when': [['loc', ['In person'], false]]}), f('online_url', 'text', 'Meeting link', {'when': [['loc', ['Online'], false]]})]),
+      _ => ('Post a listing', [head("What you're posting", ''), pick('type', 'Listing type', ['For Sale', 'For Rent', 'Pasalo', 'Looking For']), f('title', 'text', 'Ad title', {'req': true}), f('description', 'long', 'Description'),
+        head('Photos', 'Clear photos sell faster.'), f('photos[]', 'gallery', 'Photos', {'v': [['1', pic(post[1] == 'goauto' ? 'car1' : 'home1')]], 'up': _site, 'with': {}, 'max': 20}),
+        head('Location', ''), pick('region', 'Region', ['CALABARZON', 'NCR']), pick('province', 'Province', ['Cavite', 'Laguna']), pick('city', 'City', ['Tagaytay City', 'Silang']),
+        head('Price', ''), f('price', 'number', 'Asking price', {'req': true}), f('negotiable', 'yes', 'Negotiable', {'v': true, 'on': '1'})]),
+    };
+    return {'ok': true, 'title': title, 'blocks': [{'t': 'form', 'v': {'kind': 'post', 'url': '$_site$path', 'title': title, 'files': false, 'fields': fields, 'buttons': [{'n': 'action', 'v': 'publish', 'label': 'Publish'}, {'n': 'action', 'v': 'draft', 'label': 'Save draft'}]}}]};
+  }
   if (path.startsWith('/wallet')) return {'ok': true, 'title': 'Wallet', 'blocks': [{'t': 'card', 'v': [{'t': 'p', 'v': 'Your balance'}, {'t': 'h', 'v': '₱1,250.00', 'l': 1}]}, {'t': 'btn', 'v': 'Add money', 'main': true, 'url': '$_site/wallet/add'}, {'t': 'h', 'v': 'Transactions', 'l': 2}, {'t': 'table', 'v': [{'c': ['Date', 'Details', 'Amount'], 'head': true, 'url': ''}, {'c': ['Dec 20', 'Ad payment', '-₱150.00'], 'head': false, 'url': ''}, {'c': ['Dec 18', 'Added money', '₱1,400.00'], 'head': false, 'url': ''}]}]};
   if (path == '/settings') return {'ok': true, 'title': 'Settings', 'blocks': [{'t': 'links', 'v': [for (final s in ['Account', 'Profile', 'Privacy', 'Security', 'Notifications', 'Blocking']) {'v': s, 'url': '$_site/settings/${s.toLowerCase()}'}]}]};
   return {'ok': true, 'title': path.split('/').where((s) => s.isNotEmpty).map((s) => '${s[0].toUpperCase()}${s.substring(1)}').join(' › '), 'blocks': [
@@ -202,6 +218,8 @@ Json _read(Map<String, String> q) {
 
 Json _write(Map<String, String> q) {
   final path = q['path'] ?? '', act = q['do'] ?? '', id = int.tryParse(q['id'] ?? '') ?? 0;
+  if (q['action'] == 'send_message') return {'conversation_key': 'a', 'message': {'role': 'assistant', 'content': 'Sample answer ito para sa mobile view. Sa totoong app, ang **GK AI** ng gokonek.com ang sasagot.'}, 'hits': {'users': [{'name': 'Marites Santos', 'picture': pic('f_marites'), 'url': '$_site/marites.santos'}]}};
+  if (q['action'] == 'list_conversations') return {'conversations': [{'title': 'Paano mag-post ng laptop', 'public_key': 'a'}]};
   if (act == 'p_vote') return {'ok': true, 'poll': q['option'] == '0' ? [12, 7] : [11, 8]};
   if (act == 'p_cf_set') { final f = int.parse(q['friend_id']!); q['on'] == '1' ? _close.add(f) : _close.remove(f); }
   if (act == 'hl_create') _high.insert(0, {'id': _next++, 'title': '${q['title']}'.isEmpty ? 'Highlights' : q['title'], 'cover': pic('party'), 'count': 1});
