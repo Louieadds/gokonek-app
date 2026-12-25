@@ -86,7 +86,7 @@ class _QuestionState extends State<Question> {
           child: InputDecorator(decoration: deco.copyWith(suffixIcon: const Icon(Icons.expand_more)), isEmpty: at == null || '${at[1]}'.isEmpty, child: Text(at == null ? '' : '${at[1]}', maxLines: 1, overflow: TextOverflow.ellipsis)),
         );
       case 'many':
-        final on = f['v'] is List ? f['v'] as List : (f['v'] = <dynamic>[]) as List;
+        final List on = f['v'] is List ? f['v'] as List : (f['v'] = <dynamic>[]);
         w = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),

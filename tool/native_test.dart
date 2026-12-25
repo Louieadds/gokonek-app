@@ -132,7 +132,7 @@ void main() {
           // all the way down, so every part is drawn
           for (var i = 0; i < 14; i++) { final l = find.byType(Scrollable); if (l.evaluate().isEmpty) break; await t.drag(l.last, const Offset(0, -500), warnIfMissed: false); await t.pump(const Duration(milliseconds: 200)); }
           final body = find.byType(ListView);
-          if (body.evaluate().isNotEmpty) { for (var i = 0; i < 14; i++) { await t.drag(body.first, const Offset(0, -500), warnIfMissed: false); await t.pump(const Duration(milliseconds: 200)); } }
+          if (body.evaluate().isNotEmpty) { for (var i = 0; i < 14; i++) { if (body.evaluate().isEmpty) break; await t.drag(body.first, const Offset(0, -500), warnIfMissed: false); await t.pump(const Duration(milliseconds: 200)); } }
           expect(t.takeException(), isNull);
           await t.pumpWidget(const SizedBox());
           await t.pump(const Duration(seconds: 5));

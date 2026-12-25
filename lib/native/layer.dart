@@ -66,7 +66,9 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
   /// Then, one after another and without hurry, the first page of the Marketplace, the modules, notifications and the menu pages:
   /// they are on the phone before they are opened.
   Future<void> _stock() async {
-    final who = _member;
+    final who = _member, now = DateTime.now().millisecondsSinceEpoch, was = (await Saved.read('stock'))?['t'] as int? ?? 0;
+    if (now - was < 20 * 60 * 1000) return; // fresh enough: do not spend the member's data again
+    Saved.write('stock', {'t': now});
     Future<void> keep(String action, String key, [Map<String, String> q = const {}]) async {
       if (!mounted || who != _member || !_on) return;
       try {
@@ -175,7 +177,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     final q = {...u.queryParameters}..remove('notify_id');
     if (s.isEmpty) { if (q.isNotEmpty) return false; Native.goTab(0); return true; }
     final a = s[0], id = s.length > 1 ? int.tryParse(s[1]) : null, one = s.length == 1;
-    if (a.contains('.')) return false;
+    if (RegExp(r'\.(php|html?|txt|xml|js|json|pdf|apk|zip|jpe?g|png|webp|mp4)$', caseSensitive: false).hasMatch(u.path)) return false;
     Widget? w;
     if (q.isEmpty) {
       if (one) {

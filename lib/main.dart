@@ -739,7 +739,7 @@ class _ShellState extends State<Shell> {
   void _openFromNative(String url, {bool web = false}) {
     final u = Uri.tryParse(url);
     if (u == null) return;
-    if (!_inside(u)) { if (u.scheme == 'https' || u.scheme == 'http') _external(u); return; }
+    if (!_inside(u)) { if (const {'https', 'http', 'tel', 'mailto', 'sms', 'geo', 'viber', 'whatsapp'}.contains(u.scheme)) _external(u); return; }
     _open(url, web: web);
   }
 
