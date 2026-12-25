@@ -67,6 +67,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
   @override
   void dispose() {
     _run++;
+    _hush?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _bar.dispose();
     _fly.dispose();
@@ -161,13 +162,23 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
   /// Shows a sheet or page with the story paused behind it.
   Future<T?> _over<T>(Future<T?> Function() f) async { _hold(); final r = await f(); if (mounted) _go(); return r; }
 
+  /// Said in the middle of the screen: at the bottom it would cover the reply field.
+  String _said = '';
+  Timer? _hush;
+  void _tell(Object t) {
+    if (!mounted) return;
+    _hush?.cancel();
+    setState(() => _said = t is GkError ? t.message : t is String ? t : 'No connection. Please try again.');
+    _hush = Timer(const Duration(seconds: 2), () { if (mounted) setState(() => _said = ''); });
+  }
+
   Future<bool> _do(String action, Map<String, String> body, String done) async {
     try {
       await GkApi.story(action, {'media_id': '${_m['id']}', ...body});
-      if (mounted && done.isNotEmpty) Native.say(context, done);
+      if (mounted && done.isNotEmpty) _tell(done);
       return true;
     } catch (e) {
-      if (mounted) Native.say(context, e);
+      if (mounted) _tell(e);
       return false;
     }
   }
@@ -193,7 +204,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
       final r = await GkApi.story('p_vote', {'media_id': '${_m['id']}', 'option': '$o'});
       if (mounted) setState(() => _keep('counts', r['poll']));
     } catch (e) {
-      if (mounted) { setState(() => _keep('vote', null)); Native.say(context, e); }
+      if (mounted) { setState(() => _keep('vote', null)); _tell(e); }
     }
   }
 
@@ -220,8 +231,8 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
             if (!await sure(context, 'Delete My Day?', 'Delete', text: _items.length > 1 ? 'All ${_items.length} photos and videos in it are removed.' : null) || !mounted) return;
             try {
               await GkApi.post('/includes/ajax/posts/story.php', {'do': 'delete'});
-              if (mounted) { Native.say(context, 'Deleted'); Navigator.of(context).pop(true); }
-            } catch (e) { if (mounted) Native.say(context, e); }
+              if (mounted) Navigator.of(context).pop(true);
+            } catch (e) { if (mounted) _tell(e); }
         }
       });
 
@@ -288,6 +299,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
                     if (text.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(text, textAlign: TextAlign.center, maxLines: 8, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 17, shadows: shade))),
                   ]),
                 ),
+                if (_said.isNotEmpty) Center(child: Container(margin: const EdgeInsets.all(30), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12), decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(24)), child: Text(_said, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)))),
                 if (_flying.isNotEmpty)
                   Positioned.fill(child: IgnorePointer(child: AnimatedBuilder(animation: _fly, builder: (_, __) => _fly.isAnimating ? Stack(children: [for (var k = 0; k < 6; k++) Align(alignment: Alignment(-.75 + k * .3, 1 - _fly.value * (1.1 + (k * 7 % 5) * .18)), child: Opacity(opacity: (1 - _fly.value).clamp(0, 1), child: Text(_flying, style: TextStyle(fontSize: 30 + (k % 3) * 8))))]) : const SizedBox()))),
               ]),

@@ -170,7 +170,7 @@ class _PostPageState extends State<PostPage> {
               ),
               if ('${x['image'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 200, child: PhotoGrid(['${x['image']}'])))),
               if ('${x['voice'] ?? ''}'.isNotEmpty) TextButton.icon(onPressed: () => openVideo(context, '${x['voice']}'), icon: const Icon(Icons.play_circle_outline), label: const Text('Voice comment')),
-              Row(children: [
+              Row(children: [Expanded(child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Text(ago(x['ago']), style: TextStyle(fontSize: 12, color: c.onSurfaceVariant)),
                 GestureDetector(
                   onLongPress: () => pickReaction(context, (r) { if (x['mine'] != r) doReact(context, x, r, () { if (mounted) setState(() {}); }, comment: true); }),
@@ -178,8 +178,8 @@ class _PostPageState extends State<PostPage> {
                 ),
                 if (!reply && _post?['comments_off'] != true) link('Reply', () { setState(() => _to = x); _focus.requestFocus(); }),
                 if (x['can_delete'] == true || x['can_edit'] == true)
-                  PopupMenuButton<String>(tooltip: 'More', padding: EdgeInsets.zero, iconSize: 18, icon: const Icon(Icons.more_horiz), onSelected: (v) => v == 'edit' ? _edit(x) : _delete(x), itemBuilder: (_) => [if (x['can_edit'] == true) const PopupMenuItem(value: 'edit', child: Text('Edit')), if (x['can_delete'] == true) const PopupMenuItem(value: 'delete', child: Text('Delete'))]),
-                const Spacer(),
+                  PopupMenuButton<String>(tooltip: 'More',  onSelected: (v) => v == 'edit' ? _edit(x) : _delete(x), itemBuilder: (_) => [if (x['can_edit'] == true) const PopupMenuItem(value: 'edit', child: Text('Edit')), if (x['can_delete'] == true) const PopupMenuItem(value: 'delete', child: Text('Delete'))], child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.more_horiz, size: 18))),
+                ])),
                 if (likes > 0) link('${reactions[mine] ?? '👍'} ${count(likes)}', () => Native.push(WhoPage('comment', x['id'] as int))),
               ]),
               if (!reply && (x['replies'] as int? ?? 0) > list.length) link(x['loading'] == true ? 'Loading…' : 'See more replies (${(x['replies'] as int) - list.length})', () => _replies(x)),
