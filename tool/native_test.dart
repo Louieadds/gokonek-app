@@ -302,6 +302,7 @@ void main() {
     await t.tap(find.text('Tagaytay Riders'));
     await settle(t);
     await t.enterText(find.byType(TextField), 'Kita tayo bukas');
+    await t.pump();
     await t.tap(find.byTooltip('Send'));
     await settle(t);
     await t.longPress(find.text('Kita tayo bukas'));
@@ -309,6 +310,7 @@ void main() {
     await t.tap(find.text('Edit'));
     await settle(t);
     await t.enterText(find.byType(TextField), 'Kita tayo sa Linggo');
+    await t.pump();
     await t.tap(find.byTooltip('Save'));
     await settle(t);
     expect(find.text('Kita tayo sa Linggo'), findsOneWidget);

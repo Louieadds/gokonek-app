@@ -27,7 +27,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-color-emoji zip >/dev/null
           pip install --quiet fonttools || pip install --quiet --break-system-packages fonttools
-          mkdir -p lib_tmp fonts && cp tool/preview.dart tool/sample.dart lib/ && rm lib/main.dart
+          mkdir -p lib_tmp fonts && cp tool/preview.dart tool/sample.dart tool/sample_rooms.dart lib/ && rm lib/main.dart
           ls lib/*.dart
           python3 - <<'PY'
           import re,glob

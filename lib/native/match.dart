@@ -353,9 +353,8 @@ class _Lot extends StatefulWidget {
   final String action;
   final Widget Function(BuildContext, Json, VoidCallback again) item;
   final Widget Function(Json first) none;
-  final Widget Function(Json first)? top;
   final int columns;
-  const _Lot(this.action, {super.key, required this.item, required this.none, this.top, this.columns = 2});
+  const _Lot(this.action, {super.key, required this.item, required this.none, this.columns = 2});
   @override
   State<_Lot> createState() => _LotState();
 }
@@ -381,7 +380,6 @@ class _LotState extends State<_Lot> {
   Widget build(BuildContext context) => RefreshIndicator(
         onRefresh: _load,
         child: CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
-          if (widget.top != null && _done) SliverToBoxAdapter(child: widget.top!(_first)),
           if (_done && _l.isEmpty) SliverToBoxAdapter(child: widget.none(_first)),
           if (widget.columns == 1) SliverList.builder(itemCount: _l.length, itemBuilder: (c, i) => widget.item(c, _l[i], _load))
           else SliverPadding(padding: const EdgeInsets.all(10), sliver: SliverGrid.builder(gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: .74), itemCount: _l.length, itemBuilder: (c, i) => widget.item(c, _l[i], _load))),
