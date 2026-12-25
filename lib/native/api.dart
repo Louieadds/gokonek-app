@@ -126,6 +126,9 @@ class Native {
   /// The native tab on screen (0 Home, 1 Reels, 2 Messages) or -1 when the website or another screen covers it.
   static final front = ValueNotifier<int>(0);
 
+  /// The chat on the screen, so its new messages do not also pop up as a banner.
+  static int? chatOpen;
+
   static Future<T?> push<T>(Widget page) => nav.currentState?.push<T>(MaterialPageRoute(builder: (_) => page)) ?? Future.value();
 
   static void say(BuildContext c, Object text) {

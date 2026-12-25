@@ -25,6 +25,7 @@ class NativeLayer extends StatefulWidget {
 class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
   final _home = GlobalKey<HomeScreenState>();
   final _tab = ValueNotifier<int>(0);
+  final _rev = ValueNotifier<int>(0); // the pages inside the navigator do not rebuild with this widget
   late Paged _feed, _reels, _chats;
   bool _on = false, _ahead = false;
   int? _uid;
@@ -55,7 +56,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     if (_ahead) return;
     _ahead = true;
     // once Home is up, load the other screens ahead so they are ready when tapped
-    Future.delayed(const Duration(seconds: 2), () { if (mounted && _on) { _reels.start(); _chats.start(peek: true); setState(() {}); } });
+    Future.delayed(const Duration(seconds: 2), () { if (mounted && _on) { _reels.start(); _chats.start(peek: true); _rev.value++; } });
   }
 
   Future<void> _counts() async {
@@ -109,7 +110,9 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     _uid = null;
     Native.nav.currentState?.popUntil((r) => r.isFirst);
     Native.counts.value = {'messages': 0, 'notifs': 0};
-    if (mounted) setState(() { _make(); _member++; });
+    _make();
+    _member++;
+    _rev.value++;
     widget.onAvailable(false);
     await Saved.clear();
   }
@@ -179,7 +182,7 @@ class _Tabs extends StatelessWidget {
   const _Tabs(this.s, this.tab);
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([s._feed]),
+        listenable: s._rev,
         builder: (_, __) => IndexedStack(index: tab, key: ValueKey(s._member), children: [
           HomeScreen(s._feed, key: s._home),
           if (s._ahead) ReelsScreen(s._reels, key: ValueKey('r${s._member}')) else const ColoredBox(color: Colors.black),

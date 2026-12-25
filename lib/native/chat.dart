@@ -104,6 +104,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _tick?.cancel();
+    if (Native.chatOpen == _id) Native.chatOpen = null;
     _text.dispose();
     _scroll.dispose();
     super.dispose();
@@ -126,6 +127,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       setState(() {
         _chat = c;
         _id = c['id'] as int? ?? _id;
+        Native.chatOpen = _id;
         // the newest page is taken as it is (so unsent messages disappear); older pages stay above it
         final from = fresh.isEmpty ? 0 : fresh.first['id'] as int;
         _m = [..._m.where((x) => (x['id'] as int) < from), ...fresh];

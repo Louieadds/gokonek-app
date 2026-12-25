@@ -324,10 +324,16 @@ class _ShellState extends State<Shell> {
     _refresh.setEnabled(!_noPullPaths.any((p) => u.path.startsWith(p)));
   }
 
+  /// A video on a web page must not go on playing behind a native screen.
+  void _quietPage() {
+    if (!_inCall) _site("document.querySelectorAll('video,audio').forEach(function(v){try{v.pause()}catch(e){}});");
+  }
+
   /// The page went to the feed by itself (logo tapped, signed in, posted): show the native Home.
   void _webHome(Uri? u) {
     if (!_nativeOk || _native || u == null || !_inside(u) || (u.path.isNotEmpty && u.path != '/') || _pendingModal != null || _sharing || _shared.isNotEmpty) return;
     _webEntry = null;
+    _quietPage();
     setState(() { _native = true; _nativeTab = 0; });
   }
 
@@ -359,7 +365,8 @@ class _ShellState extends State<Shell> {
         // already looking at that chat or page: no banner needed
         final here = (await _web?.getUrl())?.toString() ?? '';
         final url = (m.data['url'] ?? '').toString();
-        if (url.isNotEmpty && here.split('#').first == url) return;
+        if (url.isNotEmpty && !_showNative && here.split('#').first == url) return;
+        if (_showNative && Native.front.value == -1 && Native.chatOpen != null && Uri.tryParse(url)?.path == '/messages/${Native.chatOpen}') return;
         _showTopBanner(n.title ?? '', n.body ?? '', url);
       });
       fm.onTokenRefresh.listen((t) { _pushToken = t; if (_pushUser != null) _sendToken('token', t); });
@@ -697,6 +704,7 @@ class _ShellState extends State<Shell> {
       final at = (await web?.getUrl())?.path;
       if (at == null || at == _webEntry || !(await web!.canGoBack())) {
         _webEntry = null;
+        _quietPage();
         if (mounted) setState(() => _native = true); // the native screen is still as it was left
         return;
       }
@@ -995,7 +1003,11 @@ class _ShellState extends State<Shell> {
                   // a ringing call or another window of the page: nothing native may cover it
                   if (on && _nativeOk) Navigator.of(context).popUntil((r) => r.isFirst);
                   setState(() => _webWindow = on);
-                  if (!on && _nativeOk && _native) _layerKey.currentState?.refreshHome(); // perhaps something was just posted
+                  if (!on && _nativeOk) {
+                    // the page behind the window was only there for the window: back to the native Home
+                    if (!_native) { c.getUrl().then((u) { if (mounted && !_webWindow) _webHome(u); }); }
+                    _layerKey.currentState?.refreshHome(); // perhaps something was just posted
+                  }
                 });
                 c.addJavaScriptHandler(handlerName: 'gkUser', callback: (args) {
                   if (args.isNotEmpty && args[0] is Map) _onUser(args[0] as Map);
@@ -1135,6 +1147,7 @@ class _ShellState extends State<Shell> {
             final t = _barOf.indexOf(i);
             if (_nativeOk) {
               if (_showNative && _nativeTab == t) { _layerKey.currentState?.again(t); return; }
+              if (!_showNative) _quietPage();
               _layerKey.currentState?.root();
               setState(() { _native = true; _nativeTab = t; _webWindow = false; });
               return;
