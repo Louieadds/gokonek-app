@@ -68,6 +68,9 @@ jobs:
           grep -E 'error|warning' analyze.txt || true
           exit $r
 
+      - name: Open every native screen with sample data
+        run: flutter test tool/native_test.dart
+
       - name: Build APK
         run: |
           flutter build apk --release --target-platform android-arm64,android-x64 --build-number $((900000 + ${{ github.run_number }})) --build-name 1.0.${{ github.run_number }}

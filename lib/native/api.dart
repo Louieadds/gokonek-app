@@ -41,7 +41,11 @@ class GkApi {
     }
   }
 
+  /// Automatic tests put sample answers here.
+  static Future<Json> Function(String action, Map<String, String> q)? sample;
+
   static Future<Json> get(String action, [Map<String, String> q = const {}]) async {
+    if (sample != null) return sample!(action, q);
     final u = Uri.parse('${AppConfig.site}/gkapp/feed.php').replace(queryParameters: {'a': action, ...q});
     final j = _decode(await _send(http.Request('GET', u)));
     if (j is! Json) throw const GkError('No connection. Please try again.');

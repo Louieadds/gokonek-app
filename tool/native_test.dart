@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:visibility_detector/visibility_detector.dart';
+
+import 'package:gokonek_app/config.dart';
+import 'package:gokonek_app/native/api.dart';
+import 'package:gokonek_app/native/chat.dart';
+import 'package:gokonek_app/native/layer.dart';
+import 'package:gokonek_app/native/lists.dart';
+import 'package:gokonek_app/native/post.dart';
+import 'package:gokonek_app/native/profile.dart';
+
+const long = 'A very long name that does not fit on a small phone at all, really not, Sample Member the Third';
+Json post(int id, [Json more = const {}]) => {
+      'id': id, 'type': '', 'url': 'https://gokonek.com/posts/$id', 'name': id == 1 ? long : 'Sample Member', 'avatar': '', 'profile': '', 'uid': 9, 'verified': true, 'ago': 4000, 'privacy': 'public', 'locked': false,
+      'text': 'Post number $id\n${'words ' * 80}', 'photos': <String>[], 'video': null, 'card': null, 'group': '', 'origin': null, 'likes': 1234, 'top': ['like', 'love'], 'mine': '', 'comments': 12, 'shares': 1, 'comments_off': false, 'saved': false, 'own': false, ...more,
+    };
+Json listing(int i) => {'id': i, 'title': 'Listing $i $long', 'price': '₱1,250,000.00 + ₱25,000 /mo', 'sub': long, 'image': '', 'badge': 'For Sale', 'verified': true, 'url': 'https://gokonek.com/goauto/listing/$i'};
+Json message(int i, [Json more = const {}]) => {'id': i, 'me': i.isEven, 'name': 'Ana', 'avatar': '', 'ago': 60, 'text': 'Message $i', 'image': '', 'video': '', 'voice': '', 'product': null, 'locked': false, ...more};
+Json comment(int i, [List list = const []]) => {'id': i, 'name': 'Ana', 'avatar': '', 'profile': '', 'uid': 5, 'verified': false, 'text': 'Comment $i', 'image': '', 'voice': '', 'ago': 5, 'likes': 3, 'mine': '', 'can_delete': true, 'replies': list.length + 1, 'list': list};
+const product = {'name': 'Laptop', 'price': '₱9,000', 'place': 'Tagaytay', 'category': 'Computers', 'status': 'new', 'sold': false};
+
+Future<Json> sample(String a, Map<String, String> q) async {
+  final page = int.parse(q['page'] ?? '0');
+  switch (a) {
+    case 'home':
+      return {
+        'ok': true, 'uid': 7, 'me': {'avatar': '', 'name': 'Lou'}, 'counts': {'messages': 3, 'notifs': 120}, 'more': page < 1,
+        'stories': [{'id': 'user_1', 'name': long, 'avatar': '', 'items': [{'id': 1, 'type': 'photo', 'src': '', 'preview': '', 'text': 'Hi', 'ago': 5, 'secs': 5}]}],
+        'posts': page > 0 ? [post(100)] : [
+          post(1), post(2, {'photos': ['', '', '', '', '']}), post(3, {'video': {'thumb': '', 'src': 'x', 'kind': 'video', 'vid': 1}}),
+          {'type': 'ad', 'ad': 5, 'token': 't', 'name': 'Shop', 'avatar': '', 'verified': true, 'site': 'example.com', 'why': ['Everyone'], 'text': 'Buy', 'title': long, 'image': '', 'video': '', 'url': 'https://example.com', 'cta': 'Learn More'},
+          {'type': 'ad', 'ad': 6, 'token': 'u', 'post': post(50)},
+          post(4, {'locked': true}), post(5, {'origin': post(6)}), post(7, {'card': {'title': 'Laptop', 'sub': '₱9,000', 'image': '', 'url': 'https://gokonek.com/posts/7'}, 'product': product}),
+        ],
+      };
+    case 'reels': return {'ok': true, 'items': [post(20, {'video': {'thumb': '', 'src': '', 'kind': 'reel', 'vid': 1}}), {'type': 'ad', 'ad': 5, 'token': 'r', 'name': 'Shop', 'avatar': '', 'title': 'T', 'text': 'x', 'url': 'https://example.com', 'video': {'src': '', 'thumb': ''}, 'cta': 'Shop Now'}], 'more': false};
+    case 'chats': return {'ok': true, 'items': [for (var i = 1; i < 4; i++) {'id': i, 'name': long, 'avatar': '', 'group': i == 3, 'uid': 9, 'online': true, 'unread': i == 1, 'last': long, 'ago': 90, 'web': false, 'link': 'https://gokonek.com/messages/$i'}], 'more': false};
+    case 'chat': return {'ok': true, 'chat': {'id': 1, 'name': long, 'avatar': '', 'group': true, 'uid': 9, 'online': true, 'web': false, 'link': 'https://gokonek.com/messages/1'}, 'typing': 'Ana', 'seen': 'Ana', 'more': false, 'messages': [message(1), message(2), message(3, {'text': '', 'image': 'x'}), message(4, {'text': '', 'video': 'x'}), message(5, {'text': '', 'voice': 'x'}), message(6, {'product': {'id': 7, 'name': 'Laptop', 'price': '₱9,000', 'image': ''}})]};
+    case 'comments': return {'ok': true, 'post': post(int.parse(q['id']!), q['id'] == '7' ? {'product': product} : {}), 'comments': [comment(1, [comment(2)]), comment(3)], 'more': false};
+    case 'profile': return {'ok': true, 'user': {'id': 9, 'username': 'ana', 'name': long, 'avatar': '', 'cover': '', 'verified': true, 'bio': 'Hello', 'friends': 5, 'followers': 1200, 'posts': 3, 'rel': 'asked', 'friends_on': true, 'following': true, 'chat_web': false, 'url': 'https://gokonek.com/ana'}, 'posts': [post(30)], 'more': false};
+    case 'notifs': return {'ok': true, 'items': [{'id': 1, 'name': long, 'avatar': '', 'text': 'liked your post', 'ago': 5, 'unread': true, 'url': 'https://gokonek.com/posts/1'}], 'requests': [{'id': 4, 'name': long, 'avatar': ''}], 'more': false};
+    case 'market': return {'ok': true, 'items': [for (var i = 1; i < 8; i++) listing(i)], 'cats': [{'id': 1, 'name': 'Cars'}], 'more': false};
+    case 'module': return {'ok': true, 'items': [for (var i = 1; i < 8; i++) listing(i)], 'more': false};
+  }
+  return {'ok': true, 'counts': {'messages': 1, 'notifs': 2}};
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+    GkApi.sample = sample;
+  });
+
+  Future<void> settle(WidgetTester t) async { for (var i = 0; i < 6; i++) { await t.pump(const Duration(milliseconds: 400)); } }
+  void small(WidgetTester t) { t.view.physicalSize = const Size(720, 1400); t.view.devicePixelRatio = 2; addTearDown(t.view.reset); }
+
+  testWidgets('Home, Reels and Messages', (t) async {
+    small(t);
+    var on = false;
+    Widget app(int tab) => MaterialApp(theme: ThemeData(useMaterial3: true), home: Scaffold(body: NativeLayer(key: const ValueKey('l'), visible: true, tab: tab, onAvailable: (v) => on = v)));
+    await t.pumpWidget(app(0));
+    await settle(t);
+    expect(on, true);
+    expect(find.textContaining('Post number 1'), findsWidgets);
+    await t.pump(const Duration(seconds: 3)); // the other tabs load ahead
+    for (var i = 0; i < 8; i++) { await t.drag(find.byType(CustomScrollView).first, const Offset(0, -900)); await t.pump(const Duration(milliseconds: 300)); }
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(app(1));
+    await settle(t);
+    expect(find.textContaining('Post number 20'), findsOneWidget);
+    await t.pumpWidget(app(2));
+    await settle(t);
+    expect(find.text('Messages'), findsOneWidget);
+    expect(NativeLayerState.show(Uri.parse('https://gokonek.com/posts/7')), true);
+    await settle(t);
+    expect(find.text('Message seller'), findsOneWidget);
+    expect(NativeLayerState.show(Uri.parse('https://gokonek.com/wallet')), false);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  final pages = <String, Widget>{
+    'post': const PostPage(id: 1), 'product': const PostPage(id: 7), 'profile': const ProfilePage(id: 9), 'chat': const ChatPage(chat: 1, to: 9, name: 'Ana'),
+    'notifications': const NotifsPage(), 'market': const MarketPage(), 'module': ModulePage('goauto', modules.first),
+  };
+  for (final dark in [false, true]) {
+    pages.forEach((name, page) => testWidgets('$name ${dark ? 'dark' : 'light'}', (t) async {
+          small(t);
+          await t.pumpWidget(MaterialApp(theme: ThemeData(useMaterial3: true, brightness: dark ? Brightness.dark : Brightness.light), home: page));
+          await settle(t);
+          expect(t.takeException(), isNull);
+          expect(find.textContaining('No connection'), findsNothing);
+          await t.pumpWidget(const SizedBox());
+          await t.pump(const Duration(seconds: 5));
+        }));
+  }
+}
