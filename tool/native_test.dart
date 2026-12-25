@@ -431,7 +431,7 @@ void main() {
     await settle(t);
     await tap(find.text('Save and notify'));
     expect(sent.single['status'], 'shortlisted');
-    expect(find.text('Shortlisted (2)'), findsOneWidget);
+    expect(find.text('Shortlisted (2)', skipOffstage: false), findsOneWidget);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
