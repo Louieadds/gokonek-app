@@ -76,50 +76,5 @@ jobs:
           tr '\r' '\n' < t.txt | grep -vE '^[0-9:]+ \+[0-9]+( -[0-9]+)?: ' | head -c 14000
           exit $r
 
-  web:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Only what the screens need
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-color-emoji zip >/dev/null
-          pip install --quiet fonttools || pip install --quiet --break-system-packages fonttools
-          mkdir -p lib_tmp fonts && cp tool/preview.dart tool/sample.dart tool/sample_rooms.dart tool/sample_jobs.dart lib/ && rm lib/main.dart
-          ls lib/*.dart
-          python3 - <<'PY'
-          import re,glob
-          s=open('pubspec.yaml').read()
-          for d in ['app_links','ota_update','in_app_update','flutter_foreground_task','flutter_callkit_incoming','agora_rtc_engine','firebase_messaging','permission_handler','package_info_plus','url_launcher','flutter_launcher_icons','flutter_native_splash']:
-              s=re.sub(r'(?m)^  '+d+r': .*\n','',s)
-          s=re.sub(r'(?ms)^flutter_launcher_icons:.*?(?=^\S|\Z)','',s); s=re.sub(r'(?ms)^flutter_native_splash:.*?(?=^\S|\Z)','',s)
-          s=s.replace('  assets:\n    - assets/\n  fonts:\n','  fonts:\n    - family: Roboto\n      fonts:\n'+''.join(f'        - asset: fonts/Roboto-{n}.ttf\n          weight: {w}\n' for n,w in [('Regular',400),('Medium',500),('Bold',700),('Black',900)])+'    - family: Emoji\n      fonts:\n        - asset: fonts/Emoji.ttf\n')
-          open('pubspec.yaml','w').write(s); print(s)
-          t=''.join(open(f,encoding='utf8').read() for f in glob.glob('lib/**/*.dart',recursive=True))
-          open('emoji.txt','w').write(''.join(sorted({c for c in t if ord(c)>0x2000})))
-          PY
-          keep=$(for f in lib/*.dart; do basename $f; done | grep -vE '^(preview|sample|sample_rooms|sample_jobs|config|store_rules)\.dart$' || true); for f in $keep; do rm lib/$f; done
-          M=$(dirname $(which flutter))/cache/artifacts/material_fonts; flutter precache --universal >/dev/null 2>&1 || true
-          for n in Regular Medium Bold Black; do cp $M/Roboto-$n.ttf fonts/ || cp $M/roboto-${n,,}.ttf fonts/Roboto-$n.ttf; done
-          pyftsubset /usr/share/fonts/truetype/noto/NotoColorEmoji.ttf --text-file=emoji.txt --unicodes=U+200D,U+FE0F --output-file=fonts/Emoji.ttf
-          ls -la fonts
-      - name: Build
-        run: |
-          flutter create --org com.gokonek --project-name gokonek_app --platforms web .
-          rm -rf test; cp tool/web/index.html web/index.html
-          flutter pub get
-          flutter build web --release -t lib/preview.dart --no-web-resources-cdn --pwa-strategy=none --no-tree-shake-icons
-          rm -f build/web/flutter_service_worker.js build/web/canvaskit/*.symbols
-          rm -rf build/web/canvaskit/skwasm* build/web/canvaskit/experimental* build/web/icons
-          bash tool/web_assets.sh build/web
-          (cd build/web && find . -type f | xargs ls -la | awk '{print $5,$9}' | sort -rn | head -40; zip -qr ../../view-jobs.zip .)
-      - name: Put it on the test release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view native-test >/dev/null 2>&1 || gh release create native-test --prerelease --latest=false --target native-feed --title "Native feed test" --notes "Test build of the native Home feed. Not the public app."
-          gh release upload native-test view-jobs.zip --clobber
+      - name: Build APK
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number 1 --build-name 1.0.1

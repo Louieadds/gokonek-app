@@ -366,6 +366,7 @@ class _JobPageState extends State<JobPage> with _Load {
       case 'close': if (await sure(context, 'Close this job?', 'Close', text: 'It leaves the Jobs page and nobody can apply. You can open it again.')) _do('closed_post', 'The job is closed.');
       case 'open': _do('unclosed_post', 'The job is open again.');
       case 'web': Native.openWeb('${x['url']}');
+      case 'report': Native.push(FormPage(modal: 'data/report.php?do=create&handle=post&id=${widget.id}', title: 'Report this job'));
       case 'delete':
         if (!await sure(context, 'Delete this job?', 'Delete', text: 'Its applications are deleted too. This cannot be undone.')) return;
         try { await GkApi.postAction('delete_post', widget.id); if (mounted) { Native.say(context, 'Deleted'); Navigator.of(context).pop(); } } catch (e) { if (mounted) Native.say(context, e); }
@@ -383,6 +384,7 @@ class _JobPageState extends State<JobPage> with _Load {
           if (mine) const PopupMenuItem(value: 'edit', child: Text('Edit job')),
           if (mine) x['available'] == true ? const PopupMenuItem(value: 'close', child: Text('Close job')) : const PopupMenuItem(value: 'open', child: Text('Open again')),
           if (x['can_delete'] == true) const PopupMenuItem(value: 'delete', child: Text('Delete')),
+          if (!mine) const PopupMenuItem(value: 'report', child: Text('Report this job')),
           const PopupMenuItem(value: 'web', child: Text('Open full page')),
         ]),
       ]),
@@ -430,7 +432,7 @@ class _JobPageState extends State<JobPage> with _Load {
           ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14), leading: Avatar('${who['avatar']}', 20), title: NameLine(who), subtitle: const Text('Posted this job'), trailing: const Icon(Icons.chevron_right), onTap: () => openPerson(who)),
           ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14), leading: const Icon(Icons.mode_comment_outlined), title: Text(_n(x['comments']) == 0 ? 'Ask in the comments' : 'Comments (${x['comments']})'), trailing: const Icon(Icons.chevron_right), onTap: () => Native.push(PostPage(id: widget.id))),
         ], pad: const EdgeInsets.symmetric(vertical: 4)),
-        if (!mine) _box(context, [_title('Stay safe'), const Text('Do not pay to get a job, and never share your passwords or one-time codes. If a post asks for money, report it from the menu of the post.', style: TextStyle(fontSize: 13.5, height: 1.45))]),
+        if (!mine) _box(context, [_title('Stay safe'), const Text('Do not pay to get a job, and never share your passwords or one-time codes. If a post asks for money, report it from the menu above.', style: TextStyle(fontSize: 13.5, height: 1.45))]),
       ])),
     );
   }
@@ -577,7 +579,7 @@ class _JobFormPageState extends State<JobFormPage> with _Asks, _Load {
     ask('company', 'text', 'Company or store name', v: v('company'), max: 100);
     ask('salary_hidden', 'yes', 'Negotiable, do not show an amount', v: v('salary_hidden') == '1');
     ask('salary_minimum', 'number', 'Salary', v: v('salary_minimum'), req: true, hint: '15000');
-    ask('salary_maximum', 'number', 'Up to (optional)', v: v('salary_maximum'), hint: '20000');
+    ask('salary_maximum', 'number', 'Up to', v: v('salary_maximum'), hint: '20000');
     ask('pay_salary_per', 'pick', 'Paid', v: v('pay_salary_per'), opts: _opts(o['per']));
     ask('salary_minimum_currency', 'pick', 'Currency', v: v('salary_minimum_currency'), opts: _opts(j!['currencies']));
     ask('description', 'long', 'Job description', v: v('description'), req: true, max: 3000, hint: 'What will they do, and what are the working days and hours?');
