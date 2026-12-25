@@ -56,7 +56,7 @@ class _EventCardState extends State<EventCard> {
             Stack(children: [
               Pic('${e['image']}', height: widget.small ? 138 : 176, parts: widget.small ? 2 : 1),
               Positioned(left: 10, top: 10, child: _Leaf(e)),
-              Positioned(left: 10, bottom: 10, right: 10, child: Row(children: [Badge2('${e['price']}', e['free'] == true ? const Color(0xFF15803D) : _violet), const SizedBox(width: 6), if ('${e['badge'] ?? ''}'.isNotEmpty) Badge2('${e['badge']}', Colors.black54), const Spacer(), if (!widget.small && '${e['word']}'.isNotEmpty) Badge2('${e['word']}', Colors.black54)])),
+              Positioned(left: 10, bottom: 10, right: 10, child: Row(children: [Flexible(child: Badge2('${e['price']}', e['free'] == true ? const Color(0xFF15803D) : _violet)), const SizedBox(width: 6), if ('${e['badge'] ?? ''}'.isNotEmpty) Badge2('${e['badge']}', Colors.black54), const Spacer(), if (!widget.small && '${e['word']}'.isNotEmpty) Flexible(child: Badge2('${e['word']}', Colors.black54))])),
               Positioned(right: 4, top: 4, child: IconButton(tooltip: e['saved'] == true ? 'Remove from saved' : 'Save event', onPressed: () => _save(context, e, widget.token, () { if (mounted) setState(() {}); }), icon: CircleAvatar(radius: 17, backgroundColor: const Color(0xE6FFFFFF), child: Icon(e['saved'] == true ? Icons.bookmark : Icons.bookmark_border, size: 20, color: e['saved'] == true ? _violet : Look.ink)))),
             ]),
             Padding(
@@ -74,8 +74,8 @@ class _EventCardState extends State<EventCard> {
                   Expanded(child: Text(e['label'] is String && '${e['label']}'.isNotEmpty ? '${e['label']}' : '${e['going']}'.isEmpty ? 'Be the first to join' : '${e['going']}${(e['few'] as int? ?? 0) > 0 ? ' · ${e['few']} left' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.onSurfaceVariant))),
                   const SizedBox(width: 6),
                   if (kind == 'off') Text(act, style: TextStyle(color: c.onSurfaceVariant, fontWeight: FontWeight.w600))
-                  else if (kind == 'mine') FilledButton.tonal(style: FilledButton.styleFrom(visualDensity: VisualDensity.compact), onPressed: go, child: Text(act))
-                  else FilledButton(style: FilledButton.styleFrom(visualDensity: VisualDensity.compact, backgroundColor: _violet, foregroundColor: Colors.white), onPressed: go, child: Text(act)),
+                  else if (kind == 'mine') Flexible(flex: 0, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 132), child: FilledButton.tonal(style: FilledButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12)), onPressed: go, child: FittedBox(fit: BoxFit.scaleDown, child: Text(act)))))
+                  else Flexible(flex: 0, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 132), child: FilledButton(style: FilledButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12), backgroundColor: _violet, foregroundColor: Colors.white), onPressed: go, child: FittedBox(fit: BoxFit.scaleDown, child: Text(act))))),
                 ]),
               ]),
             ),
@@ -507,7 +507,7 @@ class _EventPageState extends State<EventPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${t['name']}', style: const TextStyle(fontWeight: FontWeight.w700)), Text('${t['price']}', style: TextStyle(color: Look.priceOn(context), fontWeight: FontWeight.w600))])),
-          if (max == 0) Text('${t['closed']}'.isEmpty ? 'Sold out' : '${t['closed']}', style: TextStyle(color: c.onSurfaceVariant))
+          if (max == 0) Flexible(child: Text('${t['closed']}'.isEmpty ? 'Sold out' : '${t['closed']}', style: TextStyle(color: c.onSurfaceVariant)))
           else ...[
             IconButton(tooltip: 'Fewer', onPressed: n > 0 ? () => setState(() => _n[id] = n <= min ? 0 : n - 1) : null, icon: const Icon(Icons.remove_circle_outline)),
             Text('$n', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),

@@ -79,6 +79,7 @@ class _ShellState extends State<_Shell> {
     Native.nav.currentState?.popUntil((r) => r.isFirst);
     if (s.startsWith('tab:')) return setState(() => _tab = int.parse(s.substring(4)));
     if (s == 'day') { sample('home', {}).then((h) => _top.currentState?.push(MaterialPageRoute(builder: (_) => StoryPage([for (final x in h['stories'] as List) x as Json], 1, plus: h['story'] as Map)))); return; }
+    if (s == 'myday') { Native.push(MyDayPage(Paged('home')..start())); return; }
     if (s == 'explore') { Native.push(const ExplorePage()); return; }
     if (s == 'newday') { Native.push(const StoryCompose()); return; }
     if (s == 'newpost') { Native.push(const ComposePage()); return; }
