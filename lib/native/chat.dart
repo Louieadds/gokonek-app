@@ -19,7 +19,7 @@ class ChatsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
-    return ColoredBox(
+    return Material(
       color: c.surface,
       child: Column(children: [
         Padding(

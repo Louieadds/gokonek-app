@@ -212,8 +212,8 @@ class FeedItem extends StatelessWidget {
   }
 
   Widget _promoted(BuildContext context) {
-    final post = item['post'] is Json ? item['post'] as Json : (item['post'] = Map<String, dynamic>.from(item['post'] as Map)) as Json;
-    return Listener(onPointerUp: (_) {}, child: PostCard(post, changed: changed, sponsored: true, onOpened: () => GkApi.adTap(item)));
+    if (item['post'] is! Json) item['post'] = Map<String, dynamic>.from(item['post'] as Map);
+    return PostCard(item['post'] as Json, changed: changed, sponsored: true, onOpened: () => GkApi.adTap(item));
   }
 
   Widget _ad(BuildContext context) {
@@ -333,9 +333,8 @@ class _PostCardState extends State<PostCard> {
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
               child: Row(children: [
                 if (likes > 0) Text('${(p['top'] as List? ?? []).map((k) => reactions[k] ?? '').join()} ${count(likes)}', style: small),
-                const Spacer(),
-                if (comments > 0) Text('${count(comments)} comment${comments == 1 ? '' : 's'}', style: small),
-                if (shares > 0) Text('   ${count(shares)} share${shares == 1 ? '' : 's'}', style: small),
+                const SizedBox(width: 12),
+                Expanded(child: Text([if (comments > 0) '${count(comments)} comment${comments == 1 ? '' : 's'}', if (shares > 0) '${count(shares)} share${shares == 1 ? '' : 's'}'].join(' · '), textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: small)),
               ]),
             ),
           ),
