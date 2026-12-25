@@ -1,0 +1,26 @@
+name: Install check
+on: { push: { branches: [install-check] } }
+permissions: { contents: read }
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { api: [29, 33, 35] } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the APK the phone gets
+        run: |
+          curl -fsSL -o n.apk https://github.com/Louieadds/gokonek-app/releases/download/native-test/gokonek-native.apk; ls -la n.apk
+          B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $B/apksigner verify --verbose --print-certs n.apk | head -20; $B/zipalign -c -v 4 n.apk | tail -1; $B/aapt2 dump badging n.apk | head -60
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disk-size: 6000M
+          script: bash check.sh
