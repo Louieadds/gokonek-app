@@ -69,7 +69,12 @@ jobs:
           exit $r
 
       - name: Open every native screen with sample data
-        run: flutter test tool/native_test.dart 2>&1 | tee t.txt | grep -vE "^[0-9:]+ \+[0-9]+: .*(light|dark)$" | tail -c 12000; exit ${PIPESTATUS[0]}
+        shell: bash
+        run: |
+          set +e
+          flutter test tool/native_test.dart > t.txt 2>&1; r=$?
+          tr '\r' '\n' < t.txt | grep -vE '^[0-9:]+ \+[0-9]+( -[0-9]+)?: ' | head -c 14000
+          exit $r
 
   web:
     runs-on: ubuntu-latest
