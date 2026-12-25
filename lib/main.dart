@@ -22,7 +22,8 @@ import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'config.dart';
 import 'incoming_call.dart';
 import 'native_call.dart';
-import 'native_feed.dart';
+import 'native/api.dart';
+import 'native/layer.dart';
 import 'store_rules.dart';
 import 'updater.dart';
 import 'web_tweaks.dart';
@@ -116,10 +117,13 @@ class _ShellState extends State<Shell> {
   bool _inCall = false;
   final NativeCall _call = NativeCall();
   Timer? _callBeat;
-  final _feedKey = GlobalKey<NativeFeedState>();
-  bool _feedOn = false;             // gokonek.com allows the native Home feed for this member
+  final _layerKey = GlobalKey<NativeLayerState>();
+  bool _nativeOk = false;           // gokonek.com allows the native screens for this member
+  bool _native = true;              // a native screen was opened last (false: a web page)
+  int _nativeTab = 0;               // 0 Home, 1 Reels, 2 Messages (same order as tabs[])
+  String? _webEntry;                // the page a native screen opened; Back from it returns to that screen
   bool _webWindow = false;          // the page has a window open (create post, a ringing call...): it must be seen
-  bool get _showFeed => _feedOn && _tab == 0 && !_webWindow && !(_inCall && !_call.active);
+  bool get _showNative => _nativeOk && _native && !_webWindow && !(_inCall && !_call.active);
   OverlayEntry? _banner;
   Timer? _bannerTimer;
 
@@ -133,6 +137,11 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     _ringEvents();
+    Native.open = _openFromNative;
+    Native.openWeb = (u) => _openFromNative(u, web: true);
+    Native.create = (i) => _create(createItems[i]);
+    Native.goTab = (t) => setState(() { _native = true; _nativeTab = t; _layerKey.currentState?.root(); });
+    Native.pageValue = (js) async => '${await _web?.evaluateJavascript(source: js) ?? ''}';
     // Ask once for camera and photos so "add photo" can offer the camera as well as the gallery.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // iPhone asks for camera/photos the moment they are used (Apple's rule), so only Android asks up front.
@@ -276,7 +285,7 @@ class _ShellState extends State<Shell> {
       _say('The picture could not be added. Please try again.');
     } finally {
       _sharing = false;
-      if (goHome) _open(tabs[0].url);
+      if (goHome) _open(tabs[0].url, web: true);
     }
     if (again) _deliverShare();
   }
@@ -315,10 +324,17 @@ class _ShellState extends State<Shell> {
     _refresh.setEnabled(!_noPullPaths.any((p) => u.path.startsWith(p)));
   }
 
+  /// The page went to the feed by itself (logo tapped, signed in, posted): show the native Home.
+  void _webHome(Uri? u) {
+    if (!_nativeOk || _native || u == null || !_inside(u) || (u.path.isNotEmpty && u.path != '/') || _pendingModal != null || _sharing || _shared.isNotEmpty) return;
+    _webEntry = null;
+    setState(() { _native = true; _nativeTab = 0; });
+  }
+
   /// Push notifications (Firebase Cloud Messaging, no cost): ask once, then link this phone to the signed-in member.
   void _onUser(Map j) {
     final uid = j['user_id'];
-    _feedKey.currentState?.userChanged(uid is int ? uid : int.tryParse('$uid'));
+    _layerKey.currentState?.userChanged(uid is int ? uid : int.tryParse('$uid'));
     final on = (j['push'] ?? '').toString() == 'fcm';
     if (Firebase.apps.isEmpty) return;
     if (!_pushReady) {
@@ -628,10 +644,19 @@ class _ShellState extends State<Shell> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
   }
 
-  Future<void> _open(String url) async {
+  Future<void> _open(String url, {bool web = false}) async {
     if (_blockedByCall()) return;
     final target = Uri.tryParse(url);
     if (target != null && StoreRules.isBlocked(target)) return _say(StoreRules.notice);
+    final until = _autoAnswerUntil; // a call being answered needs its web page
+    if (_nativeOk && !web && target != null && _inside(target) && !(until != null && DateTime.now().isBefore(until)) && NativeLayerState.show(target)) {
+      setState(() => _native = true);
+      return;
+    }
+    if (_nativeOk) {
+      if (_native) _webEntry = target?.path;
+      setState(() { _native = false; _tab = -1; }); // show the page while it loads
+    }
     setState(() => _offline = false);
     // a video is still uploading: open the page on top of it, so the upload goes on
     if (target != null && target.path != '/signout' && await _duringUpload(WebTweaks.openDuringUpload(url))) return;
@@ -663,10 +688,27 @@ class _ShellState extends State<Shell> {
     if (_call.active && !_call.minimized) return _call.setMinimized(true);
     if (_blockedByCall()) return;
     final web = _web;
+    if (_showNative) {
+      if (_layerKey.currentState?.back() == true) return;
+      if (_nativeTab != 0) return setState(() => _nativeTab = 0);
+      return _exit();
+    }
+    if (_nativeOk && !_webWindow && _webEntry != null) {
+      final at = (await web?.getUrl())?.path;
+      if (at == null || at == _webEntry || !(await web!.canGoBack())) {
+        _webEntry = null;
+        if (mounted) setState(() => _native = true); // the native screen is still as it was left
+        return;
+      }
+    }
     if (web != null && await web.canGoBack()) {
       await web.goBack();
       return;
     }
+    _exit();
+  }
+
+  void _exit() {
     final now = DateTime.now();
     if (_lastBack == null || now.difference(_lastBack!) > const Duration(seconds: 2)) {
       _lastBack = now;
@@ -677,13 +719,12 @@ class _ShellState extends State<Shell> {
     SystemNavigator.pop();
   }
 
-  /// A tap in the native feed: gokonek.com pages open in the app right away, other websites in the browser.
-  void _openFromFeed(String url) {
+  /// A tap in a native screen: gokonek.com pages open in the app right away, other websites in the browser.
+  void _openFromNative(String url, {bool web = false}) {
     final u = Uri.tryParse(url);
     if (u == null) return;
     if (!_inside(u)) { if (u.scheme == 'https' || u.scheme == 'http') _external(u); return; }
-    if (!_blockedByCall() && !StoreRules.isBlocked(u)) setState(() => _tab = -1); // show the page while it loads
-    _open(url);
+    _open(url, web: web);
   }
 
   Future<void> _create(CreateItem it) async {
@@ -693,7 +734,7 @@ class _ShellState extends State<Shell> {
     if (ok != true) {
       // not on a gokonek.com page with the create windows (for example GoAuto): open the feed first
       _pendingModal = it.modal;
-      await _open(tabs[0].url);
+      await _open(tabs[0].url, web: true);
     }
   }
 
@@ -893,7 +934,13 @@ class _ShellState extends State<Shell> {
     ]);
   }
 
+  Widget _unread(Widget icon) => ValueListenableBuilder<Json>(
+        valueListenable: Native.counts,
+        builder: (_, n, __) => Badge.count(count: n['messages'] as int? ?? 0, isLabelVisible: (n['messages'] as int? ?? 0) > 0, child: icon),
+      );
+
   Widget _shell(BuildContext context) {
+    final bar = _showNative ? _barOf[_nativeTab] : _tab; // what the bottom bar lights up
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -944,7 +991,11 @@ class _ShellState extends State<Shell> {
                 });
                 c.addJavaScriptHandler(handlerName: 'gkModal', callback: (args) {
                   final on = args.isNotEmpty && args[0] == true;
-                  if (mounted && on != _webWindow) setState(() => _webWindow = on);
+                  if (!mounted || on == _webWindow) return;
+                  // a ringing call or another window of the page: nothing native may cover it
+                  if (on && _nativeOk) Navigator.of(context).popUntil((r) => r.isFirst);
+                  setState(() => _webWindow = on);
+                  if (!on && _nativeOk && _native) _layerKey.currentState?.refreshHome(); // perhaps something was just posted
                 });
                 c.addJavaScriptHandler(handlerName: 'gkUser', callback: (args) {
                   if (args.isNotEmpty && args[0] is Map) _onUser(args[0] as Map);
@@ -969,7 +1020,7 @@ class _ShellState extends State<Shell> {
               },
               onConsoleMessage: kDebugMode ? (c, m) => debugPrint('GKWEB console ${m.messageLevel}: ${m.message}') : null,
               onReceivedHttpError: kDebugMode ? (c, req, res) => debugPrint('GKWEB http ${res.statusCode} ${req.url}') : null,
-              onLoadStart: (c, url) { if (kDebugMode) debugPrint('GKWEB start $url'); _pageReady = false; if (_webWindow) setState(() => _webWindow = false); _syncTab(url); _onCall(false, false); /* a new page means no call */ },
+              onLoadStart: (c, url) { if (kDebugMode) debugPrint('GKWEB start $url'); _pageReady = false; if (_webWindow) setState(() => _webWindow = false); _syncTab(url); _webHome(url); _onCall(false, false); /* a new page means no call */ },
               onLoadStop: (c, url) async {
                 if (kDebugMode) debugPrint('GKWEB stop $url ${await c.getTitle()}');
                 // screenshot robot (test builds): close the cookie notice so the page shows
@@ -1060,34 +1111,39 @@ class _ShellState extends State<Shell> {
             if (_offline) _OfflineScreen(onRetry: _retry),
             Positioned.fill(
               child: Offstage(
-                offstage: !_showFeed,
-                child: NativeFeed(
-                  key: _feedKey,
-                  onOpen: _openFromFeed,
-                  onWrite: () => _create(createItems.first),
-                  onAvailable: (on) { if (mounted && on != _feedOn) setState(() => _feedOn = on); },
+                offstage: !_showNative,
+                child: NativeLayer(
+                  key: _layerKey,
+                  visible: _showNative,
+                  tab: _nativeTab,
+                  onAvailable: (on) { if (mounted && on != _nativeOk) setState(() { _nativeOk = on; if (on) { _native = _tab == 0; } }); },
                 ),
               ),
             ),
           ]),
         ),
-        bottomNavigationBar: _immersive ? null : NavigationBar(
-          selectedIndex: _tab < 0 ? 0 : _tab,
+        bottomNavigationBar: _immersive && !_showNative ? null : NavigationBar(
+          selectedIndex: bar < 0 ? 0 : bar,
           height: 64,
           backgroundColor: Theme.of(context).colorScheme.surface,
-          indicatorColor: _tab < 0 ? Colors.transparent : AppConfig.brand.withValues(alpha: .12),
+          indicatorColor: bar < 0 ? Colors.transparent : AppConfig.brand.withValues(alpha: .12),
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           onDestinationSelected: (i) {
             if (_blockedByCall()) return;
             if (i == 2) return _createSheet();
             if (i == 4) return _menu();
-            if (i == 0 && _showFeed) { _feedKey.currentState?.toTop(); return; }
             final t = _barOf.indexOf(i);
+            if (_nativeOk) {
+              if (_showNative && _nativeTab == t) { _layerKey.currentState?.again(t); return; }
+              _layerKey.currentState?.root();
+              setState(() { _native = true; _nativeTab = t; _webWindow = false; });
+              return;
+            }
             setState(() => _tab = i);
             _open(tabs[t].url);
           },
           destinations: [
-            NavigationDestination(icon: Icon(tabs[0].icon, color: _tab < 0 ? Theme.of(context).colorScheme.onSurface : null), selectedIcon: Icon(tabs[0].iconOn, color: _tab < 0 ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.primary), label: tabs[0].label),
+            NavigationDestination(icon: Icon(tabs[0].icon, color: bar < 0 ? Theme.of(context).colorScheme.onSurface : null), selectedIcon: Icon(tabs[0].iconOn, color: bar < 0 ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.primary), label: tabs[0].label),
             NavigationDestination(icon: Icon(tabs[1].icon), selectedIcon: Icon(tabs[1].iconOn, color: Theme.of(context).colorScheme.primary), label: tabs[1].label),
             NavigationDestination(
               icon: Container(
@@ -1097,7 +1153,7 @@ class _ShellState extends State<Shell> {
               ),
               label: 'Create',
             ),
-            NavigationDestination(icon: Icon(tabs[2].icon), selectedIcon: Icon(tabs[2].iconOn, color: Theme.of(context).colorScheme.primary), label: tabs[2].label),
+            NavigationDestination(icon: _unread(Icon(tabs[2].icon)), selectedIcon: _unread(Icon(tabs[2].iconOn, color: Theme.of(context).colorScheme.primary)), label: tabs[2].label),
             const NavigationDestination(icon: Icon(Icons.menu), label: 'Menu'),
           ],
         ),

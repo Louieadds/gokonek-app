@@ -80,6 +80,8 @@ const modules = <Module>[
   Module('GoBusiness', Icons.storefront, '${AppConfig.site}/gobusiness', Color(0xFF1D4F91)),
   Module('AgarwoodHub', Icons.park, '${AppConfig.site}/agarwood', Color(0xFF6B4F2A)),
   Module('GoServices', Icons.home_repair_service, '${AppConfig.site}/goservices/', Color(0xFF4D61CF)),
+  Module('GoEvents', Icons.event, '${AppConfig.site}/goevents/', Color(0xFFB4491F)),
+  Module('Marketplace', Icons.shopping_bag, '${AppConfig.site}/market', Color(0xFF8E1230)),
 ];
 
 /// What the Create (+) button offers. `modal` opens gokonek.com's own create window; `url` opens a page.
