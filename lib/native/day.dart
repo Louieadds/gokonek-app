@@ -312,6 +312,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
             ),
           if (react && !_focus.hasFocus)
             Padding(
+              key: const ValueKey('faces'),
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
               child: Row(children: [
                 for (final e in faces)
@@ -320,6 +321,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
             ),
           if (reply)
             Padding(
+              key: const ValueKey('reply'), // stays the same field when the faces above it hide, or the typing stops
               padding: const EdgeInsets.fromLTRB(12, 4, 4, 8),
               child: Row(children: [
                 Expanded(
