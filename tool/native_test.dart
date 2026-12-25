@@ -177,8 +177,8 @@ void main() {
     expect(find.text('50%'), findsNWidgets(2));
     await t.pumpWidget(MaterialApp(theme: ThemeData(useMaterial3: true), home: const PostPage(id: 1)));
     await settle(t);
-    await t.scrollUntilVisible(find.textContaining('See more replies').first, 300, scrollable: find.byType(Scrollable).first);
-    await t.tap(find.textContaining('See more replies').first);
+    for (var i = 0; i < 10 && find.textContaining('See more replies').hitTestable().evaluate().isEmpty; i++) { await t.drag(find.byType(CustomScrollView), const Offset(0, -200)); await t.pump(const Duration(milliseconds: 300)); }
+    await t.tap(find.textContaining('See more replies').hitTestable().first);
     await settle(t);
     expect(find.text('Comment 21'), findsWidgets);
     expect(t.takeException(), isNull);

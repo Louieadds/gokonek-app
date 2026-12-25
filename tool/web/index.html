@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<base href="./">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GoKonek app screens</title>
+<style>html,body{margin:0;height:100%;background:#fff}#w{position:fixed;inset:0;display:grid;place-items:center;font:600 15px system-ui;color:#8E1230}</style>
+<script>
+window.gkSend = s => parent.postMessage({ gk: JSON.parse(s) }, '*');
+addEventListener('message', e => { if (e.source === parent && e.data && typeof e.data.open === 'string' && window.gkOpen) window.gkOpen(e.data.open); });
+</script>
+</head>
+<body><div id="w">Opening the app…</div><script src="flutter_bootstrap.js" async></script></body>
+</html>

@@ -48,7 +48,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
   List get _items => widget.stories[_s]['items'] as List;
   Map get _m => _items[_i] as Map;
   Map<String, dynamic> get _x { final e = widget.stories[_s]['extra']; final x = e is Map ? e['${_m['id']}'] : null; return x is Map<String, dynamic> ? x : x is Map ? Map<String, dynamic>.from(x) : {}; }
-  void _keep(String k, dynamic v) { final s = widget.stories[_s]; if (s['extra'] is! Map) s['extra'] = <String, dynamic>{}; (s['extra'] as Map)['${_m['id']}'] = {..._x, k: v}; }
+  void _keep(String k, dynamic v) { final s = widget.stories[_s]; s['extra'] = <String, dynamic>{..._map(s['extra']), '${_m['id']}': {..._x, k: v}}; }
   bool get _mine => widget.stories[_s]['mine'] == true;
   bool _can(String k) => !widget.saved && _map(widget.plus['can'])[k] == true;
 

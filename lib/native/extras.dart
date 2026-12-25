@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:record/record.dart';
 
 import 'api.dart';
-import 'more.dart';
 import 'widgets.dart';
 
 /// A picture that is still on the phone.
@@ -150,10 +149,12 @@ class _WhoPageState extends State<WhoPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Reactions')),
-        body: PagedList(_data, empty: 'No reactions yet', item: (_, x, __) => Row(children: [
-          Expanded(child: PersonRow(x)),
-          Padding(padding: const EdgeInsets.only(right: 14), child: Text(reactions['${x['reaction']}'] ?? '👍', style: const TextStyle(fontSize: 22))),
-        ])),
+        body: PagedList(_data, empty: 'No reactions yet', item: (_, x, __) => ListTile(
+          leading: SizedBox(width: 52, child: Stack(children: [Avatar('${x['image']}', 22), Positioned(right: 0, bottom: 0, child: Text(reactions['${x['reaction']}'] ?? '👍', style: const TextStyle(fontSize: 18)))])),
+          title: Text('${x['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text('${x['sub']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+          onTap: () => Native.open('${x['url']}'),
+        )),
       );
 }
 
