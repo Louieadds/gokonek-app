@@ -8,6 +8,7 @@ import 'api.dart';
 import 'extras.dart';
 import 'form.dart';
 import 'look.dart';
+import 'jobs.dart';
 import 'post.dart';
 import 'profile.dart';
 import 'site.dart';
@@ -520,7 +521,7 @@ class _PostCardState extends State<PostCard> {
       else if (card != null) _cardBox(c, card, () {
         widget.onOpened?.call();
         final u = '${card['url']}';
-        if (p['product'] != null) { widget.alone ? Native.openWeb(u) : Native.push(PostPage(id: p['id'] as int)); } else if (u == p['url']) { p['type'] == 'article' ? Native.push(SitePage('/blogs/${p['id']}')) : Native.openWeb(u); } else { Native.open(u); }
+        if (p['product'] != null) { widget.alone ? Native.openWeb(u) : Native.push(PostPage(id: p['id'] as int)); } else if (u == p['url']) { p['type'] == 'article' ? Native.push(SitePage('/blogs/${p['id']}')) : p['type'] == 'job' ? Native.push(JobPage(p['id'] as int)) : Native.openWeb(u); } else { Native.open(u); }
       }),
       if (origin != null)
         Container(

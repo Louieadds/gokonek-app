@@ -10,6 +10,7 @@ import 'chat.dart';
 import 'compose.dart';
 import 'events.dart';
 import 'home.dart';
+import 'jobs.dart';
 import 'keep.dart';
 import 'lists.dart';
 import 'livemap.dart';
@@ -202,7 +203,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
           case 'groups' || 'pages': w = SpacesPage(a);
           case 'people': w = const PeoplePage();
           case 'goevents' || 'events': w = const EventsPage();
-          case 'watch' || 'blogs' || 'jobs' || 'courses' || 'offers' || 'funding': w = BrowsePage(a);
+          case 'watch' || 'blogs' || 'courses' || 'offers' || 'funding': w = BrowsePage(a);
           case 'games': w = const GamesPage();
           case 'ai-chat': w = const AiPage();
           case 'gonotes' when u.fragment == '/calendar': w = const CalendarPage();
@@ -216,12 +217,17 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
         }
         for (final m in modules) { if (w == null && Uri.parse(m.url).pathSegments.first == a) w = ModulePage(a, m); }
       } else if (id != null && s.length == 2) {
-        if (a == 'posts' || a == 'reels') w = PostPage(id: id);
+        if (a == 'posts' || a == 'reels') w = PostPage(id: id, link: true);
         if (a == 'messages') w = ChatPage(chat: id);
       }
       if (a == 'people' && s.length == 2) w = PeoplePage(at: s[1] == 'sent_requests' ? 2 : 1);
       if ((a == 'groups' || a == 'pages') && s.length == 2) w = s[1] == 'joined' || s[1] == 'liked' || s[1] == 'manage' ? SpacesPage(a, at: s[1] == 'manage' ? 2 : 1) : s[1] == 'category' ? null : SpacePage(a == 'groups' ? 'group' : 'page', s[1]);
     }
+    if (a == 'jobs' && !q.containsKey('page')) {
+      final co = int.tryParse(q['company'] ?? ''), cat = s.length > 2 && s[1] == 'category' ? int.tryParse(s[2]) : null, at = const {'companies': 1, 'applied': 2, 'manage': 3}[q['view']] ?? 0;
+      w = co != null ? CompanyPage(co) : JobsPage(at: at, filters: {if (at == 0) ...{...q}..remove('view'), if (cat != null) 'category_id': '$cat', if (s.length > 2 && s[1] == 'search') 'query': s[2]});
+    }
+    if (a == 'my' && s.length == 2 && s[1] == 'jobs') w = const JobsPage(at: 3);
     if (a == 'goevents' && s.length >= 2) {
       final e = s[1] == 'event' && s.length == 3 ? int.tryParse(s[2].split('-').first) : null;
       if (e != null && q.isEmpty) w = EventPage(e);
