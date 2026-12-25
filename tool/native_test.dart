@@ -155,7 +155,7 @@ void main() {
     expect(find.text('Answer sent ✓'), findsOneWidget);
     await t.enterText(find.byType(TextField), 'Nice');
     await t.tap(find.byTooltip('Send reply'));
-    await settle(t);
+    for (var i = 0; i < 3; i++) { await t.pump(const Duration(milliseconds: 300)); }
     expect(find.text('Reply sent to Messages'), findsOneWidget);
     expect(t.takeException(), isNull);
     await t.pumpWidget(MaterialApp(theme: ThemeData(useMaterial3: true), home: StoryPage(days(mine: true), 0, plus: plus, key: const ValueKey('mine'))));
