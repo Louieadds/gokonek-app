@@ -377,7 +377,7 @@ void main() {
     extra = RoomSample((_) => '', (x) => x);
     GkApi.sample = (a, q) async { if (a == 'post') sent.add(q); return sample(a, q); };
     Future<void> tap(Finder f) async { await t.ensureVisible(f); await settle(t); await t.tap(f); await settle(t); }
-    Future<void> type(String label, String text) async { final f = find.ancestor(of: find.textContaining(label), matching: find.byType(TextField)).first; await t.ensureVisible(f); await settle(t); await t.enterText(f, text); await t.pump(); }
+    Future<void> type(String label, String text) async { final f = find.ancestor(of: find.textContaining(label), matching: find.byType(TextField)); for (var i = 0; i < 12 && f.evaluate().isEmpty; i++) { await t.drag(find.byType(ListView).first, const Offset(0, -250)); await settle(t); } await t.ensureVisible(f.first); await settle(t); await t.enterText(f.first, text); await t.pump(); }
     Widget page(Widget w) => MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: Navigator(key: Native.nav, onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => w)));
 
     await t.pumpWidget(page(const JobPage(700)));

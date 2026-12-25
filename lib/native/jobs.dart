@@ -667,7 +667,7 @@ class _JobFormPageState extends State<JobFormPage> with _Asks, _Load {
             const Text('Questions for applicants', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 10),
             for (var i = 1; i <= _qs; i++) ...[q('question_${i}_title'), q('question_${i}_type'), if (val('question_${i}_type') == 'multiple_choice') q('question_${i}_choices')],
-            Row(children: [if (_qs < 3) TextButton.icon(onPressed: () => setState(() => _qs++), icon: const Icon(Icons.add), label: const Text('Add a question')), if (_qs > 0) TextButton(onPressed: () => setState(() => _qs--), child: const Text('Remove last'))]),
+            Wrap(children: [if (_qs < 3) TextButton.icon(onPressed: () => setState(() => _qs++), icon: const Icon(Icons.add), label: const Text('Add a question')), if (_qs > 0) TextButton(onPressed: () => setState(() => _qs--), child: const Text('Remove last'))]),
           ],
         ))], pad: EdgeInsets.zero),
       ]),
