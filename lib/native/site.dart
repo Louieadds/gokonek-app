@@ -179,7 +179,7 @@ class Blocks {
         ]));
       case 'links':
         final x = (v as List).whereType<Map>().toList();
-        if (x.length <= 8 && x.every((e) => '${e['v']}'.length < 28)) return _buttons(context, [for (final e in x) {'v': e['v'], 'url': e['url']}]);
+        if (x.length <= 8 && !x.every((e) => '${e['url']}'.contains('/settings/')) && x.every((e) => '${e['v']}'.length < 28)) return _buttons(context, [for (final e in x) {'v': e['v'], 'url': e['url']}]);
         return _gap(_card(c, Column(children: [for (final e in x) ListTile(title: Text('${e['v']}'), trailing: const Icon(Icons.chevron_right), onTap: () => Native.open('${e['url']}'))])));
       case 'table':
         return _table(context, (v as List).whereType<Map>().toList(), c);
