@@ -1,4 +1,6 @@
 // Made-up content for GoMatch, Group Chat and Live Map: for the automatic tests and the mobile view. Nobody here is real.
+import 'dart:convert';
+
 import 'package:gokonek_app/native/api.dart';
 
 class RoomSample {
@@ -102,5 +104,28 @@ class RoomSample {
     return {'error': false};
   }
 
-  Json? answer(String a, Map<String, String> q) => switch (a) { 'gomatch' => matchPage(q), 'match' => match(q), 'rooms' => rooms(), 'room' => room(q), 'livemap' => mapPage(), 'map' => map(q), _ => null };
+  String _d(int days) => DateTime.now().add(Duration(days: days)).toIso8601String().split('T').first;
+  late Json _res = {'ok': true, 'saved': true, 'version': 1, 'photo': pic('f_you'), 'public': {'on': 1, 'search': 0, 'blocked': 0, 'url': 'https://gokonek.com/portfolio/you'}, 'works': [{'id': 1, 'title': say('Computer shop system'), 'category': say('Website'), 'year': '2026', 'client': say('Sample client'), 'link': '', 'details': say('POS at inventory.'), 'photos': [{'id': 1, 'url': pic('laptopfix'), 'thumb': pic('laptopfix')}, {'id': 2, 'url': pic('laptop'), 'thumb': pic('laptop')}]}],
+    'data': {'name': say('Sample Member'), 'headline': say('Computer technician'), 'phone': '0900 000 0000', 'email': 'sample@example.com', 'address': say('Tagaytay City'), 'website': '', 'summary': say('Nag-aayos ng laptop at printer.'), 'skills': ['Laptop repair', say('Printer repair'), 'Networking'], 'languages': ['Filipino', 'English'], 'jobs': [{'role': say('Technician'), 'company': say('Sample Computer Shop'), 'place': '', 'from': '2022-05', 'to': '', 'now': true, 'details': 'Repair'}], 'education': [{'course': say('BS Information Technology'), 'school': say('Sample College'), 'from': '2018', 'to': '2022', 'now': false, 'details': ''}], 'certs': [{'name': say('Computer Systems Servicing NC II'), 'by': 'TESDA', 'year': '2021'}], 'refs': [], 'look': {'style': 'modern', 'color': 'blue'}, 'show': {'phone': false, 'email': false, 'history': true}}};
+  final List<Json> _spent = [];
+  Json? plan(Map<String, String> q) {
+    switch (q['do']) {
+      case 'cal_feed': return {'ok': true, 'today': _d(0), 'items': [
+        {'type': 'holiday', 'day': '${DateTime.now().year}-12-25', 'title': 'Christmas Day'}, {'type': 'event', 'day': _d(0), 'time': '14:00', 'title': say('Meeting sa shop'), 'place': say('Olivarez Plaza'), 'event': {'id': 1, 'title': say('Meeting sa shop'), 'place': '', 'details': '', 'start': '${_d(0)}T14:00', 'end': '${_d(0)}T15:00', 'all_day': 0, 'repeat': 'weekly', 'until': null, 'color': 'blue', 'remind': '60'}},
+        {'type': 'task', 'day': _d(0), 'title': say('Mag-order ng parts'), 'done': 1}, {'type': 'bill', 'day': _d(3), 'title': say('Internet'), 'amount': 1699.0}, {'type': 'birthday', 'day': _d(5), 'title': say("Aira Lim's birthday"), 'url': 'https://gokonek.com/aira.lim'}, {'type': 'reminder', 'day': _d(1), 'time': '09:00', 'title': say('Tawagan ang supplier')}]};
+      case 'cal_save' || 'cal_delete': return {'ok': true};
+      case 'bud_entry': _spent.insert(0, {'id': _n++, 'kind': q['kind'], 'amount': double.tryParse(q['amount'] ?? '') ?? 0, 'category': q['category'], 'note': q['note'], 'day': _d(0), 'files': []}); return {'ok': true, 'id': 1};
+      case 'bud_month':
+        final all = [..._spent, {'id': 1, 'kind': 'expense', 'amount': 350.5, 'category': say('Food'), 'note': say('Tanghalian'), 'day': _d(0), 'files': [{'id': 1, 'name': say('resibo.jpg'), 'url': '/x'}]}, {'id': 2, 'kind': 'expense', 'amount': 1200, 'category': say('Transport'), 'note': '', 'day': _d(-1), 'files': []}, {'id': 3, 'kind': 'income', 'amount': 25000, 'category': say('Salary'), 'note': '', 'day': _d(-2), 'files': []}];
+        num sum(String k) => all.where((x) => x['kind'] == k).fold<num>(0, (a, x) => a + (x['amount'] as num));
+        return {'ok': true, 'month': q['month'], 'today': _d(0), 'total': {'income': sum('income'), 'expense': sum('expense')}, 'trend': [for (var i = 0; i < 6; i++) ['2026-${'${i + 7}'.padLeft(2, '0')}', 20000 + i * 1500, 14000 + i * 900]], 'categories': [{'name': say('Transport'), 'sum': 1200.0}, {'name': say('Food'), 'sum': 350.5}], 'limits': [{'name': say('Food'), 'amount': 300.0}], 'entries': all,
+          'bills': [{'id': 1, 'name': say('Internet'), 'amount': 1699.0, 'category': 'Bills', 'due': _d(3), 'repeat': 'monthly', 'remind': '3', 'active': 1}, {'id': 2, 'name': say('Kuryente'), 'amount': 2350.75, 'category': 'Bills', 'due': _d(-2), 'repeat': 'monthly', 'remind': 'none', 'active': 1}], 'goals': [{'id': 1, 'name': say('Bagong laptop'), 'target': 40000.0, 'saved': 12500.0, 'by': _d(120)}], 'debts': [{'id': 1, 'person': say('Paolo'), 'direction': 'owed', 'amount': 1500.0, 'paid': 500.0, 'due': _d(9), 'note': ''}, {'id': 2, 'person': say('Ben'), 'direction': 'owe', 'amount': 800.0, 'paid': 800.0, 'due': null, 'note': ''}], 'used': [say('Food')]};
+      case 'res_get': return _res;
+      case 'res_save': return _res = {..._res, 'version': (_res['version'] as int) + 1, 'data': jsonDecode(q['data']!)};
+      case 'res_public': return _res = {..._res, 'public': {...(_res['public'] as Map), 'on': q['on'] == '1' ? 1 : 0, 'search': q['search'] == '1' ? 1 : 0}};
+    }
+    return '${q['do']}'.startsWith(RegExp('bud_|res_')) ? {'ok': true} : null;
+  }
+
+  Json? answer(String a, Map<String, String> q) => switch (a) { 'gomatch' => matchPage(q), 'match' => match(q), 'rooms' => rooms(), 'room' => room(q), 'livemap' => mapPage(), 'map' => map(q), 'notes' => plan(q), _ => null };
 }

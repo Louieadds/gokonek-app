@@ -17,6 +17,7 @@ import 'match.dart';
 import 'more.dart';
 import 'notes.dart';
 import 'people.dart';
+import 'plan.dart';
 import 'post.dart';
 import 'profile.dart';
 import 'reels.dart';
@@ -204,6 +205,9 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
           case 'watch' || 'blogs' || 'jobs' || 'courses' || 'offers' || 'funding': w = BrowsePage(a);
           case 'games': w = const GamesPage();
           case 'ai-chat': w = const AiPage();
+          case 'gonotes' when u.fragment == '/calendar': w = const CalendarPage();
+          case 'gonotes' when u.fragment == '/budget': w = const BudgetPage();
+          case 'gonotes' when u.fragment == '/resume' || u.fragment == '/portfolio': w = ResumePage(at: u.fragment == '/portfolio' ? 1 : 0);
           case 'gonotes': if (u.fragment.isEmpty || u.fragment == '/' || RegExp(r'^/(notes|tasks|reminders)$').hasMatch(u.fragment)) w = NotesPage(at: u.fragment == '/tasks' ? 1 : u.fragment == '/reminders' ? 2 : 0);
           case 'search': w = const SearchPage();
           case 'gomatch': w = const MatchPage();

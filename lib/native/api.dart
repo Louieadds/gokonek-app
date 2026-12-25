@@ -211,7 +211,7 @@ class GkApi {
 
   /// Sent with pictures that only signed-in members may open (GoMatch). They are never kept on the phone.
   static Map<String, String> pass = {};
-  static Future<void> _passes() async {
+  static Future<void> passes() async {
     if (sample != null) return;
     final c = await CookieManager.instance().getCookies(url: WebUri(AppConfig.site));
     pass = {'Cookie': c.map((x) => '${x.name}=${x.value}').join('; '), 'User-Agent': AppConfig.userAgentTag, 'Referer': '${AppConfig.site}/'};
@@ -220,7 +220,7 @@ class GkApi {
   static String matchKey = '';
   /// GoMatch: what its page needs ([t] = discover, chat, settings or profile).
   static Future<Json> matchPage(String t) async {
-    await _passes();
+    await passes();
     final j = await get('gomatch', {'t': t});
     if (j['ok'] != true) throw GkError('${j['error'] ?? 'This page is not available.'}');
     matchKey = '${j['key'] ?? ''}';
@@ -273,10 +273,12 @@ class GkApi {
 
   static String _notes = '';
   /// GoNotes: every request is a POST with its own token, which the site renews by itself.
-  static Future<Json> notes(String action, [Map<String, String> body = const {}]) async {
+  static Future<Json> notes(String action, [Map<String, String> body = const {}, String? file]) async {
     if (sample != null) return sample!('notes', {'do': action, ...body});
     for (var i = 0; ; i++) {
-      final r = await _send(http.Request('POST', Uri.parse('${AppConfig.site}/content/plugins/gonotes/ajax.php'))..bodyFields = {'do': action, 'token': _notes, ...body}..headers.addAll({'X-GONOTES': '1', 'Origin': AppConfig.site}));
+      final u = Uri.parse('${AppConfig.site}/content/plugins/gonotes/ajax.php'), all = {'do': action, 'token': _notes, ...body};
+      final q = file == null ? (http.Request('POST', u)..bodyFields = all) : (http.MultipartRequest('POST', u)..fields.addAll(all)..files.add(await http.MultipartFile.fromPath('file', file, filename: 'photo.jpg', contentType: MediaType('image', 'jpeg'))));
+      final r = await _send(q..headers.addAll({'X-GONOTES': '1', 'Origin': AppConfig.site}), seconds: file == null ? 25 : 120);
       final j = _decode(r);
       if (j is! Map) throw const GkError('No connection. Please try again.');
       if (j['code'] == 'token' && j['token'] is String && i == 0) { _notes = '${j['token']}'; continue; }
