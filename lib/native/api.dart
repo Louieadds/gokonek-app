@@ -55,8 +55,16 @@ class GkApi {
     return j;
   }
 
-  static Future<Json> post(String path, Map<String, String> body) async =>
-      _answer(await _send(http.Request('POST', Uri.parse('${AppConfig.site}$path'))..bodyFields = body));
+  static Future<Json> post(String path, Map<String, String> body, {Map<String, String> headers = const {}}) async {
+    if (sample != null) return sample!('post', {'path': path, ...body});
+    return _answer(await _send(http.Request('POST', Uri.parse('${AppConfig.site}$path'))..bodyFields = body..headers.addAll(headers)));
+  }
+
+  /// Reads from one of the site's own ajax pages.
+  static Future<Json> read(String path, Map<String, String> q) async {
+    if (sample != null) return sample!('read', {'path': path, ...q});
+    return _answer(await _send(http.Request('GET', Uri.parse('${AppConfig.site}$path').replace(queryParameters: q))));
+  }
 
   static Json _answer(http.Response r) {
     final j = _decode(r);
@@ -91,6 +99,7 @@ class GkApi {
 
   /// Sends a form of the site to the address the site gave it. Answers {go: address}, {message: text} or {blocks: ...} (a page).
   static Future<Json> submit(Json form, Map<String, List<String>> values, Map<String, List<String>> files) async {
+    if (sample != null) return {'message': 'Saved'};
     final u = Uri.parse('${form['url']}');
     if (u.host != Uri.parse(AppConfig.site).host || u.scheme != 'https') throw const GkError('This form cannot be sent.');
     final kind = form['kind'];
@@ -130,14 +139,19 @@ class GkApi {
   static Future<void> react(int id, String reaction, bool on, {bool comment = false}) =>
       post('/includes/ajax/posts/reaction.php', {'do': '${on ? 'react' : 'unreact'}_${comment ? 'comment' : 'post'}', 'id': '$id', 'reaction': reaction});
   static Future<void> postAction(String action, int id) => post('/includes/ajax/posts/reaction.php', {'do': action, 'id': '$id'});
-  static Future<void> comment(String handle, int id, String text) => post('/includes/ajax/posts/comment.php', {'handle': handle, 'id': '$id', 'message': text});
+  static Future<void> comment(String handle, int id, String text, {String? photo, String? voice}) =>
+      post('/includes/ajax/posts/comment.php', {'handle': handle, 'id': '$id', 'message': text, 'photo': jsonEncode(photo), 'voice_note': jsonEncode(voice)});
+  static Future<void> editComment(int id, String text) => post('/includes/ajax/posts/edit.php', {'handle': 'comment', 'id': '$id', 'message': text, 'photo': 'null'});
+  static Future<String> uploadVoice(String path) => upload(path, path.split('/').last, type: 'audio', handle: 'voice_notes');
+  static Future<Json> chatPlus(String action, Map<String, String> body) => post('/content/plugins/gk-chat-plus/ajax.php', {'do': action, ...body}, headers: {'X-GKCP': '1', 'Origin': AppConfig.site});
   static Future<void> connect(String action, int id) => post('/includes/ajax/users/connect.php', {'do': action, 'id': '$id', 'uid': '0'});
 
-  static Future<Json> message({int? chat, int? to, String text = '', String? photo}) => post('/includes/ajax/chat/post.php', {
+  static Future<Json> message({int? chat, int? to, String text = '', String? photo, String? voice}) => post('/includes/ajax/chat/post.php', {
         if (chat != null) 'conversation_id': '$chat',
         if (chat == null) 'recipients': jsonEncode(['$to']),
         'message': text,
         if (photo != null) 'photo': jsonEncode(photo),
+        if (voice != null) 'voice_note': jsonEncode(voice),
       });
 
   static String _key = '';
@@ -154,12 +168,13 @@ class GkApi {
     return _key;
   }
 
-  static void forgetKeys() => _key = '';
+  static void forgetKeys() { _key = ''; dayKey = ''; }
 
   static const _part = 4 * 1024 * 1024;
 
   /// Sends a file the way the website's own upload buttons do, in parts, and answers where it was saved.
   static Future<String> upload(String path, String name, {String type = 'photos', required String handle, Map<String, String> more = const {}, ValueChanged<double>? onProgress, bool again = false}) async {
+    if (sample != null) { onProgress?.call(1); return 'photos/sample.jpg'; }
     final file = File(path), size = await file.length(), parts = (size / _part).ceil().clamp(1, 100000);
     if (size == 0) throw const GkError('This file is empty.');
     final key = await _uploadKey(again), guid = '${DateTime.now().microsecondsSinceEpoch}', safe = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
@@ -193,11 +208,22 @@ class GkApi {
     if ((v['vid'] ?? 0) != 0) postAction('update_${v['kind']}_views', v['vid'] as int).ignore();
   }
 
+  /// The key the My Day pages want with every change. It comes with Home and with the post settings.
+  static String dayKey = '';
+  static const _day = '/content/plugins/gostory/ajax.php';
   static Future<Json> story(String action, Map<String, String> body) async {
-    final key = await Native.pageValue('(window.GoStoryPlus&&GoStoryPlus.token)||(window.GoStory&&GoStory.token)||""');
-    if (key.isEmpty) throw const GkError('Open Home once, then try again.');
-    return post('/content/plugins/gostory/ajax.php', {'do': action, 'token': key, ...body});
+    Future<Json> go() => post(_day, {'do': action, 'token': dayKey, ...body});
+    Future<void> renew() async { final d = (await get('setup'))['day']; if (d is Map) dayKey = '${d['key'] ?? ''}'; }
+    if (dayKey.isEmpty) await renew();
+    try {
+      return await go();
+    } on GkError catch (e) {
+      if (!e.message.contains('reload')) rethrow;
+      await renew(); // signed in again meanwhile: a new key
+      return go();
+    }
   }
+  static Future<Json> storyRead(String action, [Map<String, String> q = const {}]) => read(_day, {'do': action, ...q});
 }
 
 /// What the native screens need from the app around them.

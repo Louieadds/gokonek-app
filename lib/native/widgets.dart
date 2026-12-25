@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'api.dart';
+import 'extras.dart';
 import 'form.dart';
 import 'post.dart';
 import 'profile.dart';
@@ -294,6 +295,8 @@ class _PostCardState extends State<PostCard> {
             row(saved ? Icons.bookmark : Icons.bookmark_border, saved ? 'Remove from Saved' : 'Save post', 'save'),
             row(Icons.link, 'Copy link', 'link'),
             if (own && plain) row(Icons.edit_outlined, 'Edit text', 'edit'),
+            if (own && '${p['group']}'.isEmpty) row(Icons.lock_outline, 'Who can see this', 'privacy'),
+            if (own) row(Icons.comments_disabled_outlined, p['comments_off'] == true ? 'Turn comments on' : 'Turn comments off', 'comments'),
             if (own) row(Icons.delete_outline, 'Delete post', 'delete'),
             if (widget.onHidden != null && !own) row(Icons.visibility_off_outlined, 'Hide this post', 'hide'),
             if (!own) row(Icons.flag_outlined, 'Report', 'report'),
@@ -318,6 +321,17 @@ class _PostCardState extends State<PostCard> {
           widget.onHidden?.call();
         case 'report':
           Native.push(FormPage(modal: 'data/report.php?do=create&handle=post&id=$id', title: 'Report this post'));
+        case 'privacy':
+          final v = await chooseOne(context, 'Who can see this?', const [['public', 'Everyone'], ['friends', 'Friends'], ['me', 'Only me']], '${p['privacy']}');
+          if (v == null) return;
+          await GkApi.post('/includes/ajax/posts/edit.php', {'handle': 'privacy', 'id': '$id', 'privacy': v});
+          p['privacy'] = v;
+          _changed();
+        case 'comments':
+          final off = p['comments_off'] == true;
+          await GkApi.postAction(off ? 'enable_comments' : 'disable_comments', id);
+          p['comments_off'] = !off;
+          _changed();
         case 'edit':
           final t = await _ask('Edit post', '${p['text']}', 'Save');
           if (t == null) return;
@@ -381,9 +395,9 @@ class _PostCardState extends State<PostCard> {
           InkWell(
             onTap: _openPost,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
               child: Row(children: [
-                if (likes > 0) Text('${(p['top'] as List? ?? []).map((k) => reactions[k] ?? '').join()} ${count(likes)}', style: small),
+                if (likes > 0) InkWell(onTap: () => Native.push(WhoPage('post', p['id'] as int)), child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('${(p['top'] as List? ?? []).map((k) => reactions[k] ?? '').join()} ${count(likes)}', style: small))),
                 const SizedBox(width: 12),
                 Expanded(child: Text([if (comments > 0) '${count(comments)} comment${comments == 1 ? '' : 's'}', if (shares > 0) '${count(shares)} share${shares == 1 ? '' : 's'}'].join(' · '), textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: small)),
               ]),
@@ -434,6 +448,8 @@ class _PostCardState extends State<PostCard> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 NameLine(p),
+                if ('${p['feel'] ?? ''}'.isNotEmpty) Text('${p['feel']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                if ('${p['place'] ?? ''}'.isNotEmpty) Text('📍 ${p['place']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
                 Row(children: [
                   Flexible(child: Text('${widget.sponsored && !nested ? 'Sponsored · ' : ''}${group.isEmpty ? '' : '$group · '}${ago(p['ago'])} · ', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.onSurfaceVariant))),
                   Icon(p['privacy'] == 'public' ? Icons.public : p['privacy'] == 'friends' ? Icons.group : Icons.lock, size: 13, color: c.onSurfaceVariant),
@@ -444,7 +460,9 @@ class _PostCardState extends State<PostCard> {
           ]),
         ),
       ),
-      if (text.isNotEmpty)
+      if (text.isNotEmpty && p['color'] is Map && text.length < 300)
+        GestureDetector(onTap: _openPost, child: ColorCard(p['color'] as Map, text))
+      else if (text.isNotEmpty)
         GestureDetector(
           onTap: () => _full ? _openPost() : setState(() => _full = true),
           child: Padding(
@@ -453,6 +471,8 @@ class _PostCardState extends State<PostCard> {
           ),
         ),
       if (p['locked'] == true) _cardBox(c, {'title': 'This post has restricted content', 'sub': 'Tap to open', 'image': ''}, () => Native.openWeb('${p['url']}')),
+      if (p['poll'] is List) PollBox(p, onChanged: _changed),
+      if ('${p['audio'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 10), child: FilledButton.tonalIcon(onPressed: () => openVideo(context, '${p['audio']}'), icon: const Icon(Icons.play_arrow), label: const Text('Play audio'))),
       if (photos.isNotEmpty) PhotoGrid(photos),
       if (video != null)
         VideoThumb(video, onTap: () {
@@ -492,6 +512,109 @@ class _PostCardState extends State<PostCard> {
           ),
         ]),
       );
+}
+
+Color? _hex(dynamic v) {
+  final s = '$v'.replaceAll('#', '');
+  final n = s.length == 6 ? int.tryParse(s, radix: 16) : null;
+  return n == null ? null : Color(0xFF000000 | n);
+}
+
+/// Short words on a coloured background, like on the website.
+class ColorCard extends StatelessWidget {
+  final Map c;
+  final String text;
+  const ColorCard(this.c, this.text, {super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 250),
+        margin: const EdgeInsets.only(bottom: 4),
+        padding: const EdgeInsets.all(26),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.bottomLeft, end: Alignment.topRight, colors: [_hex(c['a']) ?? const Color(0xFF3B3F46), _hex(c['b']) ?? _hex(c['a']) ?? const Color(0xFF6B7078)]),
+          image: '${c['image']}'.startsWith('http') ? DecorationImage(image: CachedNetworkImageProvider('${c['image']}'), fit: BoxFit.cover, onError: (_, __) {}) : null,
+        ),
+        child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: text.length < 90 ? 25 : 20, height: 1.3, fontWeight: FontWeight.w700, color: _hex(c['ink']) ?? Colors.white)),
+      );
+}
+
+class ColorDot extends StatelessWidget {
+  final Map c;
+  const ColorDot(this.c, {super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 36, height: 36,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [_hex(c['a']) ?? const Color(0xFF3B3F46), _hex(c['b']) ?? _hex(c['a']) ?? const Color(0xFF6B7078)]),
+          image: '${c['image']}'.startsWith('http') ? DecorationImage(image: ResizeImage(CachedNetworkImageProvider('${c['image']}'), width: 108), fit: BoxFit.cover, onError: (_, __) {}) : null,
+        ),
+      );
+}
+
+/// A poll to answer inside the feed. Tap again to take the vote back.
+class PollBox extends StatefulWidget {
+  final Json post;
+  final VoidCallback onChanged;
+  const PollBox(this.post, {super.key, required this.onChanged});
+  @override
+  State<PollBox> createState() => _PollBoxState();
+}
+
+class _PollBoxState extends State<PollBox> {
+  bool _busy = false;
+  Future<void> _vote(Map o) async {
+    if (_busy) return;
+    final l = (widget.post['poll'] as List).cast<Map>(), was = l.where((x) => x['mine'] == true).firstOrNull;
+    void put(bool back) {
+      final d = back ? -1 : 1;
+      if (was != null) { was['mine'] = back; was['votes'] = (was['votes'] as int) - d; }
+      if (!identical(was, o)) { o['mine'] = !back; o['votes'] = (o['votes'] as int) + d; }
+      if (mounted) setState(() {});
+    }
+    _busy = true;
+    put(false);
+    try {
+      await GkApi.post('/includes/ajax/posts/reaction.php', {'do': was == null ? 'add_vote' : identical(was, o) ? 'delete_vote' : 'change_vote', 'id': '${o['id']}', if (was != null && !identical(was, o)) 'checked_id': '${was['id']}'});
+    } catch (e) {
+      put(true);
+      if (mounted) Native.say(context, e);
+    }
+    _busy = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme, l = (widget.post['poll'] as List).cast<Map>(), all = l.fold<int>(0, (n, x) => n + (x['votes'] as int? ?? 0));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final o in l)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: c.surfaceContainerHighest.withValues(alpha: .5),
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: o['mine'] == true ? c.primary : c.outlineVariant)),
+              child: InkWell(
+                onTap: () => _vote(o),
+                child: Stack(children: [
+                  Positioned.fill(child: FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: all == 0 ? 0 : (o['votes'] as int? ?? 0) / all, child: ColoredBox(color: c.primary.withValues(alpha: .18)))),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12), child: Row(children: [
+                    Icon(o['mine'] == true ? Icons.check_circle : Icons.circle_outlined, size: 20, color: o['mine'] == true ? c.primary : c.onSurfaceVariant),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('${o['text']}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                    Text('${all == 0 ? 0 : ((o['votes'] as int? ?? 0) * 100 / all).round()}%'),
+                  ])),
+                ]),
+              ),
+            ),
+          ),
+        Text('$all vote${all == 1 ? '' : 's'}', style: TextStyle(fontSize: 13, color: c.onSurfaceVariant)),
+      ]),
+    );
+  }
 }
 
 class PhotoGrid extends StatelessWidget {

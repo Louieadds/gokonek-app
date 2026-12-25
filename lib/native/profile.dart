@@ -5,6 +5,7 @@ import '../config.dart';
 import 'api.dart';
 import 'chat.dart';
 import 'compose.dart';
+import 'day.dart';
 import 'more.dart';
 import 'widgets.dart';
 
@@ -117,6 +118,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   IconButton.filledTonal(tooltip: 'Message', onPressed: () => u['chat_web'] == true ? Native.openWeb('${u['url']}') : Native.push(ChatPage(to: _id, name: '${u['name']}', avatar: '${u['avatar']}')), icon: const Icon(Icons.chat_bubble_outline)),
                 ]),
         ),
+        Highlights(_id, key: ValueKey('h$_id'), name: '${u['name']}', avatar: '${u['avatar']}', mine: rel == 'me'),
       ]),
     );
   }

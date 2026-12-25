@@ -55,6 +55,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
 
   void _first(Json j) {
     _uid = j['uid'] as int?;
+    if (j['story'] is Map) GkApi.dayKey = '${(j['story'] as Map)['key'] ?? ''}';
     if (j['counts'] is Map) Native.counts.value = Map<String, dynamic>.from(j['counts'] as Map);
     if (!_on) { _on = true; WidgetsBinding.instance.addPostFrameCallback((_) => widget.onAvailable(true)); }
     if (_ahead) return;

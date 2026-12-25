@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import 'api.dart';
 import 'compose.dart';
+import 'day.dart';
 import 'lists.dart';
 import 'more.dart';
-import 'video.dart';
 import 'widgets.dart';
 
 /// Home, drawn by the app. The last feed is kept on the phone, so it shows at once when the app opens.
@@ -107,8 +107,8 @@ class HomeScreenState extends State<HomeScreen> {
               return _story(c, null, 'Add My Day', '', () async { if (await Native.push<bool>(const StoryCompose()) == true) toTop(); });
             }
             final s = stories[i - 1], m = (s['items'] as List).first as Map;
-            return _story(c, '${m['type'] == 'photo' ? m['src'] : m['preview']}', '${s['name']}', '${s['avatar']}',
-                () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => StoryPage(stories, i - 1))));
+            return _story(c, '${m['type'] == 'photo' ? m['src'] : m['preview']}', s['mine'] == true ? 'My Day' : '${s['name']}', '${s['avatar']}',
+                () async { final r = await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => StoryPage(stories, i - 1, plus: (widget.data.first['story'] as Map?) ?? const {}))); if (r == true) toTop(); });
           },
         ),
       ),

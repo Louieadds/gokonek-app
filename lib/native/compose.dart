@@ -1,11 +1,12 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../config.dart';
 import 'api.dart';
+import 'day.dart' show dayTime, pickTime;
+import 'extras.dart';
 import 'form.dart';
 import 'post.dart';
 import 'widgets.dart';
@@ -49,6 +50,10 @@ class _ComposePageState extends State<ComposePage> {
   String _privacy = 'public', _doing = '';
   double _done = 0;
   Json _s = Setup.now;
+  List<String>? _feel; // [action, value]
+  Map? _colour;
+  DateTime? _at;
+  bool _hide = false;
 
   static const _names = {'public': 'Everyone', 'friends': 'Friends', 'me': 'Only me'};
   static const _icons = {'public': Icons.public, 'friends': Icons.group, 'me': Icons.lock};
@@ -71,7 +76,7 @@ class _ComposePageState extends State<ComposePage> {
     super.dispose();
   }
 
-  bool get _empty => _text.text.trim().isEmpty && _photos.isEmpty && _video == null && _place.text.trim().isEmpty;
+  bool get _empty => _text.text.trim().isEmpty && _feel == null && _photos.isEmpty && _video == null && _place.text.trim().isEmpty;
 
   Future<void> _addPhotos({bool camera = false}) async {
     final l = camera ? [await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 2048, maxHeight: 2048, imageQuality: 88)] : await ImagePicker().pickMultiImage(maxWidth: 2048, maxHeight: 2048, imageQuality: 88);
@@ -81,6 +86,23 @@ class _ComposePageState extends State<ComposePage> {
   Future<void> _addVideo(bool reel) async {
     final x = await ImagePicker().pickVideo(source: ImageSource.gallery, maxDuration: reel && (_s['reel_max'] as int? ?? 0) > 0 ? Duration(seconds: _s['reel_max'] as int) : null);
     if (x != null && mounted) setState(() { _video = x.path; _reel = reel; _photos.clear(); _poll = null; });
+  }
+
+  static List<Map> _pairsOf(dynamic l) => [for (final x in (l as List? ?? [])) if (x is Map) x];
+  static List<List> _pairs(dynamic l) => [for (final x in (l as List? ?? [])) if (x is List) x];
+
+  Future<void> _feeling() async {
+    final all = _pairs(_s['feelings']);
+    final a = await chooseOne(context, 'What are you doing?', [for (final x in all) [x[0], x[1]]], _feel?[0] ?? '');
+    if (a == null || !mounted) return;
+    final v = a == 'Feeling' ? await chooseOne(context, 'How are you feeling?', _pairs(_s['moods']), '') : await askText(context, '${all.firstWhere((x) => x[0] == a)[2]}', lines: 1, max: 80, button: 'Add');
+    if (v != null && v.isNotEmpty && mounted) setState(() => _feel = [a, v]);
+  }
+
+  Future<void> _tag() async {
+    final l = await Native.push<List<Json>>(const PickPeople(title: 'Tag people', button: 'Tag'));
+    if (l == null || !mounted) return;
+    setState(() => _text.text = '${_text.text.trimRight()} ${[for (final p in l) if ('${p['user'] ?? ''}'.isNotEmpty) '[${p['user']}]'].join(' ')}'.trim());
   }
 
   Future<void> _publish() async {
@@ -105,17 +127,17 @@ class _ComposePageState extends State<ComposePage> {
       const no = 'false';
       final a = await GkApi.post('/includes/ajax/posts/post.php', {
         'handle': widget.handle, if (widget.id > 0) 'id': '${widget.id}',
-        'message': _text.text.trim(), 'privacy': _privacy, 'album': '', 'feeling_action': '', 'feeling_value': '', 'location': _withPlace ? _place.text.trim() : '',
+        'message': _text.text.trim(), 'privacy': _privacy, 'album': '', 'feeling_action': _feel?[0] ?? '', 'feeling_value': _feel?[1] ?? '', if (_colour != null && photos.isEmpty && video == null && poll.isEmpty) 'colored_pattern': '${_colour!['id']}', 'location': _withPlace ? _place.text.trim() : '',
         if (photos.isNotEmpty) 'photos': jsonEncode(photos),
         if (video != null) (_reel ? 'reel' : 'video'): jsonEncode({'source': video}),
         if (video != null) (_reel ? 'reel_thumbnail' : 'video_thumbnail'): '',
         if (video != null && !_reel) 'video_category': '1',
         if (poll.isNotEmpty) 'poll_options': jsonEncode(poll),
-        'is_anonymous': no, 'is_schedule': no, 'schedule_date': '', 'for_adult': no, 'tips_enabled': no, 'for_subscriptions': no, 'subscriptions_image': '',
+        'is_anonymous': _hide ? 'true' : no, 'is_schedule': _at == null ? no : 'true', 'schedule_date': _at == null ? '' : _at!.toUtc().toIso8601String().substring(0, 19).replaceFirst('T', ' '), 'for_adult': no, 'tips_enabled': no, 'for_subscriptions': no, 'subscriptions_image': '',
         'is_paid': no, 'is_paid_locked': no, 'post_price': '', 'paid_text': '', 'paid_image': '', 'is_collaborative': no, 'collaborative_users': '', 'collaborative_percent': '',
       });
       if (!mounted) return;
-      Native.say(context, a['approval'] == true ? 'Sent. It shows after it is approved.' : a['processing'] == true ? 'Posted. The video shows when it is ready.' : 'Posted');
+      Native.say(context, _at != null ? 'Scheduled for ${dayTime(_at!)}' : a['approval'] == true ? 'Sent. It shows after it is approved.' : a['processing'] == true ? 'Posted. The video shows when it is ready.' : 'Posted');
       Navigator.of(context).pop(true);
       return;
     } catch (e) {
@@ -139,7 +161,7 @@ class _ComposePageState extends State<ComposePage> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(widget.where.isEmpty ? 'New post' : widget.where, maxLines: 1, overflow: TextOverflow.ellipsis),
-          actions: [Padding(padding: const EdgeInsets.only(right: 10), child: ListenableBuilder(listenable: _text, builder: (_, __) => FilledButton(onPressed: _busy || (_empty && _poll == null) ? null : _publish, child: const Text('Post'))))],
+          actions: [Padding(padding: const EdgeInsets.only(right: 10), child: ListenableBuilder(listenable: _text, builder: (_, __) => FilledButton(onPressed: _busy || (_empty && _poll == null) ? null : _publish, child: Text(_at == null ? 'Post' : 'Schedule'))))],
         ),
         body: Column(children: [
           if (_busy) ...[LinearProgressIndicator(value: _done > 0 && _done < 1 ? _done : null), Padding(padding: const EdgeInsets.all(8), child: Text(_doing))],
@@ -159,12 +181,19 @@ class _ComposePageState extends State<ComposePage> {
                       ),
                   ])),
                 ]),
+                if (_feel != null) Align(alignment: Alignment.centerLeft, child: InputChip(label: Text('${_feel![0]} ${_feel![1]}'), onDeleted: () => setState(() => _feel = null))),
+                if (_colour != null && _photos.isEmpty && _video == null && _poll == null) ListenableBuilder(listenable: _text, builder: (_, __) => Padding(padding: const EdgeInsets.only(top: 8), child: ClipRRect(borderRadius: BorderRadius.circular(14), child: ColorCard(_colour!, _text.text.trim().isEmpty ? 'Type something' : _text.text.trim())))),
                 TextField(controller: _text, autofocus: widget.photos.isEmpty, minLines: 4, maxLines: null, textCapitalization: TextCapitalization.sentences, style: const TextStyle(fontSize: 18, height: 1.35), decoration: InputDecoration(border: InputBorder.none, hintText: _poll != null ? 'Ask a question…' : "What's on your mind?")),
+                if (_pairsOf(_s['colors']).isNotEmpty && _photos.isEmpty && _video == null && _poll == null)
+                  SizedBox(height: 44, child: ListView(scrollDirection: Axis.horizontal, children: [
+                    IconButton(tooltip: 'No background', icon: Icon(Icons.format_color_reset_outlined, color: _colour == null ? c.primary : null), onPressed: () => setState(() => _colour = null)),
+                    for (final k in _pairsOf(_s['colors'])) Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4), child: InkWell(onTap: () => setState(() => _colour = k), child: Semantics(label: 'Background', button: true, child: Container(width: 36, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(width: 2.5, color: _colour?['id'] == k['id'] ? c.primary : Colors.transparent)), child: OverflowBox(minHeight: 36, maxHeight: 36, child: ColorDot(k)))))),
+                  ])),
                 if (_photos.isNotEmpty)
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final (i, p) in _photos.indexed)
                       Stack(children: [
-                        ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(p), width: 104, height: 104, fit: BoxFit.cover, cacheWidth: 312)),
+                        ClipRRect(borderRadius: BorderRadius.circular(12), child: localPic(p, width: 104, height: 104)),
                         Positioned(right: 2, top: 2, child: IconButton.filled(tooltip: 'Remove photo', visualDensity: VisualDensity.compact, iconSize: 16, style: IconButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white), onPressed: () => setState(() => _photos.removeAt(i)), icon: const Icon(Icons.close))),
                       ]),
                   ]),
@@ -180,78 +209,15 @@ class _ComposePageState extends State<ComposePage> {
                 if (_s['video'] == true) tool(Icons.videocam_outlined, 'Video', () => _addVideo(false)),
                 if (_s['reel'] == true) tool(Icons.slow_motion_video, 'Reel${(_s['reel_max'] as int? ?? 0) > 0 ? ' (up to ${_s['reel_max']} seconds)' : ''}', () => _addVideo(true)),
                 if (_s['poll'] == true && _poll == null && _photos.isEmpty && _video == null) tool(Icons.poll_outlined, 'Poll', () => setState(() => _poll = [TextEditingController(), TextEditingController()])),
+                tool(Icons.emoji_emotions_outlined, 'Emoji', () => pickEmoji(context, _text)),
+                if (_pairs(_s['feelings']).isNotEmpty) tool(Icons.mood, 'Feeling or activity', _feeling),
+                tool(Icons.person_add_alt, 'Tag people', _tag),
+                if (_s['schedule'] == true) tool(Icons.schedule, _at == null ? 'Post it later' : 'Scheduled: ${dayTime(_at!)} (tap to post now)', () async { if (_at != null) return setState(() => _at = null); final t = await pickTime(context, days: 60); if (t != null && mounted) setState(() => _at = t); }),
+                if (_s['anonymous'] == true && widget.handle == 'me') SwitchListTile(dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 16), secondary: Icon(Icons.visibility_off_outlined, color: c.primary), title: const Text('Hide my name', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), value: _hide, onChanged: (v) => setState(() => _hide = v)),
                 if (_s['place'] == true && !_withPlace) tool(Icons.place_outlined, 'Place', () => setState(() => _withPlace = true)),
               ]),
             ),
           ),
-        ]),
-      ),
-    );
-  }
-}
-
-/// My Day: choose photos or a video, add words, publish.
-class StoryCompose extends StatefulWidget {
-  const StoryCompose({super.key});
-  @override
-  State<StoryCompose> createState() => _StoryComposeState();
-}
-
-class _StoryComposeState extends State<StoryCompose> {
-  final _text = TextEditingController();
-  List<String> _photos = [];
-  String? _video;
-  bool _busy = false;
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pick(String what) async {
-    if (what == 'video') {
-      final x = await ImagePicker().pickVideo(source: ImageSource.gallery);
-      if (x != null && mounted) setState(() { _video = x.path; _photos = []; });
-      return;
-    }
-    final l = what == 'camera' ? [await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1920, maxHeight: 1920, imageQuality: 88)] : await ImagePicker().pickMultiImage(maxWidth: 1920, maxHeight: 1920, imageQuality: 88);
-    if (mounted) setState(() { _photos = [for (final x in l) if (x != null) x.path].take(10).toList(); if (_photos.isNotEmpty) _video = null; });
-  }
-
-  Future<void> _publish() async {
-    setState(() => _busy = true);
-    try {
-      final photos = <String, dynamic>{}, videos = <String, dynamic>{};
-      for (final (i, p) in _photos.indexed) { photos['$i'] = {'source': await GkApi.upload(p, p.split('/').last, handle: 'publisher-mini'), 'blur': '0'}; }
-      if (_video != null) videos['0'] = await GkApi.upload(_video!, _video!.split('/').last, type: 'video', handle: 'publisher-mini');
-      await GkApi.post('/includes/ajax/posts/story.php', {'do': 'publish', 'is_ads': 'false', 'message': _text.text.trim(), if (photos.isNotEmpty) 'photos': jsonEncode(photos), if (videos.isNotEmpty) 'videos': jsonEncode(videos)});
-      if (!mounted) return;
-      Native.say(context, 'Added to My Day');
-      Navigator.of(context).pop(true);
-      return;
-    } catch (e) {
-      if (mounted) Native.say(context, e);
-    }
-    if (mounted) setState(() => _busy = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final has = _photos.isNotEmpty || _video != null;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Add to My Day'), actions: [Padding(padding: const EdgeInsets.only(right: 10), child: FilledButton(onPressed: !has || _busy ? null : _publish, child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4)) : const Text('Share')))]),
-      body: AbsorbPointer(
-        absorbing: _busy,
-        child: ListView(padding: const EdgeInsets.all(14), children: [
-          if (_photos.isNotEmpty) SizedBox(height: 300, child: ListView(scrollDirection: Axis.horizontal, children: [for (final p in _photos) Padding(padding: const EdgeInsets.only(right: 8), child: ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.file(File(p), height: 300, width: 190, fit: BoxFit.cover, cacheWidth: 570)))])),
-          if (_video != null) const SizedBox(height: 120, child: Card(child: Center(child: Text('Video ready. Up to the first minute is shown.')))),
-          Row(children: [
-            for (final (k, i, l) in const [('photos', Icons.photo_library_outlined, 'Photos'), ('camera', Icons.photo_camera_outlined, 'Camera'), ('video', Icons.videocam_outlined, 'Video')])
-              Expanded(child: Padding(padding: const EdgeInsets.all(4), child: OutlinedButton(onPressed: () => _pick(k), child: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Column(children: [Icon(i), Text(l, maxLines: 1, overflow: TextOverflow.ellipsis)]))))),
-          ]),
-          const SizedBox(height: 10),
-          TextField(controller: _text, minLines: 2, maxLines: 5, maxLength: 500, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(border: OutlineInputBorder(), hintText: 'Say something (optional)')),
         ]),
       ),
     );
@@ -367,7 +333,7 @@ class _SellPageState extends State<SellPage> {
                       }, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [const Icon(Icons.add_a_photo_outlined), Text('${_photos.length}/$max')]))),
                     for (final (i, p) in _photos.indexed)
                       Padding(padding: const EdgeInsets.only(right: 8), child: Stack(children: [
-                        ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(p), width: 104, height: 104, fit: BoxFit.cover, cacheWidth: 312)),
+                        ClipRRect(borderRadius: BorderRadius.circular(12), child: localPic(p, width: 104, height: 104)),
                         Positioned(right: 2, top: 2, child: IconButton.filled(tooltip: 'Remove photo', visualDensity: VisualDensity.compact, iconSize: 16, style: IconButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white), onPressed: () => setState(() => _photos.removeAt(i)), icon: const Icon(Icons.close))),
                       ])),
                   ]),

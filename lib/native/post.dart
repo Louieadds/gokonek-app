@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
 import 'chat.dart';
+import 'extras.dart';
 import 'profile.dart';
 import 'video.dart';
 import 'widgets.dart';
@@ -22,6 +24,7 @@ class _PostPageState extends State<PostPage> {
   final _focus = FocusNode();
   Json? _to; // the comment being answered
   bool _sending = false;
+  String? _photo;
 
   void _first(Json j) {
     final p = Map<String, dynamic>.from(j['post'] as Map);
@@ -42,13 +45,15 @@ class _PostPageState extends State<PostPage> {
     super.dispose();
   }
 
-  Future<void> _send() async {
+  Future<void> _send({String? voice}) async {
     final t = _text.text.trim();
-    if (t.isEmpty || _sending) return;
+    if ((t.isEmpty && _photo == null && voice == null) || _sending) return;
     setState(() => _sending = true);
     try {
-      await GkApi.comment(_to == null ? 'post' : 'comment', _to == null ? widget.id : _to!['id'] as int, t);
-      _text.clear();
+      final p = _photo == null || voice != null ? null : await GkApi.upload(_photo!, _photo!.split('/').last, handle: 'comment');
+      final v = voice == null ? null : await GkApi.uploadVoice(voice);
+      await GkApi.comment(_to == null ? 'post' : 'comment', _to == null ? widget.id : _to!['id'] as int, voice != null ? '' : t, photo: p, voice: v);
+      if (voice == null) { _text.clear(); _photo = null; }
       _focus.unfocus();
       _to = null;
       await _data.refresh();
@@ -56,6 +61,36 @@ class _PostPageState extends State<PostPage> {
       if (mounted) Native.say(context, e);
     }
     if (mounted) setState(() => _sending = false);
+  }
+
+  Future<void> _edit(Json x) async {
+    final t = await askText(context, 'Edit comment', text: '${x['text']}');
+    if (t == null || t.isEmpty || t == x['text']) return;
+    try {
+      await GkApi.editComment(x['id'] as int, t);
+      if (mounted) setState(() => x['text'] = t);
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
+  }
+
+  /// Older replies, under the comment they belong to.
+  Future<void> _replies(Json x) async {
+    if (x['loading'] == true) return;
+    setState(() => x['loading'] = true);
+    try {
+      final had = (x['list'] as List? ?? []).whereType<Map>().toList(), page = x['page'] as int? ?? 0;
+      final j = await GkApi.get('replies', {'id': '${x['id']}', 'page': '$page'});
+      if (j['ok'] != true) throw GkError('${j['error'] ?? 'No connection. Please try again.'}');
+      final have = {for (final r in had) r['id']};
+      x['list'] = <dynamic>[for (final r in (j['items'] as List)) if (r is Map && have.add(r['id'])) Map<String, dynamic>.from(r), ...had];
+      x['page'] = page + 1;
+      if (j['more'] != true) x['replies'] = (x['list'] as List).length;
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
+    x.remove('loading');
+    if (mounted) setState(() {});
   }
 
   Future<void> _delete(Json x) async {
@@ -137,14 +172,18 @@ class _PostPageState extends State<PostPage> {
               if ('${x['voice'] ?? ''}'.isNotEmpty) TextButton.icon(onPressed: () => openVideo(context, '${x['voice']}'), icon: const Icon(Icons.play_circle_outline), label: const Text('Voice comment')),
               Row(children: [
                 Text(ago(x['ago']), style: TextStyle(fontSize: 12, color: c.onSurfaceVariant)),
-                link(mine.isEmpty ? 'Like' : '${reactions[mine] ?? ''} ${mine[0].toUpperCase()}${mine.substring(1)}', () => doReact(context, x, mine.isEmpty ? 'like' : '${x['mine']}'.isEmpty ? 'like' : '${x['mine']}', () { if (mounted) setState(() {}); }, comment: true), color: mine.isEmpty ? null : c.primary),
+                GestureDetector(
+                  onLongPress: () => pickReaction(context, (r) { if (x['mine'] != r) doReact(context, x, r, () { if (mounted) setState(() {}); }, comment: true); }),
+                  child: link(mine.isEmpty ? 'Like' : '${reactions[mine] ?? ''} ${mine[0].toUpperCase()}${mine.substring(1)}', () => doReact(context, x, mine.isEmpty ? 'like' : mine, () { if (mounted) setState(() {}); }, comment: true), color: mine.isEmpty ? null : c.primary),
+                ),
                 if (!reply && _post?['comments_off'] != true) link('Reply', () { setState(() => _to = x); _focus.requestFocus(); }),
-                if (x['can_delete'] == true) link('Delete', () => _delete(x)),
+                if (x['can_delete'] == true || x['can_edit'] == true)
+                  PopupMenuButton<String>(tooltip: 'More', padding: EdgeInsets.zero, iconSize: 18, icon: const Icon(Icons.more_horiz), onSelected: (v) => v == 'edit' ? _edit(x) : _delete(x), itemBuilder: (_) => [if (x['can_edit'] == true) const PopupMenuItem(value: 'edit', child: Text('Edit')), if (x['can_delete'] == true) const PopupMenuItem(value: 'delete', child: Text('Delete'))]),
                 const Spacer(),
-                if (likes > 0) Text('👍 ${count(likes)}', style: TextStyle(fontSize: 12.5, color: c.onSurfaceVariant)),
+                if (likes > 0) link('${reactions[mine] ?? '👍'} ${count(likes)}', () => Native.push(WhoPage('comment', x['id'] as int))),
               ]),
+              if (!reply && (x['replies'] as int? ?? 0) > list.length) link(x['loading'] == true ? 'Loading…' : 'See more replies (${(x['replies'] as int) - list.length})', () => _replies(x)),
               for (final r in list) _comment(context, r, reply: true),
-              if ((x['replies'] as int? ?? 0) > list.length) link('See all ${x['replies']} replies', () => Native.openWeb('${_post?['url']}')),
             ]),
           ),
         ]),
@@ -161,11 +200,17 @@ class _PostPageState extends State<PostPage> {
         top: false,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (_to != null) ListTile(dense: true, title: Text('Replying to ${_to!['name']}'), trailing: IconButton(tooltip: 'Cancel reply', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => _to = null))),
+          if (_photo != null) Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 0), child: Align(alignment: Alignment.centerLeft, child: Stack(children: [ClipRRect(borderRadius: BorderRadius.circular(12), child: localPic(_photo!, width: 90, height: 90)), Positioned(right: 0, top: 0, child: IconButton.filled(tooltip: 'Remove photo', visualDensity: VisualDensity.compact, iconSize: 15, style: IconButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white), onPressed: () => setState(() => _photo = null), icon: const Icon(Icons.close)))]))),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+            padding: const EdgeInsets.fromLTRB(2, 6, 2, 6),
             child: Row(children: [
-              Expanded(child: TextField(controller: _text, focusNode: _focus, minLines: 1, maxLines: 5, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(isDense: true, hintText: 'Write a comment…', filled: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none)))),
-              IconButton(tooltip: 'Send', onPressed: _sending ? null : _send, icon: _sending ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(Icons.send, color: c.primary)),
+              IconButton(tooltip: 'Add a photo', icon: Icon(Icons.photo_camera_outlined, color: c.onSurfaceVariant), onPressed: _sending ? null : () async { final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, maxHeight: 1600, imageQuality: 85); if (x != null && mounted) setState(() => _photo = x.path); }),
+              Expanded(child: TextField(controller: _text, focusNode: _focus, minLines: 1, maxLines: 5, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(isDense: true, hintText: 'Write a comment…', filled: true, suffixIcon: IconButton(tooltip: 'Emoji', icon: const Icon(Icons.emoji_emotions_outlined), onPressed: () => pickEmoji(context, _text)), border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none)))),
+              ListenableBuilder(listenable: _text, builder: (_, __) {
+                if (_sending) return const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)));
+                if (_text.text.trim().isEmpty && _photo == null) return IconButton(tooltip: 'Voice comment', icon: Icon(Icons.mic_none, color: c.onSurfaceVariant), onPressed: () async { final v = await recordVoice(context); if (v != null && mounted) _send(voice: v); });
+                return IconButton(tooltip: 'Send', onPressed: () => _send(), icon: Icon(Icons.send, color: c.primary));
+              }),
             ]),
           ),
         ]),

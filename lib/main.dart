@@ -24,6 +24,7 @@ import 'incoming_call.dart';
 import 'native_call.dart';
 import 'native/api.dart';
 import 'native/compose.dart';
+import 'native/day.dart';
 import 'native/form.dart';
 import 'native/layer.dart';
 import 'store_rules.dart';

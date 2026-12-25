@@ -7,6 +7,8 @@ import 'package:gokonek_app/config.dart';
 import 'package:gokonek_app/native/api.dart';
 import 'package:gokonek_app/native/chat.dart';
 import 'package:gokonek_app/native/compose.dart';
+import 'package:gokonek_app/native/day.dart';
+import 'package:gokonek_app/native/extras.dart';
 import 'package:gokonek_app/native/form.dart';
 import 'package:gokonek_app/native/more.dart';
 import 'package:gokonek_app/native/site.dart';
@@ -14,6 +16,7 @@ import 'package:gokonek_app/native/layer.dart';
 import 'package:gokonek_app/native/lists.dart';
 import 'package:gokonek_app/native/post.dart';
 import 'package:gokonek_app/native/profile.dart';
+import 'package:gokonek_app/native/widgets.dart';
 
 const long = 'A very long name that does not fit on a small phone at all, really not, Sample Member the Third';
 Json post(int id, [Json more = const {}]) => {
@@ -23,6 +26,9 @@ Json post(int id, [Json more = const {}]) => {
 Json listing(int i) => {'id': i, 'title': 'Listing $i $long', 'price': '₱1,250,000.00 + ₱25,000 /mo', 'sub': long, 'image': '', 'badge': 'For Sale', 'verified': true, 'url': 'https://gokonek.com/goauto/listing/$i'};
 Json message(int i, [Json more = const {}]) => {'id': i, 'me': i.isEven, 'name': 'Ana', 'avatar': '', 'ago': 60, 'text': 'Message $i', 'image': '', 'video': '', 'voice': '', 'product': null, 'locked': false, ...more};
 Json comment(int i, [List list = const []]) => {'id': i, 'name': 'Ana', 'avatar': '', 'profile': '', 'uid': 5, 'verified': false, 'text': 'Comment $i', 'image': '', 'voice': '', 'ago': 5, 'likes': 3, 'mine': '', 'can_delete': true, 'replies': list.length + 1, 'list': list};
+const plus = {'key': 'k', 'can': {'viewers': true, 'reactions': true, 'replies': true, 'close': true, 'schedule': true, 'poll': true, 'question': true, 'mention': true, 'link': true}, 'faces': ['❤️', '😂', '😮', '😢', '👏', '🔥']};
+List<Json> days({bool mine = false}) => [{'id': 'user_1', 'name': long, 'avatar': '', 'mine': mine, 'items': [{'id': 1, 'type': 'photo', 'src': '', 'preview': '', 'text': long, 'ago': 5, 'secs': 60}, {'id': 2, 'type': 'photo', 'src': '', 'preview': '', 'text': '', 'ago': 5, 'secs': 60}],
+  'extra': {'1': {'mine': mine, 'close': true, 'st': {'poll': {'q': long, 'a': long, 'b': 'No'}, 'question': {'q': long}, 'mention': [{'u': 'ana'}], 'link': {'url': 'https://example.com', 'label': long}}, 'song': {'title': long, 'artist': long, 'src': '', 'at': 0}}, '2': {'st': []}}}];
 const product = {'name': 'Laptop', 'price': '₱9,000', 'place': 'Tagaytay', 'category': 'Computers', 'status': 'new', 'sold': false};
 
 Future<Json> sample(String a, Map<String, String> q) async {
@@ -31,12 +37,12 @@ Future<Json> sample(String a, Map<String, String> q) async {
     case 'home':
       return {
         'ok': true, 'uid': 7, 'me': {'avatar': '', 'name': 'Lou'}, 'counts': {'messages': 3, 'notifs': 120}, 'more': page < 1,
-        'stories': [{'id': 'user_1', 'name': long, 'avatar': '', 'items': [{'id': 1, 'type': 'photo', 'src': '', 'preview': '', 'text': 'Hi', 'ago': 5, 'secs': 5}]}],
+        'story': plus, 'stories': [{'id': 'user_1', 'name': long, 'avatar': '', 'items': [{'id': 1, 'type': 'photo', 'src': '', 'preview': '', 'text': 'Hi', 'ago': 5, 'secs': 5}]}],
         'posts': page > 0 ? [post(100)] : [
           post(1), post(2, {'photos': ['', '', '', '', '']}), post(3, {'video': {'thumb': '', 'src': 'x', 'kind': 'video', 'vid': 1}}),
           {'type': 'ad', 'ad': 5, 'token': 't', 'name': 'Shop', 'avatar': '', 'verified': true, 'site': 'example.com', 'why': ['Everyone'], 'text': 'Buy', 'title': long, 'image': '', 'video': '', 'url': 'https://example.com', 'cta': 'Learn More'},
           {'type': 'ad', 'ad': 6, 'token': 'u', 'post': post(50)},
-          post(4, {'locked': true}), post(5, {'origin': post(6)}), post(7, {'card': {'title': 'Laptop', 'sub': '₱9,000', 'image': '', 'url': 'https://gokonek.com/posts/7'}, 'product': product}),
+          post(4, {'locked': true}), post(8, {'text': 'Short words', 'color': {'id': 1, 'a': '#112233', 'b': '#445566', 'image': '', 'ink': '#FFFFFF'}, 'feel': long, 'place': long}), post(9, {'poll': [{'id': 1, 'text': long, 'votes': 3, 'mine': true}, {'id': 2, 'text': 'No', 'votes': 0, 'mine': false}]}), post(10, {'audio': 'x'}), post(5, {'origin': post(6)}), post(7, {'card': {'title': 'Laptop', 'sub': '₱9,000', 'image': '', 'url': 'https://gokonek.com/posts/7'}, 'product': product}),
         ],
       };
     case 'reels': return {'ok': true, 'items': [post(20, {'video': {'thumb': '', 'src': '', 'kind': 'reel', 'vid': 1}}), {'type': 'ad', 'ad': 5, 'token': 'r', 'name': 'Shop', 'avatar': '', 'title': 'T', 'text': 'x', 'url': 'https://example.com', 'video': {'src': '', 'thumb': ''}, 'cta': 'Shop Now'}], 'more': false};
@@ -48,6 +54,22 @@ Future<Json> sample(String a, Map<String, String> q) async {
     case 'market': return {'ok': true, 'items': [for (var i = 1; i < 8; i++) listing(i)], 'cats': [{'id': 1, 'name': 'Cars'}], 'more': false};
     case 'module': return {'ok': true, 'items': [for (var i = 1; i < 8; i++) listing(i)], 'more': false};
   }
+  if (a == 'read') {
+    switch (q['do']) {
+      case 'p_viewers': return {'ok': true, 'count': 1, 'people': [{'name': long, 'url': '', 'pic': '', 'react': '❤️', 'replied': true, 'ago': '5m'}], 'poll': [3, 1], 'question': long, 'answers': [{'name': long, 'url': '', 'text': long, 'ago': '1h'}]};
+      case 'p_counts': return {'counts': {'1': 5}};
+      case 'list': return {'tracks': [{'provider': 'itunes', 'id': '5', 'title': long, 'artist': long, 'cover': '', 'source': ''}]};
+      case 'p_cf_list': return {'ok': true, 'list': [{'id': 1, 'name': long, 'pic': '', 'on': true}], 'friends': [{'id': 2, 'name': long, 'pic': '', 'on': false}]};
+      case 'p_scheduled': return {'ok': true, 'items': [{'id': 1, 'at': 1800000000, 'close': true, 'photo': true, 'src': '', 'text': long}]};
+      case 'hl_list': return {'highlights': [{'id': 1, 'title': long, 'cover': '', 'count': 2}]};
+      case 'hl_archive': return {'items': [{'media_id': 1, 'type': 'video', 'src': '', 'preview': '', 'text': '', 'time': '2026-12-01'}, {'media_id': 2, 'type': 'photo', 'src': '', 'preview': 'x', 'text': '', 'time': '2026-12-01'}], 'highlights': []};
+      case 'friends': return {'ok': true, 'list': [{'id': 1, 'user': 'ana', 'name': long, 'pic': ''}]};
+    }
+    return {'ok': true};
+  }
+  if (a == 'post') return q['do'] == 'p_vote' ? {'ok': true, 'poll': [3, 2]} : {'ok': true};
+  if (a == 'replies') return {'ok': true, 'items': [comment(21), comment(22)], 'more': false};
+  if (a == 'who') return {'ok': true, 'more': false, 'items': [{'id': 1, 'kind': 'user', 'title': long, 'sub': long, 'image': '', 'verified': true, 'state': 'none', 'url': '', 'reaction': 'love'}]};
   if (a == 'page') {
     final form = {
       'kind': 'site', 'url': 'https://gokonek.com/includes/ajax/users/settings.php?edit=x', 'title': long, 'files': false,
@@ -69,7 +91,7 @@ Future<Json> sample(String a, Map<String, String> q) async {
     ];
     return {'ok': true, 'title': 'Page › $long', 'blocks': [...all, {'t': 'card', 'v': all}, {'t': 'note', 'v': all}, {'t': 'more', 'title': long, 'v': all}]};
   }
-  if (a == 'setup') return {'ok': true, 'name': long, 'avatar': '', 'privacy': ['public', 'friends', 'me'], 'privacy_now': 'friends', 'photos': true, 'video': true, 'reel': true, 'poll': true, 'place': true, 'story': true, 'reel_max': 60, 'sell': true, 'fee': '', 'max_photos': 10, 'cats': [{'id': 1, 'up': 0, 'name': 'Computers'}, {'id': 2, 'up': 1, 'name': long}]};
+  if (a == 'setup') return {'ok': true, 'name': long, 'avatar': '', 'privacy': ['public', 'friends', 'me'], 'privacy_now': 'friends', 'photos': true, 'video': true, 'reel': true, 'poll': true, 'place': true, 'story': true, 'day': {...plus, 'days': 7, 'song': true, 'highlights': true}, 'feelings': [['Feeling', 'Feeling', 'How are you feeling?']], 'moods': [['Happy', 'Happy']], 'colors': [{'id': 1, 'a': '#112233', 'b': '', 'image': '', 'ink': '#FFFFFF'}], 'anonymous': true, 'schedule': true, 'reel_max': 60, 'sell': true, 'fee': '', 'max_photos': 10, 'cats': [{'id': 1, 'up': 0, 'name': 'Computers'}, {'id': 2, 'up': 1, 'name': long}]};
   if (a == 'guide') return {'ok': true, 'name': 'Laptop', 'cond': true, 'note': '', 'write': '', 'photos': long, 'fields': [{'k': 'brand', 'label': 'Brand', 'type': 'suggest', 'req': true, 'opts': ['Acer'], 'unit': '', 'hint': long}, {'k': 'd', 'label': 'Delivery', 'type': 'multi', 'req': false, 'opts': ['Pick up', long], 'unit': '', 'hint': ''}]};
   if (a == 'posts' || a == 'space') return {'ok': true, 'space': {'id': 1, 'kind': 'group', 'title': long, 'about': long, 'cover': '', 'avatar': '', 'count': 5, 'state': '', 'privacy': 'closed', 'admin': true, 'open': true, 'paid': false, 'verified': false, 'post': true, 'url': 'https://gokonek.com/groups/x'}, 'posts': [post(40)], 'more': false};
   if (a == 'photos') return {'ok': true, 'items': [{'id': 1, 'src': ''}], 'more': false};
@@ -116,10 +138,59 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('My Day: react, vote, answer, reply, viewers', (t) async {
+    small(t);
+    await t.pumpWidget(MaterialApp(theme: ThemeData(useMaterial3: true), home: StoryPage(days(), 0, plus: plus)));
+    await settle(t);
+    await t.tap(find.byTooltip('React 🔥'));
+    await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, 'No'));
+    await settle(t);
+    expect(find.text('60%'), findsOneWidget);
+    await t.tap(find.text('Type your answer…'));
+    await settle(t);
+    await t.enterText(find.byType(TextField).last, 'Yes');
+    await t.tap(find.text('Send'));
+    await settle(t);
+    expect(find.text('Answer sent ✓'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'Nice');
+    await t.tap(find.byTooltip('Send reply'));
+    await settle(t);
+    expect(find.text('Reply sent to Messages'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(MaterialApp(theme: ThemeData(useMaterial3: true), home: StoryPage(days(mine: true), 0, plus: plus, key: const ValueKey('mine'))));
+    await settle(t);
+    await t.tap(find.text('5 viewers'));
+    await settle(t);
+    expect(find.text('Only you can see this list.'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Comments and polls', (t) async {
+    small(t);
+    final p = post(9, {'poll': [{'id': 1, 'text': 'Yes', 'votes': 3, 'mine': true}, {'id': 2, 'text': 'No', 'votes': 1, 'mine': false}]});
+    await t.pumpWidget(MaterialApp(theme: ThemeData(useMaterial3: true), home: Scaffold(body: PollBox(p, onChanged: () {}))));
+    await t.tap(find.text('No'));
+    await settle(t);
+    expect(find.text('50%'), findsNWidgets(2));
+    await t.pumpWidget(MaterialApp(theme: ThemeData(useMaterial3: true), home: const PostPage(id: 1)));
+    await settle(t);
+    await t.scrollUntilVisible(find.textContaining('See more replies').first, 300, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.textContaining('See more replies').first);
+    await settle(t);
+    expect(find.text('Comment 21'), findsWidgets);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   final pages = <String, Widget>{
     'post': const PostPage(id: 1), 'product': const PostPage(id: 7), 'profile': const ProfilePage(id: 9), 'chat': const ChatPage(chat: 1, to: 9, name: 'Ana'),
     'site page': const SitePage('/goauto/listing/1'), 'pop-up form': const FormPage(modal: 'modules/add.php?type=group'), 'write a post': const ComposePage(), 'my day': const StoryCompose(), 'sell': const SellPage(),
     'saved': postsPage('saved'), 'people': peoplePage(), 'friends': friendsPage(9, long), 'groups': spacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'photos': const PhotosPage(9),
+    'my day viewer': StoryPage(days(), 0, plus: plus), 'music': const MusicPage(), 'close friends': const CloseFriendsPage(), 'scheduled': const ScheduledDayPage(), 'archive': const ArchivePage(), 'who': const WhoPage('post', 1), 'pick people': const PickPeople(title: long, button: 'Next'),
     'notifications': const NotifsPage(), 'market': const MarketPage(), 'module': ModulePage('goauto', modules.first),
   };
   for (final dark in [false, true]) {

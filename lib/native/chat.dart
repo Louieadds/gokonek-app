@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../config.dart';
 import 'api.dart';
+import 'extras.dart';
 import 'post.dart';
 import 'profile.dart';
 import 'video.dart';
@@ -26,7 +27,7 @@ class ChatsScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 6, 6, 4),
           child: Row(children: [
             const Expanded(child: Text('Messages', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
-            IconButton(tooltip: 'New message or group', icon: const Icon(Icons.edit_square), onPressed: () => Native.openWeb('${AppConfig.site}/messages/new')),
+            IconButton(tooltip: 'New message or group', icon: const Icon(Icons.edit_square), onPressed: () => newChat(context, data)),
           ]),
         ),
         Expanded(
@@ -61,6 +62,22 @@ class ChatsScreen extends StatelessWidget {
   }
 }
 
+/// One friend: their chat. Two or more: a new group.
+Future<void> newChat(BuildContext context, Paged data) async {
+  final l = await Native.push<List<Json>>(const PickPeople(title: 'New message or group', button: 'Next'));
+  if (l == null || l.isEmpty || !context.mounted) return;
+  if (l.length == 1) { Native.push(ChatPage(to: l.first['id'] as int, name: '${l.first['name']}', avatar: '${l.first['pic']}')); return; }
+  final name = await askText(context, 'Name of the group', lines: 1, max: 60, button: 'Create', hint: 'Family, Team, Classmates…');
+  if (name == null || !context.mounted) return;
+  try {
+    final r = await GkApi.chatPlus('create', {'name': name, 'ids': [for (final p in l) '${p['id']}'].join(',')});
+    data.refresh();
+    if (r['cid'] is int) Native.push(ChatPage(chat: r['cid'] as int, name: name));
+  } catch (e) {
+    if (context.mounted) Native.say(context, e);
+  }
+}
+
 /// One chat. Checks for new messages every few seconds while it is open.
 class ChatPage extends StatefulWidget {
   final int? chat;
@@ -78,7 +95,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   List<Json> _m = [];
   final List<Json> _out = []; // on their way
   Json _chat = {};
-  String _typing = '', _seen = '';
+  String _typing = '', _seen = '', _key = '';
+  DateTime _told = DateTime(2000);
+  Timer? _quiet;
   bool _more = false, _loaded = false, _older = false, _busy = false;
   int _page = 0;
   String _last = '';
@@ -89,6 +108,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _text.addListener(_tell);
     _scroll.addListener(() { if (_scroll.position.extentAfter < 400) _loadOlder(); });
     _load();
     _start();
@@ -105,10 +125,65 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _tick?.cancel();
+    _quiet?.cancel();
+    if (_told.year > 2000) _typingNow(false);
     if (Native.chatOpen == _id) Native.chatOpen = null;
     _text.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// "is typing…" on the other side.
+  void _typingNow(bool on) { if (_id != null) GkApi.post('/includes/ajax/chat/actions.php', {'do': 'typing', 'conversation_id': '$_id', 'is_typing': on ? '1' : '0'}).ignore(); }
+  void _tell() {
+    if (_text.text.trim().isEmpty) return;
+    _quiet?.cancel();
+    _quiet = Timer(const Duration(seconds: 5), () { _told = DateTime(2000); _typingNow(false); });
+    if (DateTime.now().difference(_told).inSeconds < 8) return;
+    _told = DateTime.now();
+    _typingNow(true);
+  }
+
+  Future<void> _menu(String pick) async {
+    try {
+      switch (pick) {
+        case 'name':
+          final t = await askText(context, 'Name of the group', text: '${_chat['name']}', lines: 1, max: 60);
+          if (t == null || t.isEmpty) return;
+          await GkApi.chatPlus('rename', {'cid': '$_id', 'name': t});
+          if (mounted) setState(() => _chat['name'] = t);
+        case 'leave':
+          if (!await sure(context, 'Leave this group?', 'Leave')) return;
+          await GkApi.chatPlus('leave', {'cid': '$_id'});
+          if (mounted) Navigator.of(context).pop();
+        case 'delete':
+          if (!await sure(context, 'Delete this chat?', 'Delete', text: 'It is removed from your messages. The other person keeps theirs.')) return;
+          await GkApi.post('/includes/ajax/chat/actions.php', {'do': 'delete', 'conversation_id': '$_id'});
+          if (mounted) Navigator.of(context).pop();
+        case 'web':
+          Native.openWeb('${_chat['link'] ?? '${AppConfig.site}/messages'}');
+      }
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
+  }
+
+  Future<void> _hold(Json m) async {
+    final text = '${m['text'] ?? ''}', left = (m['unsend'] as int? ?? 0) * 1000 - DateTime.now().millisecondsSinceEpoch, can = m['me'] == true && m['id'] != null && _key.isNotEmpty && left > 0;
+    if (text.isEmpty && !can) return;
+    HapticFeedback.selectionClick();
+    final pick = await showModalBottomSheet<String>(context: context, useRootNavigator: true, showDragHandle: true, builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      if (text.isNotEmpty) ListTile(leading: const Icon(Icons.copy), title: const Text('Copy'), onTap: () => Navigator.pop(c, 'copy')),
+      if (can) ListTile(leading: const Icon(Icons.undo), title: const Text('Unsend for everyone'), onTap: () => Navigator.pop(c, 'unsend')),
+    ])));
+    if (pick == 'copy') { await Clipboard.setData(ClipboardData(text: text)); if (mounted) Native.say(context, 'Copied'); }
+    if (pick != 'unsend') return;
+    try {
+      await GkApi.post('/includes/ajax/chat/actions.php', {'do': 'gb_privacy', 'token': _key, 'action': 'unsend', 'conversation_id': '$_id', 'message_id': '${m['id']}'});
+      if (mounted) setState(() => _m.remove(m));
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
   }
 
   int get _uid => _chat['uid'] as int? ?? widget.to;
@@ -141,6 +216,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         final from = fresh.isEmpty ? 0 : fresh.first['id'] as int;
         _m = [..._m.where((x) => (x['id'] as int) < from), ...fresh];
         if (_page == 0) _more = j['more'] == true;
+        _key = '${j['key'] ?? ''}';
         _typing = '${j['typing'] ?? ''}';
         _seen = '${j['seen'] ?? ''}';
         _loaded = true;
@@ -171,16 +247,16 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _send({XFile? picture, Json? again}) async {
-    final text = again != null ? '${again['text']}' : picture != null ? '' : _text.text.trim();
-    if (text.isEmpty && picture == null && again == null) return;
-    final m = again ?? <String, dynamic>{'text': text, 'me': true, 'picture': picture};
-    if (again == null && picture == null) _text.clear();
+  Future<void> _send({XFile? picture, String? voice, Json? again}) async {
+    final text = again != null ? '${again['text']}' : picture != null || voice != null ? '' : _text.text.trim();
+    if (text.isEmpty && picture == null && voice == null && again == null) return;
+    final m = again ?? <String, dynamic>{'text': text, 'me': true, 'picture': picture, 'record': voice};
+    if (again == null && picture == null && voice == null) { _text.clear(); _quiet?.cancel(); _told = DateTime(2000); }
     setState(() { m['failed'] = null; if (again == null) _out.add(m); });
     try {
       final x = m['picture'] as XFile?;
       final photo = x == null ? null : await GkApi.uploadPhoto(x.path, x.name);
-      final r = await GkApi.message(chat: _id, to: widget.to, text: text, photo: photo);
+      final r = await GkApi.message(chat: _id, to: widget.to, text: text, photo: photo, voice: m['record'] == null ? null : await GkApi.uploadVoice('${m['record']}'));
       _id ??= int.tryParse('${r['conversation_id']}');
       _busy = false;
       await _load();
@@ -190,15 +266,15 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _photo() async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
+  Future<void> _photo(ImageSource from) async {
+    final x = await ImagePicker().pickImage(source: from, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
     if (x != null && mounted) await _send(picture: x);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
-    final group = _chat['group'] == true, web = '${_chat['link'] ?? '${AppConfig.site}/messages'}';
+    final group = _chat['group'] == true;
     final all = [..._out.reversed, ..._m.reversed];
     return Scaffold(
       appBar: AppBar(
@@ -217,7 +293,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         actions: [
           if (_uid > 0 && !group) IconButton(tooltip: 'Call', icon: const Icon(Icons.call_outlined), onPressed: () => Native.call(_uid, '${_chat['name'] ?? widget.name}', '${_chat['avatar'] ?? widget.avatar}', false)),
           if (_uid > 0 && !group) IconButton(tooltip: 'Video call', icon: const Icon(Icons.videocam_outlined), onPressed: () => Native.call(_uid, '${_chat['name'] ?? widget.name}', '${_chat['avatar'] ?? widget.avatar}', true)),
-          if (_id != null) IconButton(tooltip: 'Full chat: unsend, group and more', icon: const Icon(Icons.open_in_new), onPressed: () => Native.openWeb(web)),
+          if (_id != null)
+            PopupMenuButton<String>(tooltip: 'More', onSelected: _menu, itemBuilder: (_) => [
+              if (group) const PopupMenuItem(value: 'name', child: Text('Rename group')),
+              if (group) const PopupMenuItem(value: 'leave', child: Text('Leave group')),
+              const PopupMenuItem(value: 'delete', child: Text('Delete chat')),
+              const PopupMenuItem(value: 'web', child: Text('Open on the website')),
+            ]),
         ],
       ),
       body: Column(children: [
@@ -243,9 +325,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(2, 6, 2, 6),
               child: Row(children: [
-                IconButton(tooltip: 'Send a photo', icon: Icon(Icons.photo_outlined, color: c.primary), onPressed: _photo),
-                Expanded(child: TextField(controller: _text, minLines: 1, maxLines: 5, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(isDense: true, hintText: 'Message', filled: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none)))),
-                IconButton(tooltip: 'Send', icon: Icon(Icons.send, color: c.primary), onPressed: () => _send()),
+                IconButton(tooltip: 'Camera', visualDensity: VisualDensity.compact, icon: Icon(Icons.photo_camera_outlined, color: c.primary), onPressed: () => _photo(ImageSource.camera)),
+                IconButton(tooltip: 'Send a photo', visualDensity: VisualDensity.compact, icon: Icon(Icons.photo_outlined, color: c.primary), onPressed: () => _photo(ImageSource.gallery)),
+                Expanded(child: TextField(controller: _text, minLines: 1, maxLines: 5, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(isDense: true, hintText: 'Message', filled: true, suffixIcon: IconButton(tooltip: 'Emoji', icon: const Icon(Icons.emoji_emotions_outlined), onPressed: () => pickEmoji(context, _text)), border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none)))),
+                ListenableBuilder(listenable: _text, builder: (_, __) => _text.text.trim().isEmpty
+                    ? IconButton(tooltip: 'Voice message', icon: Icon(Icons.mic, color: c.primary), onPressed: () async { final v = await recordVoice(context); if (v != null && mounted) _send(voice: v); })
+                    : IconButton(tooltip: 'Send', icon: Icon(Icons.send, color: c.primary), onPressed: () => _send())),
               ]),
             ),
           ),
@@ -261,20 +346,20 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       alignment: me ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
-        child: Padding(
+        child: GestureDetector(onLongPress: () => _hold(m), child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Column(crossAxisAlignment: me ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
             if (group && !me) Padding(padding: const EdgeInsets.only(left: 10, bottom: 2), child: Text('${m['name']}', style: TextStyle(fontSize: 12, color: c.onSurfaceVariant))),
             if (text.isNotEmpty)
               GestureDetector(
                 onTap: failed != null ? () => _send(again: m) : m['locked'] == true ? () => Native.openWeb('${_chat['link']}') : null,
-                onLongPress: () { Clipboard.setData(ClipboardData(text: text)); Native.say(context, 'Copied'); },
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                   decoration: BoxDecoration(color: me ? AppConfig.brand.withValues(alpha: sending ? .55 : 1) : c.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)),
                   child: Text(text, style: TextStyle(fontSize: 15.5, height: 1.3, color: me ? Colors.white : c.onSurface)),
                 ),
               ),
+            if (sending && m['record'] != null) TextButton.icon(onPressed: failed != null ? () => _send(again: m) : null, icon: const Icon(Icons.mic), label: Text(failed != null ? 'Voice message' : 'Sending voice message…')),
             if (sending && m['picture'] != null) GestureDetector(onTap: failed != null ? () => _send(again: m) : null, child: Container(width: 160, height: 90, alignment: Alignment.center, decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(16)), child: failed == null ? const CircularProgressIndicator(strokeWidth: 2.5) : const Icon(Icons.refresh))),
             if ('${m['image'] ?? ''}'.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 230, child: PhotoGrid(['${m['image']}']))),
             if ('${m['video'] ?? ''}'.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 230, child: VideoThumb(const {}, onTap: () => openVideo(context, '${m['video']}')))),
@@ -292,10 +377,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   ]),
                 ),
               ),
+            if ((m['top'] as List? ?? []).isNotEmpty) Text([for (final r in m['top'] as List) reactions['$r'] ?? ''].join(), style: const TextStyle(fontSize: 15)),
             if (failed != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(failed, style: TextStyle(fontSize: 12, color: c.error))),
             if (seen) Padding(padding: const EdgeInsets.only(top: 2), child: Text('Seen', style: TextStyle(fontSize: 11.5, color: c.onSurfaceVariant))),
           ]),
-        ),
+        )),
       ),
     );
   }
