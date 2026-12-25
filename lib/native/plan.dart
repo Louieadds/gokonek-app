@@ -377,7 +377,8 @@ class _ResumePageState extends State<ResumePage> {
   Future<void> _quick(Future<Json> Function() f) async { if (_busy) return; setState(() => _busy = true); try { final j = await f(); if (mounted && j['data'] is Map) { setState(() => _j = j); } else if (mounted) { await _load(); } } catch (e) { if (mounted) Native.say(context, e); } if (mounted) setState(() => _busy = false); }
 
   Future<void> _row(String k, [int at = -1]) async {
-    final (_, what, l) = _rows[k]!, all = _maps(_d[k]), x = at < 0 ? <String, dynamic>{} : all[at];
+    final (_, what, l) = _rows[k]!;
+    final all = _maps(_d[k]), x = at < 0 ? <String, dynamic>{} : all[at];
     await askForm(context, at < 0 ? 'Add a $what' : 'Change $what', l, {for (final a in l) a.k: a.type == 'yes' ? (x[a.k] == true ? '1' : '') : '${x[a.k] ?? ''}'}, (v) {
       final n = <String, dynamic>{for (final a in l) a.k: a.type == 'yes' ? v[a.k] == '1' : v[a.k]};
       return _put({k: at < 0 ? [...all, n] : [for (var i = 0; i < all.length; i++) i == at ? n : all[i]]});
