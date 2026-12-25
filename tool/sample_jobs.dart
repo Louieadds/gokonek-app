@@ -32,6 +32,8 @@ class JobSample {
 
   Json? answer(String a, Map<String, String> q) {
     if (a == 'post') return _write(q);
+    final x = a == 'comments' ? _jobs.where((j) => '${j['id']}' == q['id']).firstOrNull : null;
+    if (x != null) return {'ok': true, 'more': false, 'comments': <Json>[], 'post': {'id': x['id'], 'type': 'job', 'url': x['url'], 'name': say('Marites Santos'), 'avatar': pic('f_marites'), 'profile': '', 'uid': 2, 'verified': true, 'ago': x['ago'], 'privacy': 'public', 'locked': false, 'text': say('Mag-aayos ng laptop, desktop at printer.'), 'photos': <String>[], 'video': null, 'card': {'title': x['title'], 'sub': 'Job', 'image': '', 'url': x['url']}, 'group': '', 'origin': null, 'likes': 3, 'top': ['like'], 'mine': '', 'comments': 0, 'shares': 0, 'comments_off': false, 'saved': false, 'own': false}};
     if (a != 'jobs') return null;
     final id = int.tryParse(q['id'] ?? '') ?? 0;
     switch (q['t']) {

@@ -399,6 +399,7 @@ void main() {
     expect(find.text('Apply now'), findsNothing);
 
     sent.clear();
+    await t.pumpWidget(const SizedBox());
     await t.pumpWidget(page(const JobFormPage()));
     await settle(t);
     await type('Job title', 'Cashier');
@@ -417,6 +418,7 @@ void main() {
     expect(find.text('Cashier'), findsOneWidget); // the new job opens
 
     sent.clear();
+    await t.pumpWidget(const SizedBox());
     await t.pumpWidget(page(const ApplicantsPage(703)));
     await settle(t);
     await tap(find.text('Change status').first);

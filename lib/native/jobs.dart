@@ -308,7 +308,7 @@ class _JobsPageState extends State<JobsPage> {
         appBar: AppBar(title: const Text('Jobs')),
         floatingActionButton: _tab == 2 ? null : FloatingActionButton.extended(onPressed: _tab == 1 ? _newCompany : _new, icon: const Icon(Icons.add), label: Text(_tab == 1 ? 'Add company' : 'Post a job')),
         body: Column(children: [
-          TopTabs(const [('Discover', 0), ('Companies', 0), ('My Applications', 0), ('My Job Posts', 0)], _tab, (i) { if (i == _tab) return; _tab = i; _again(); }),
+          TopTabs(const [('Discover', 0), ('Companies', 0), ('Applied', 0), ('My jobs', 0)], _tab, (i) { if (i == _tab) return; _tab = i; _again(); }),
           Expanded(child: PagedList(
             _data,
             key: ObjectKey(_data),
