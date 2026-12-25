@@ -358,7 +358,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
           Text('${poll['q']}', textAlign: TextAlign.center, style: ink),
           const SizedBox(height: 10),
           if (x['vote'] != null || mine)
-            if (x['counts'] is List) PollBars('${poll['a']}', '${poll['b']}', x['counts'] as List, mine: x['vote'] as int?) else Text(mine ? 'See the results in Viewers' : 'Vote sent ✓', style: note)
+            if (x['counts'] is List) PollBars('${poll['a']}', '${poll['b']}', x['counts'] as List, mine: x['vote'] as int?) else Text(mine ? 'See the results in Viewers' : 'Vote sent', style: note)
           else
             Row(children: [for (final (i, k) in ['a', 'b'].indexed) Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: FilledButton(style: FilledButton.styleFrom(backgroundColor: AppConfig.brand, foregroundColor: Colors.white), onPressed: () => _vote(i), child: Text('${poll[k]}', maxLines: 1, overflow: TextOverflow.ellipsis))))]),
         ]),
@@ -367,7 +367,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
           Text('${q['q']}', textAlign: TextAlign.center, style: ink),
           const SizedBox(height: 8),
           if (mine) const Text('Answers are in Viewers', style: note)
-          else if (x['answered'] == true) const Text('Answer sent ✓', style: note)
+          else if (x['answered'] == true) const Text('Answer sent', style: note)
           else OutlinedButton(style: OutlinedButton.styleFrom(foregroundColor: Colors.black), onPressed: () => _answer('${q['q']}'), child: const Text('Type your answer…')),
         ]),
       if (who.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Wrap(spacing: 8, children: [for (final m in who) ActionChip(label: Text('@${m['u']}'), onPressed: () { Navigator.of(context).pop(); Native.open('${AppConfig.site}/${m['u']}'); })])),
@@ -393,7 +393,7 @@ class PollBars extends StatelessWidget {
           child: Stack(children: [
             Positioned.fill(child: FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: all == 0 ? 0 : n[i] / all, child: ColoredBox(color: AppConfig.brand.withValues(alpha: .28)))),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), child: Row(children: [
-              Expanded(child: Text('$l${mine == i ? ' ✓' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700))),
+              Expanded(child: Text('$l${mine == i ? ' (you)' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700))),
               Text('${all == 0 ? 0 : (n[i] * 100 / all).round()}%', style: const TextStyle(color: Colors.black)),
             ])),
           ]),

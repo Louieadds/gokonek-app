@@ -115,7 +115,7 @@ class _PostPageState extends State<PostPage> {
             child: PagedList(
               _data,
               empty: 'No comments yet. Be the first.',
-              header: ListenableBuilder(listenable: _data, builder: (_, __) => _post == null ? const SizedBox() : Column(children: [if (_post!['product'] != null) _product(context, _post!), PostCard(_post!, alone: true, changed: () {})])),
+              header: ListenableBuilder(listenable: _data, builder: (_, __) => _post == null ? const SizedBox() : Column(children: [if (_post!['product'] != null) _product(context, _post!), Padding(padding: const EdgeInsets.only(top: 10), child: PostCard(_post!, alone: true, changed: () {}))])),
               item: (_, x, __) => _comment(context, x),
             ),
           ),

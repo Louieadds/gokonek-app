@@ -155,7 +155,7 @@ void main() {
     await t.enterText(find.byType(TextField).last, 'Yes');
     await t.tap(find.text('Send'));
     await settle(t);
-    expect(find.text('Answer sent ✓'), findsOneWidget);
+    expect(find.text('Answer sent'), findsOneWidget);
     await t.enterText(find.byType(TextField), 'Nice');
     await t.tap(find.byTooltip('Send reply'));
     for (var i = 0; i < 3; i++) { await t.pump(const Duration(milliseconds: 300)); }

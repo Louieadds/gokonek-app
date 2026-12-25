@@ -111,7 +111,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           'asked_me' => _do(u, 'friend-accept', {'rel': 'friends'}),
                           _ => _unfriend(u),
                         },
-                        child: Text(switch (rel) { 'none' => 'Add friend', 'asked' => 'Cancel request', 'asked_me' => 'Accept', _ => 'Friends ✓' }, maxLines: 1),
+                        child: Text(switch (rel) { 'none' => 'Add friend', 'asked' => 'Cancel request', 'asked_me' => 'Accept', _ => 'Friends' }, maxLines: 1),
                       ),
                     ),
                   if (on) const SizedBox(width: 8),

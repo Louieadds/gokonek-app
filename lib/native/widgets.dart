@@ -431,7 +431,7 @@ class _PostCardState extends State<PostCard> {
         child: TextButton.icon(
           onPressed: onTap,
           onLongPress: onLong,
-          style: TextButton.styleFrom(foregroundColor: color ?? Theme.of(context).colorScheme.onSurfaceVariant, minimumSize: const Size(0, 46)),
+          style: TextButton.styleFrom(foregroundColor: color ?? Theme.of(context).colorScheme.onSurfaceVariant, minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 4), textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13, fontWeight: FontWeight.w600)),
           icon: icon,
           label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),

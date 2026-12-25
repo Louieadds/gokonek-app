@@ -79,7 +79,7 @@ class _Tile extends StatelessWidget {
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Container(width: 52, height: 52, decoration: BoxDecoration(color: c.withValues(alpha: .13), borderRadius: BorderRadius.circular(16)), child: Icon(m.icon, color: c, size: 28)),
         const SizedBox(height: 6),
-        Text(m.label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        Text(m.label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
       ]),
     );
   }
@@ -104,7 +104,7 @@ class ExploreStrip extends StatelessWidget {
           _title('Explore', () => Native.push(const ExplorePage())),
           SizedBox(
             height: 92,
-            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(8, 0, 8, 8), children: [for (final m in modules) SizedBox(width: 88, child: _Tile(m))]),
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(8, 0, 8, 8), children: [for (final m in modules) SizedBox(width: 84, child: _Tile(m))]),
           ),
         ]),
       );

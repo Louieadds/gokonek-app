@@ -63,7 +63,8 @@ class Logo extends StatelessWidget {
     final c = Theme.of(context).colorScheme;
     final words = Text.rich(TextSpan(children: [const TextSpan(text: 'gokonek', style: TextStyle(color: Look.blue)), TextSpan(text: '.com', style: TextStyle(color: c.onSurface))]), maxLines: 1, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800));
     if (Theme.of(context).brightness == Brightness.dark || !Look.logo.startsWith('http')) return words;
-    return CachedNetworkImage(imageUrl: Look.logo, height: 32, fit: BoxFit.contain, alignment: Alignment.centerLeft, placeholder: (_, __) => words, errorWidget: (_, __, ___) => words);
+    return CachedNetworkImage(imageUrl: Look.logo, width: 160, height: 34, fit: BoxFit.cover, // the picture has wide empty sides
+         placeholder: (_, __) => words, errorWidget: (_, __, ___) => words);
   }
 }
 
