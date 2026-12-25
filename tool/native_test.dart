@@ -162,6 +162,8 @@ void main() {
     await settle(t);
     await t.tap(find.text('5 viewers'));
     await settle(t);
+    await t.drag(find.byType(ListView).last, const Offset(0, -900));
+    await settle(t);
     expect(find.text('Only you can see this list.'), findsOneWidget);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
