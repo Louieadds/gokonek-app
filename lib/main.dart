@@ -23,6 +23,8 @@ import 'config.dart';
 import 'incoming_call.dart';
 import 'native_call.dart';
 import 'native/api.dart';
+import 'native/compose.dart';
+import 'native/form.dart';
 import 'native/layer.dart';
 import 'store_rules.dart';
 import 'updater.dart';
@@ -140,6 +142,12 @@ class _ShellState extends State<Shell> {
     Native.open = _openFromNative;
     Native.openWeb = (u) => _openFromNative(u, web: true);
     Native.create = (i) => _create(createItems[i]);
+    Native.call = (uid, name, avatar, video) async {
+      if (_blockedByCall()) return;
+      // the website's own call button, pressed for the member: its rules (friends, blocked, paid calls) apply
+      final ok = await _web?.evaluateJavascript(source: "(function(){if(!window.jQuery||typeof chat_calling_process==='undefined')return false;var b=jQuery('<span class=\"js_chat-call-start\" style=\"display:none\">').data({type:${jsonEncode(video ? 'video' : 'audio')},uid:$uid,name:${jsonEncode(name)},picture:${jsonEncode(avatar)}}).appendTo('body');b.trigger('click');b.remove();return true;})()");
+      if (ok != true && mounted) { _say('Opening the chat. Tap the call button there.'); _open('${AppConfig.site}/messages', web: true); }
+    };
     Native.goTab = (t) => setState(() { _native = true; _nativeTab = t; _layerKey.currentState?.root(); });
     Native.pageValue = (js) async => '${await _web?.evaluateJavascript(source: js) ?? ''}';
     // Ask once for camera and photos so "add photo" can offer the camera as well as the gallery.
@@ -738,6 +746,14 @@ class _ShellState extends State<Shell> {
   Future<void> _create(CreateItem it) async {
     if (_blockedByCall()) return;
     if (it.url != null) return _open(it.url!);
+    if (_nativeOk) {
+      final m = it.modal!;
+      final w = m.startsWith('posts/publisher') ? const ComposePage() : m.startsWith('posts/story') ? const StoryCompose() : m.startsWith('posts/product') ? const SellPage() : m.contains('type=event') ? null : FormPage(modal: m);
+      if (w == null) return _open('${AppConfig.site}/goevents/create', web: true);
+      setState(() => _native = true);
+      if (await Native.push(w) == true) _layerKey.currentState?.refreshHome();
+      return;
+    }
     final ok = await _web?.evaluateJavascript(source: WebTweaks.openModal(it.modal!));
     if (ok != true) {
       // not on a gokonek.com page with the create windows (for example GoAuto): open the feed first

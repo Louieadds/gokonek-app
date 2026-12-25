@@ -81,6 +81,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   String _typing = '', _seen = '';
   bool _more = false, _loaded = false, _older = false, _busy = false;
   int _page = 0;
+  String _last = '';
   String? _error;
   Timer? _tick;
 
@@ -110,10 +111,18 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  int get _uid => _chat['uid'] as int? ?? widget.to;
+
   static List<Json> _list(dynamic l) => [for (final x in (l as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
 
   Future<void> _load() async {
     if (_busy) return;
+    if (!_loaded && _m.isEmpty) {
+      // the last messages of this chat, kept on the phone
+      final j = await Saved.read('chat_${_id ?? 'u${widget.to}'}');
+      if (!mounted) return;
+      if (j != null && _m.isEmpty) setState(() { _m = _list(j['messages']); _chat = Map<String, dynamic>.from(j['chat'] as Map? ?? {}); });
+    }
     // behind another page or the website: do not mark messages as read
     if (_loaded && (ModalRoute.of(context)?.isCurrent == false || Native.front.value == -2)) return;
     _busy = true;
@@ -137,6 +146,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         _loaded = true;
         _error = null;
       });
+      if (fresh.isNotEmpty && _last != '${fresh.last['id']}${fresh.length}') { _last = '${fresh.last['id']}${fresh.length}'; Saved.page('chat_${_id ?? 'u${widget.to}'}', {'chat': c, 'messages': fresh}); }
     } catch (_) {
       if (mounted && !_loaded) setState(() => _error = 'No connection. Trying again…');
     } finally {
@@ -205,13 +215,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           ]),
         ),
         actions: [
-          if (_id != null) IconButton(tooltip: 'Call', icon: const Icon(Icons.call_outlined), onPressed: () => Native.openWeb(web)),
+          if (_uid > 0 && !group) IconButton(tooltip: 'Call', icon: const Icon(Icons.call_outlined), onPressed: () => Native.call(_uid, '${_chat['name'] ?? widget.name}', '${_chat['avatar'] ?? widget.avatar}', false)),
+          if (_uid > 0 && !group) IconButton(tooltip: 'Video call', icon: const Icon(Icons.videocam_outlined), onPressed: () => Native.call(_uid, '${_chat['name'] ?? widget.name}', '${_chat['avatar'] ?? widget.avatar}', true)),
           if (_id != null) IconButton(tooltip: 'Full chat: unsend, group and more', icon: const Icon(Icons.open_in_new), onPressed: () => Native.openWeb(web)),
         ],
       ),
       body: Column(children: [
         Expanded(
-          child: !_loaded && _out.isEmpty
+          child: !_loaded && _out.isEmpty && _m.isEmpty
               ? Center(child: _error == null ? const CircularProgressIndicator() : Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)))
               : ListView.builder(
                   controller: _scroll,

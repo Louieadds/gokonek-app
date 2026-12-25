@@ -4,8 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'api.dart';
+import 'form.dart';
 import 'post.dart';
 import 'profile.dart';
+import 'site.dart';
 import 'video.dart';
 
 const reactions = {'like': '👍', 'love': '❤️', 'haha': '😂', 'yay': '🥳', 'wow': '😮', 'sad': '😢', 'angry': '😡'};
@@ -279,36 +281,85 @@ class _PostCardState extends State<PostCard> {
   }
 
   Future<void> _more() async {
-    final p = widget.post, saved = p['saved'] == true;
+    final p = widget.post, saved = p['saved'] == true, own = p['own'] == true, plain = p['product'] == null && !const ['article', 'job', 'offer', 'course', 'funding', 'live'].contains(p['type']);
     final pick = await showModalBottomSheet<String>(
       context: context,
       useRootNavigator: true,
       showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(leading: Icon(saved ? Icons.bookmark : Icons.bookmark_border), title: Text(saved ? 'Remove from Saved' : 'Save post'), onTap: () => Navigator.pop(ctx, 'save')),
-          ListTile(leading: const Icon(Icons.link), title: const Text('Copy link'), onTap: () => Navigator.pop(ctx, 'link')),
-          if (widget.onHidden != null && p['own'] != true) ListTile(leading: const Icon(Icons.visibility_off_outlined), title: const Text('Hide this post'), onTap: () => Navigator.pop(ctx, 'hide')),
-          ListTile(leading: const Icon(Icons.more_horiz), title: Text(p['own'] == true ? 'Edit, share or delete' : 'Share, report and more'), onTap: () => Navigator.pop(ctx, 'web')),
-        ]),
-      ),
+      isScrollControlled: true,
+      builder: (ctx) {
+        ListTile row(IconData i, String l, String v) => ListTile(leading: Icon(i), title: Text(l), onTap: () => Navigator.pop(ctx, v));
+        return SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            row(saved ? Icons.bookmark : Icons.bookmark_border, saved ? 'Remove from Saved' : 'Save post', 'save'),
+            row(Icons.link, 'Copy link', 'link'),
+            if (own && plain) row(Icons.edit_outlined, 'Edit text', 'edit'),
+            if (own) row(Icons.delete_outline, 'Delete post', 'delete'),
+            if (widget.onHidden != null && !own) row(Icons.visibility_off_outlined, 'Hide this post', 'hide'),
+            if (!own) row(Icons.flag_outlined, 'Report', 'report'),
+            row(Icons.open_in_new, own ? 'More options on the website' : 'Open on the website', 'web'),
+          ]),
+        );
+      },
     );
     if (!mounted || pick == null) return;
+    final id = p['id'] as int;
     try {
       switch (pick) {
         case 'save':
-          await GkApi.postAction(saved ? 'unsave_post' : 'save_post', p['id'] as int);
+          await GkApi.postAction(saved ? 'unsave_post' : 'save_post', id);
           p['saved'] = !saved;
           if (mounted) Native.say(context, saved ? 'Removed from Saved' : 'Saved');
         case 'link':
           await Clipboard.setData(ClipboardData(text: '${p['url']}'));
           if (mounted) Native.say(context, 'Link copied');
         case 'hide':
-          await GkApi.postAction('hide_post', p['id'] as int);
+          await GkApi.postAction('hide_post', id);
           widget.onHidden?.call();
+        case 'report':
+          Native.push(FormPage(modal: 'data/report.php?do=create&handle=post&id=$id', title: 'Report this post'));
+        case 'edit':
+          final t = await _ask('Edit post', '${p['text']}', 'Save');
+          if (t == null) return;
+          await GkApi.post('/includes/ajax/posts/edit.php', {'handle': 'post', 'id': '$id', 'message': t});
+          p['text'] = t;
+          _changed();
+        case 'delete':
+          final yes = await showDialog<bool>(context: context, builder: (d) => AlertDialog(title: const Text('Delete this post?'), content: const Text('This cannot be undone.'), actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Delete'))]));
+          if (yes != true) return;
+          await GkApi.postAction('delete_post', id);
+          if (!mounted) return;
+          Native.say(context, 'Deleted');
+          widget.alone ? Navigator.of(context).maybePop() : widget.onHidden?.call();
         case 'web':
           Native.openWeb('${p['url']}');
       }
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
+  }
+
+  Future<String?> _ask(String title, String text, String button) {
+    final t = TextEditingController(text: text);
+    return showDialog<String>(context: context, builder: (d) => AlertDialog(title: Text(title), content: TextField(controller: t, autofocus: true, minLines: 3, maxLines: 8, textCapitalization: TextCapitalization.sentences), actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, t.text.trim()), child: Text(button))]));
+  }
+
+  Future<void> _share() async {
+    final p = widget.post, open = p['privacy'] == 'public' || '${p['group']}'.isNotEmpty;
+    final pick = await showModalBottomSheet<String>(context: context, useRootNavigator: true, showDragHandle: true, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      if (open) ListTile(leading: const Icon(Icons.reply, textDirection: TextDirection.rtl), title: const Text('Share on my timeline'), onTap: () => Navigator.pop(ctx, 'time')),
+      ListTile(leading: const Icon(Icons.link), title: const Text('Copy link'), onTap: () => Navigator.pop(ctx, 'link')),
+      ListTile(leading: const Icon(Icons.groups_outlined), title: const Text('To a page, group or chat'), onTap: () => Navigator.pop(ctx, 'web')),
+    ])));
+    if (!mounted || pick == null) return;
+    if (pick == 'web') return Native.openWeb('${p['url']}');
+    if (pick == 'link') { await Clipboard.setData(ClipboardData(text: '${p['url']}')); if (mounted) Native.say(context, 'Link copied'); return; }
+    final t = await _ask('Say something (optional)', '', 'Share');
+    if (t == null) return;
+    try {
+      await GkApi.post('/includes/ajax/posts/share.php?do=publish&post_id=${p['id']}', {'share_to': 'timeline', 'message': t});
+      p['shares'] = (p['shares'] as int? ?? 0) + 1;
+      if (mounted) { Native.say(context, 'Shared on your timeline'); _changed(); }
     } catch (e) {
       if (mounted) Native.say(context, e);
     }
@@ -347,7 +398,7 @@ class _PostCardState extends State<PostCard> {
             onLong: () => pickReaction(context, (r) { if (p['mine'] != r) doReact(context, p, r, _changed); }),
           ),
           if (p['comments_off'] != true && !widget.alone) _action(const Icon(Icons.mode_comment_outlined, size: 20), 'Comment', null, _openPost),
-          _action(const Icon(Icons.reply, size: 20, textDirection: TextDirection.rtl), 'Share', null, () => Native.openWeb('${p['url']}')),
+          _action(const Icon(Icons.reply, size: 20, textDirection: TextDirection.rtl), 'Share', null, _share),
         ]),
       ]),
     );
@@ -414,7 +465,7 @@ class _PostCardState extends State<PostCard> {
       if (card != null) _cardBox(c, card, () {
         widget.onOpened?.call();
         final u = '${card['url']}';
-        if (p['product'] != null) { widget.alone ? Native.openWeb(u) : Native.push(PostPage(id: p['id'] as int)); } else if (u == p['url']) { Native.openWeb(u); } else { Native.open(u); }
+        if (p['product'] != null) { widget.alone ? Native.openWeb(u) : Native.push(PostPage(id: p['id'] as int)); } else if (u == p['url']) { p['type'] == 'article' ? Native.push(SitePage('/blogs/${p['id']}')) : Native.openWeb(u); } else { Native.open(u); }
       }),
       if (origin != null)
         Container(

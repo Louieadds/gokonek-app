@@ -6,6 +6,10 @@ import 'package:visibility_detector/visibility_detector.dart';
 import 'package:gokonek_app/config.dart';
 import 'package:gokonek_app/native/api.dart';
 import 'package:gokonek_app/native/chat.dart';
+import 'package:gokonek_app/native/compose.dart';
+import 'package:gokonek_app/native/form.dart';
+import 'package:gokonek_app/native/more.dart';
+import 'package:gokonek_app/native/site.dart';
 import 'package:gokonek_app/native/layer.dart';
 import 'package:gokonek_app/native/lists.dart';
 import 'package:gokonek_app/native/post.dart';
@@ -44,6 +48,33 @@ Future<Json> sample(String a, Map<String, String> q) async {
     case 'market': return {'ok': true, 'items': [for (var i = 1; i < 8; i++) listing(i)], 'cats': [{'id': 1, 'name': 'Cars'}], 'more': false};
     case 'module': return {'ok': true, 'items': [for (var i = 1; i < 8; i++) listing(i)], 'more': false};
   }
+  if (a == 'page') {
+    final form = {
+      'kind': 'site', 'url': 'https://gokonek.com/includes/ajax/users/settings.php?edit=x', 'title': long, 'files': false,
+      'buttons': [{'n': '', 'v': '', 'label': 'Save Changes'}, {'n': 'quick', 'v': 'a', 'label': long}, {'n': 'quick', 'v': 'b', 'label': 'Two'}],
+      'fields': [
+        for (final t in ['text', 'long', 'number', 'email', 'password', 'date', 'time', 'datetime-local', 'tel']) {'n': t, 'type': t, 'label': '$t $long', 'v': '', 'req': true},
+        {'n': 'yes', 'type': 'yes', 'label': long, 'v': true}, {'n': 'pick', 'type': 'pick', 'label': 'Pick', 'v': 'b', 'opts': [['a', 'A'], ['b', long]]},
+        {'n': 'many[]', 'type': 'many', 'label': 'Many', 'v': ['a'], 'opts': [['a', 'A'], ['b', long]]}, {'n': 'file', 'type': 'file', 'label': long, 'v': '', 'many': true}, {'n': 'h', 'type': 'hidden', 'v': '1'},
+      ],
+    };
+    if (q['modal'] != '') return {'ok': true, 'title': 'Create', 'blocks': [{'t': 'form', 'v': form}]};
+    final items = [for (var i = 0; i < 5; i++) {'title': long, 'sub': long, 'image': 'x', 'badge': 'For Sale', 'url': 'https://gokonek.com/goauto/listing/$i', if (i == 1) 'btn': {'v': 'Like', 'post': 'https://gokonek.com/x', 'body': {'id': '1'}}}];
+    final all = [
+      {'t': 'h', 'v': long, 'l': 1}, {'t': 'p', 'v': long}, {'t': 'p', 'v': long, 'url': 'https://gokonek.com/x'}, {'t': 'tags', 'v': ['New', long]}, {'t': 'photos', 'v': ['x', 'y']},
+      {'t': 'btn', 'v': 'Message seller', 'main': true, 'form': form}, {'t': 'btn', 'v': long, 'main': false, 'url': 'https://gokonek.com/x'}, {'t': 'btn', 'v': 'Link', 'link': true, 'url': 'https://gokonek.com/x'},
+      {'t': 'kv', 'v': [['Year', '2021'], [long, long]]}, {'t': 'ul', 'v': [{'v': long, 'url': ''}]}, {'t': 'links', 'v': [{'v': 'One', 'url': 'https://gokonek.com/x'}]},
+      {'t': 'table', 'v': [{'c': ['ID', 'Amount'], 'head': true, 'url': ''}, {'c': ['1', long], 'head': false, 'url': 'https://gokonek.com/x'}]}, {'t': 'list', 'v': items}, {'t': 'list', 'v': [items.first]},
+      {'t': 'video', 'v': 'x', 'thumb': ''}, {'t': 'form', 'v': form}, {'t': 'form', 'v': {...form, 'kind': 'get'}},
+    ];
+    return {'ok': true, 'title': 'Page › $long', 'blocks': [...all, {'t': 'card', 'v': all}, {'t': 'note', 'v': all}, {'t': 'more', 'title': long, 'v': all}]};
+  }
+  if (a == 'setup') return {'ok': true, 'name': long, 'avatar': '', 'privacy': ['public', 'friends', 'me'], 'privacy_now': 'friends', 'photos': true, 'video': true, 'reel': true, 'poll': true, 'place': true, 'story': true, 'reel_max': 60, 'sell': true, 'fee': '', 'max_photos': 10, 'cats': [{'id': 1, 'up': 0, 'name': 'Computers'}, {'id': 2, 'up': 1, 'name': long}]};
+  if (a == 'guide') return {'ok': true, 'name': 'Laptop', 'cond': true, 'note': '', 'write': '', 'photos': long, 'fields': [{'k': 'brand', 'label': 'Brand', 'type': 'suggest', 'req': true, 'opts': ['Acer'], 'unit': '', 'hint': long}, {'k': 'd', 'label': 'Delivery', 'type': 'multi', 'req': false, 'opts': ['Pick up', long], 'unit': '', 'hint': ''}]};
+  if (a == 'posts' || a == 'space') return {'ok': true, 'space': {'id': 1, 'kind': 'group', 'title': long, 'about': long, 'cover': '', 'avatar': '', 'count': 5, 'state': '', 'privacy': 'closed', 'admin': true, 'open': true, 'paid': false, 'verified': false, 'post': true, 'url': 'https://gokonek.com/groups/x'}, 'posts': [post(40)], 'more': false};
+  if (a == 'photos') return {'ok': true, 'items': [{'id': 1, 'src': ''}], 'more': false};
+  if (a == 'search' && q['t'] == 'posts') return {'ok': true, 'items': [post(41)], 'more': false};
+  if (['people', 'groups', 'pages', 'search'].contains(a)) return {'ok': true, 'more': false, 'items': [for (final (i, st) in ['none', 'asked', 'asked_me', 'friends', 'follow', 'following'].indexed) {'id': i + 1, 'kind': a == 'groups' ? 'group' : 'user', 'title': long, 'sub': long, 'image': '', 'verified': true, 'state': a == 'groups' ? '' : st, 'url': 'https://gokonek.com/x$i'}]};
   return {'ok': true, 'counts': {'messages': 1, 'notifs': 2}};
 }
 
@@ -77,7 +108,9 @@ void main() {
     expect(NativeLayerState.show(Uri.parse('https://gokonek.com/posts/7')), true);
     await settle(t);
     expect(find.text('Message seller'), findsOneWidget);
-    expect(NativeLayerState.show(Uri.parse('https://gokonek.com/wallet')), false);
+    // what stays on the website, and what opens in the app
+    for (final u in ['/signout', '/goauto/post', '/live', '/admincp', '/packages', '/gomatch', '/goevents/create', '/?x=1', '/messages/new']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
+    for (final u in ['/wallet', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
@@ -85,6 +118,8 @@ void main() {
 
   final pages = <String, Widget>{
     'post': const PostPage(id: 1), 'product': const PostPage(id: 7), 'profile': const ProfilePage(id: 9), 'chat': const ChatPage(chat: 1, to: 9, name: 'Ana'),
+    'site page': const SitePage('/goauto/listing/1'), 'pop-up form': const FormPage(modal: 'modules/add.php?type=group'), 'write a post': const ComposePage(), 'my day': const StoryCompose(), 'sell': const SellPage(),
+    'saved': postsPage('saved'), 'people': peoplePage(), 'friends': friendsPage(9, long), 'groups': spacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'photos': const PhotosPage(9),
     'notifications': const NotifsPage(), 'market': const MarketPage(), 'module': ModulePage('goauto', modules.first),
   };
   for (final dark in [false, true]) {
@@ -94,6 +129,11 @@ void main() {
           await settle(t);
           expect(t.takeException(), isNull);
           expect(find.textContaining('No connection'), findsNothing);
+          // all the way down, so every part is drawn
+          for (var i = 0; i < 14; i++) { final l = find.byType(Scrollable); if (l.evaluate().isEmpty) break; await t.drag(l.last, const Offset(0, -500), warnIfMissed: false); await t.pump(const Duration(milliseconds: 200)); }
+          final body = find.byType(ListView);
+          if (body.evaluate().isNotEmpty) { for (var i = 0; i < 14; i++) { await t.drag(body.first, const Offset(0, -500), warnIfMissed: false); await t.pump(const Duration(milliseconds: 200)); } }
+          expect(t.takeException(), isNull);
           await t.pumpWidget(const SizedBox());
           await t.pump(const Duration(seconds: 5));
         }));

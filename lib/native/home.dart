@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../config.dart';
 import 'api.dart';
+import 'compose.dart';
 import 'lists.dart';
+import 'more.dart';
 import 'video.dart';
 import 'widgets.dart';
 
@@ -42,7 +44,7 @@ class HomeScreenState extends State<HomeScreen> {
             child: Row(children: [
               Expanded(child: Text(AppConfig.appName, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: c.primary, letterSpacing: -.5))),
               IconButton(tooltip: 'Marketplace', icon: const Icon(Icons.storefront_outlined), onPressed: () => Native.push(const MarketPage())),
-              IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: () => Native.openWeb('${AppConfig.site}/search')),
+              IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: () => Native.push(const SearchPage())),
               ValueListenableBuilder<Json>(
                 valueListenable: Native.counts,
                 builder: (_, n, __) => IconButton(
@@ -80,7 +82,7 @@ class HomeScreenState extends State<HomeScreen> {
           Expanded(
             child: InkWell(
               borderRadius: BorderRadius.circular(22),
-              onTap: () => Native.create(0),
+              onTap: () async { if (await Native.push<bool>(const ComposePage()) == true) toTop(); },
               child: Container(
                 height: 44,
                 alignment: Alignment.centerLeft,
@@ -102,7 +104,7 @@ class HomeScreenState extends State<HomeScreen> {
           itemCount: stories.length + 1,
           itemBuilder: (_, i) {
             if (i == 0) {
-              return _story(c, null, 'Add My Day', '', () => Native.create(1));
+              return _story(c, null, 'Add My Day', '', () async { if (await Native.push<bool>(const StoryCompose()) == true) toTop(); });
             }
             final s = stories[i - 1], m = (s['items'] as List).first as Map;
             return _story(c, '${m['type'] == 'photo' ? m['src'] : m['preview']}', '${s['name']}', '${s['avatar']}',

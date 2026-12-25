@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../config.dart';
 import 'api.dart';
+import 'compose.dart';
 import 'post.dart';
 import 'profile.dart';
+import 'site.dart';
 import 'widgets.dart';
 
 class NotifsPage extends StatefulWidget {
@@ -159,7 +161,7 @@ class _MarketPageState extends State<MarketPage> {
           ],
           bottom: _searchBar(_q, 'Search Marketplace', _again),
         ),
-        floatingActionButton: FloatingActionButton.extended(onPressed: () => Native.create(3), icon: const Icon(Icons.add), label: const Text('Sell')),
+        floatingActionButton: FloatingActionButton.extended(onPressed: () => Native.push(const SellPage()), icon: const Icon(Icons.add), label: const Text('Sell')),
         body: PagedList(
           _data,
           key: ObjectKey(_data),
@@ -214,9 +216,9 @@ class _ModulePageState extends State<ModulePage> {
         backgroundColor: pageGrey(context),
         appBar: AppBar(
           title: Row(children: [Icon(widget.module.icon, color: widget.module.color), const SizedBox(width: 8), Text(widget.module.label)]),
-          actions: [TextButton(onPressed: () => Native.openWeb(widget.module.url), child: const Text('Full site'))],
+          actions: [TextButton(onPressed: () => Native.push(SitePage(Uri.parse(widget.module.url).path, title: widget.module.label)), child: const Text('Explore'))],
           bottom: _searchBar(_q, 'Search ${widget.module.label}', _again),
         ),
-        body: PagedList(_data, key: ObjectKey(_data), columns: 2, empty: 'No listings yet', item: (_, x, __) => ListingTile(x, color: widget.module.color, onTap: () => Native.openWeb('${x['url']}'))),
+        body: PagedList(_data, key: ObjectKey(_data), columns: 2, empty: 'No listings yet', item: (_, x, __) => ListingTile(x, color: widget.module.color, onTap: () => Native.open('${x['url']}'))),
       );
 }

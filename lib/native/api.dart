@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart' show CookieManager, WebUri;
@@ -23,11 +24,11 @@ class GkError implements Exception {
 class GkApi {
   static final _client = http.Client();
 
-  static Future<http.Response> _send(http.BaseRequest r, {int seconds = 25}) async {
+  static Future<http.Response> _send(http.BaseRequest r, {int seconds = 25, bool ajax = true}) async {
     final cookies = await CookieManager.instance().getCookies(url: WebUri(AppConfig.site));
     r.headers['Cookie'] = cookies.map((c) => '${c.name}=${c.value}').join('; ');
     r.headers['User-Agent'] = AppConfig.userAgentTag;
-    r.headers['X-Requested-With'] = 'XMLHttpRequest';
+    if (ajax) r.headers['X-Requested-With'] = 'XMLHttpRequest';
     r.headers['Referer'] = '${AppConfig.site}/';
     r.followRedirects = false; // the cookies never travel to another address
     return http.Response.fromStream(await _client.send(r).timeout(Duration(seconds: seconds)));
@@ -64,10 +65,66 @@ class GkApi {
     final cb = '${j['callback'] ?? ''}';
     if (cb.contains('modal(')) {
       final m = RegExp(r"message: '((?:\\.|[^'\\])*)'").firstMatch(cb)?.group(1);
-      throw GkError(m == null ? 'Please open this on the page to continue.' : m.replaceAll(r"\'", "'").replaceAll(r'\"', '"').replaceAll(RegExp(r'<[^>]+>'), ''));
+      if (cb.contains('#modal-success')) return {'message': _clean(m ?? '')};
+      throw GkError(m == null ? 'Please open this on the page to continue.' : _clean(m));
     }
+    final shown = RegExp(r'error\.html\("((?:\\.|[^"\\])*)"\)').firstMatch(cb)?.group(1);
+    if (shown != null) throw GkError(_clean(shown));
+    final to = RegExp(r"window\.location(?:\.href)?\s*=\s*'([^']+)'").firstMatch(cb)?.group(1);
+    if (to != null) return {...Map<String, dynamic>.from(j), 'go': to};
+    if (cb.contains('response.path')) return {...Map<String, dynamic>.from(j), 'go': '${j['path'] ?? ''}'};
     if (j['error'] == true || j['error'] is String) throw GkError('${j['message'] ?? (j['error'] is String ? j['error'] : 'This could not be done. Please try again.')}');
     return Map<String, dynamic>.from(j);
+  }
+
+  static String _clean(String s) => s.replaceAll(r"\'", "'").replaceAll(r'\"', '"').replaceAll(RegExp(r'<[^>]+>'), '').replaceAll('&amp;', '&').trim();
+
+  /// Any page of the site as plain blocks (gkapp/page.php), or one of its pop-up forms.
+  static Future<Json> page({String? path, String? modal}) async {
+    if (sample != null) return sample!('page', {'path': path ?? '', 'modal': modal ?? ''});
+    final u = Uri.parse('${AppConfig.site}/gkapp/page.php').replace(queryParameters: {if (path != null) 'path': path, if (modal != null) 'modal': modal});
+    final j = _decode(await _send(http.Request('GET', u), seconds: 35));
+    if (j is! Json) throw const GkError('No connection. Please try again.');
+    if (j['ok'] != true && j.containsKey('signed_in')) Native.off();
+    return j;
+  }
+
+  /// Sends a form of the site to the address the site gave it. Answers {go: address}, {message: text} or {blocks: ...} (a page).
+  static Future<Json> submit(Json form, Map<String, List<String>> values, Map<String, List<String>> files) async {
+    final u = Uri.parse('${form['url']}');
+    if (u.host != Uri.parse(AppConfig.site).host || u.scheme != 'https') throw const GkError('This form cannot be sent.');
+    final kind = form['kind'];
+    late http.BaseRequest r;
+    if (files.isEmpty) {
+      r = http.Request('POST', u)
+        ..headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=utf-8'
+        ..body = [for (final e in values.entries) for (final v in e.value) '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(v)}'].join('&');
+    } else {
+      final m = http.MultipartRequest('POST', u);
+      // a list keeps its order, and several answers with one name stay separate
+      values.forEach((k, l) { for (var i = 0; i < l.length; i++) { m.fields[k.endsWith('[]') ? '${k.substring(0, k.length - 2)}[$i]' : k] = l[i]; } });
+      for (final e in files.entries) { for (final f in e.value) { m.files.add(await http.MultipartFile.fromPath(e.key, f)); } }
+      r = m;
+    }
+    if (kind != 'post') return _formAnswer(await _send(r, seconds: 90), kind == 'api');
+    final a = await _send(r, seconds: 90, ajax: false);
+    final to = a.headers['location'];
+    if (a.isRedirect || (a.statusCode >= 300 && a.statusCode < 400)) return {'go': u.resolve(to ?? '/').toString()};
+    final j = _decode(a);
+    if (j is Map) return _formAnswer(a, true);
+    if (a.statusCode >= 500) throw const GkError('This could not be done. Please try again.');
+    // the site answered with a page (often the same form with what to correct): show that page
+    final b = http.Request('POST', Uri.parse('${AppConfig.site}/gkapp/page.php'))..bodyFields = {'html': utf8.decode(a.bodyBytes, allowMalformed: true), 'path': u.hasQuery ? '${u.path}?${u.query}' : u.path};
+    final p = _decode(await _send(b));
+    return p is Json ? p : {};
+  }
+
+  static Json _formAnswer(http.Response r, bool api) {
+    final j = _decode(r);
+    if (!api || j is! Map) return _answer(r);
+    if (j['ok'] == false || j['error'] is String) throw GkError(_clean('${j['error'] ?? j['message'] ?? 'This could not be done. Please try again.'}'));
+    final go = j['chat'] ?? j['redirect'] ?? j['go'] ?? j['url'];
+    return {...Map<String, dynamic>.from(j), if (go is String && go.isNotEmpty) 'go': Uri.parse(AppConfig.site).resolve(go).toString()};
   }
 
   static Future<void> react(int id, String reaction, bool on, {bool comment = false}) =>
@@ -83,18 +140,49 @@ class GkApi {
         if (photo != null) 'photo': jsonEncode(photo),
       });
 
-  /// Sends a picture the way the website's own chat does. The page's upload key comes from the page that is already open.
-  static Future<String> uploadPhoto(String path, String name) async {
-    final key = await Native.pageValue("(typeof secret==='string')?secret:''");
-    if (key.isEmpty) throw const GkError('Open Home once, then send the picture again.');
-    final r = http.MultipartRequest('POST', Uri.parse('${AppConfig.site}/includes/ajax/data/upload.php'))
-      ..fields.addAll({'name': name, 'guid': DateTime.now().microsecondsSinceEpoch.toString(), 'type': 'photos', 'handle': 'chat', 'multiple': 'false', 'secret': key, 'chunkIndex': '0', 'totalChunks': '1'})
-      ..files.add(await http.MultipartFile.fromPath('file', path, filename: name));
-    final f = _answer(await _send(r, seconds: 90))['file'];
-    final s = f is Map ? f['source'] : f;
-    if (s is! String || s.isEmpty) throw const GkError('The picture could not be sent.');
+  static String _key = '';
+
+  /// The page's own upload key: from the page that is already open, or from a fresh one.
+  static Future<String> _uploadKey(bool fresh) async {
+    if (!fresh && _key.isNotEmpty) return _key;
+    if (!fresh) _key = await Native.pageValue("(typeof secret==='string')?secret:''");
+    if (fresh || _key.isEmpty) {
+      final r = await _send(http.Request('GET', Uri.parse('${AppConfig.site}/settings')), ajax: false);
+      _key = RegExp(r'''secret\s*=\s*["']([^"']+)["']''').firstMatch(utf8.decode(r.bodyBytes, allowMalformed: true))?.group(1) ?? '';
+    }
+    if (_key.isEmpty) throw const GkError('Open Home once, then try again.');
+    return _key;
+  }
+
+  static void forgetKeys() => _key = '';
+
+  static const _part = 4 * 1024 * 1024;
+
+  /// Sends a file the way the website's own upload buttons do, in parts, and answers where it was saved.
+  static Future<String> upload(String path, String name, {String type = 'photos', required String handle, Map<String, String> more = const {}, ValueChanged<double>? onProgress, bool again = false}) async {
+    final file = File(path), size = await file.length(), parts = (size / _part).ceil().clamp(1, 100000);
+    if (size == 0) throw const GkError('This file is empty.');
+    final key = await _uploadKey(again), guid = '${DateTime.now().microsecondsSinceEpoch}', safe = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    dynamic last;
+    for (var i = 0; i < parts; i++) {
+      final from = i * _part, to = (from + _part).clamp(0, size);
+      final r = http.MultipartRequest('POST', Uri.parse('${AppConfig.site}/includes/ajax/data/upload.php'))
+        ..fields.addAll({'name': safe, 'guid': guid, 'type': type, 'handle': handle, 'multiple': 'false', 'secret': key, 'chunkIndex': '$i', 'totalChunks': '$parts', ...more})
+        ..files.add(http.MultipartFile('file', file.openRead(from, to), to - from, filename: safe));
+      try {
+        last = _answer(await _send(r, seconds: 180));
+      } on GkError catch (e) {
+        if (!again && i == 0 && e.message.toLowerCase().contains('secret')) return upload(path, name, type: type, handle: handle, more: more, onProgress: onProgress, again: true);
+        rethrow;
+      }
+      onProgress?.call(to / size);
+    }
+    final f = (last as Map)['file'], s = f is Map ? f['source'] : f;
+    if (s is! String || s.isEmpty) throw const GkError('The file could not be sent.');
     return s;
   }
+
+  static Future<String> uploadPhoto(String path, String name) => upload(path, name, handle: 'chat');
 
   static final _seen = <String>{};
   static void adSeen(Json ad) {
@@ -124,6 +212,8 @@ class Native {
   static Future<String> Function(String js) pageValue = (_) async => '';
   static void Function() off = () {};
   static void Function(int tab) goTab = (_) {};
+  /// Starts a call the way the website's call button does; the native call screen takes over from there.
+  static void Function(int uid, String name, String avatar, bool video) call = (_, __, ___, ____) {};
 
   static final counts = ValueNotifier<Json>({'messages': 0, 'notifs': 0});
   static final me = ValueNotifier<Json>({});
@@ -159,6 +249,18 @@ class Saved {
     try {
       await (await SharedPreferences.getInstance()).setString('$_p$key', jsonEncode(j));
     } catch (_) {/* a full phone: the app still works */}
+  }
+
+  /// Pages opened before: the newest 60 are kept.
+  static Future<void> page(String key, Json j) async {
+    if (jsonEncode(j).length > 400000) return;
+    await write(key, j);
+    try {
+      final p = await SharedPreferences.getInstance(), l = p.getStringList('${_p}pages') ?? <String>[];
+      l..remove(key)..add(key);
+      while (l.length > 60) { await p.remove('$_p${l.removeAt(0)}'); }
+      await p.setStringList('${_p}pages', l);
+    } catch (_) {}
   }
 
   static Future<void> clear() async {

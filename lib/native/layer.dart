@@ -5,10 +5,14 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import 'api.dart';
 import 'chat.dart';
+import 'compose.dart';
 import 'home.dart';
 import 'lists.dart';
+import 'more.dart';
 import 'post.dart';
+import 'profile.dart';
 import 'reels.dart';
+import 'site.dart';
 
 /// The native part of the app: Home, Reels and Messages with their own page stack, drawn over the web view.
 /// The web view stays loaded behind it for everything that has no native screen yet, and for calls.
@@ -56,7 +60,28 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     if (_ahead) return;
     _ahead = true;
     // once Home is up, load the other screens ahead so they are ready when tapped
-    Future.delayed(const Duration(seconds: 2), () { if (mounted && _on) { _reels.start(); _chats.start(peek: true); _rev.value++; } });
+    Future.delayed(const Duration(seconds: 2), () { if (mounted && _on) { _reels.start(); _chats.start(peek: true); _rev.value++; _stock(); } });
+  }
+
+  /// Then, one after another and without hurry, the first page of the Marketplace, the modules, notifications and the menu pages:
+  /// they are on the phone before they are opened.
+  Future<void> _stock() async {
+    final who = _member;
+    Future<void> keep(String action, String key, [Map<String, String> q = const {}]) async {
+      if (!mounted || who != _member || !_on) return;
+      try {
+        final j = await GkApi.get(action, q);
+        if (mounted && who == _member && _on && j['ok'] == true) await Saved.write(key, j);
+      } catch (_) {/* it loads when it is opened */}
+    }
+    await keep('market', 'market');
+    await keep('notifs', 'notifs', {'peek': '1'});
+    for (final m in modules) { final id = Uri.parse(m.url).pathSegments.first; if (id != 'market') await keep('module', 'm_$id', {'m': id}); }
+    try { await Setup.load(); } catch (_) {}
+    for (final p in const ['/settings', '/wallet']) {
+      if (!mounted || who != _member || !_on) return;
+      try { final j = await GkApi.page(path: p); if (j['blocks'] is List && mounted && who == _member) await Saved.page('p_$p', j); } catch (_) {}
+    }
   }
 
   Future<void> _counts() async {
@@ -108,6 +133,8 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     _on = false;
     _ahead = false;
     _uid = null;
+    Setup.now = {};
+    GkApi.forgetKeys();
     Native.nav.currentState?.popUntil((r) => r.isFirst);
     Native.counts.value = {'messages': 0, 'notifs': 0};
     _make();
@@ -137,25 +164,49 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     return true;
   }
 
-  /// Opens the address in a native screen when there is one.
+  /// First words of an address that are not a member's name.
+  static const _known = {'admincp', 'modcp', 'ads', 'agarwood', 'ai-chat', 'api', 'apis', 'badge-store', 'blogs', 'boosted', 'connect', 'contacts', 'contests', 'contest', 'courses', 'create_course', 'create_lms', 'course_page', 'course_feed', 'enrolled_course', 'dating', 'developers', 'directory', 'esports', 'events', 'fitness', 'food', 'forums', 'funding', 'games', 'gkapp', 'gkpay', 'gobusiness', 'goevents', 'goauto', 'goproperty', 'goservices', 'goclean', 'gotranslate', 'gomatch', 'gonotes', 'hotels', 'im', 'influencers', 'jobs', 'live', 'live-map', 'lms', 'lms_post', 'market', 'merits', 'movie', 'movies', 'music', 'my', 'my_course', 'offers', 'packages', 'photos', 'portfolio', 'reset', 'revoke', 'services', 'settings', 'share', 'signin', 'signout', 'signup', 'sohbet', 'started', 'static', 'statistics', 'storage', 'support', 'tickets', 'upgraded', 'wallet', 'watch', 'activation', 'content', 'dtr-app', 'android', 'app-login', 'people'};
+  /// Pages that only work with their own scripts: payments, live, games, long posting forms.
+  static final _web = RegExp(r'^/(admincp|modcp|sign(in|up|out)|reset|connect|live|gkpay|gomatch|ai-chat|im|games|packages|music|movies?|watch|contests?|badge-store|goauto/(post|adcreate|map|chat|compare)|goproperty/(post|map|broker|console)|goservices/(post|near|calendar)|goevents/(new|create|edit|near)|ads/(new|edit)|blogs/(new|edit)|market/(new|edit|cart|checkout)|agarwood/create)(/|$|\?)');
+
+  /// Opens the address in a native screen. False: the website has to show it.
   static bool show(Uri u) {
-    if (u.queryParameters.keys.any((k) => k != 'notify_id')) return false;
     final s = u.pathSegments.where((x) => x.isNotEmpty).toList();
-    if (s.isEmpty) { Native.goTab(0); return true; }
-    final id = s.length == 2 ? int.tryParse(s[1]) : null;
-    if (s[0] == 'posts' && id != null) { Native.push(PostPage(id: id)); return true; }
-    if (s[0] == 'messages' && id != null) { Native.push(ChatPage(chat: id)); return true; }
-    if (s.length > 1) return false;
-    switch (s[0]) {
-      case 'reels': Native.goTab(1); return true;
-      case 'messages': Native.goTab(2); return true;
-      case 'notifications': Native.push(const NotifsPage()); return true;
-      case 'market': Native.push(const MarketPage()); return true;
+    final q = {...u.queryParameters}..remove('notify_id');
+    if (s.isEmpty) { if (q.isNotEmpty) return false; Native.goTab(0); return true; }
+    final a = s[0], id = s.length > 1 ? int.tryParse(s[1]) : null, one = s.length == 1;
+    if (a.contains('.')) return false;
+    Widget? w;
+    if (q.isEmpty) {
+      if (one) {
+        switch (a) {
+          case 'reels': Native.goTab(1); return true;
+          case 'messages': Native.goTab(2); return true;
+          case 'notifications': w = const NotifsPage();
+          case 'market': w = const MarketPage();
+          case 'saved' || 'memories' || 'popular' || 'discover': w = postsPage(a);
+          case 'groups' || 'pages': w = spacesPage(a);
+          case 'people': w = peoplePage(at: 3);
+          case 'search': w = const SearchPage();
+        }
+        for (final m in modules) { if (w == null && Uri.parse(m.url).pathSegments.first == a) w = ModulePage(a, m); }
+      } else if (id != null && s.length == 2) {
+        if (a == 'posts' || a == 'reels') w = PostPage(id: id);
+        if (a == 'messages') w = ChatPage(chat: id);
+      }
+      if (a == 'people' && s.length == 2) w = peoplePage(at: s[1] == 'sent_requests' ? 1 : 0);
+      if ((a == 'groups' || a == 'pages') && s.length == 2) w = s[1] == 'joined' || s[1] == 'liked' || s[1] == 'manage' ? spacesPage(a, at: s[1] == 'manage' ? 2 : 0) : s[1] == 'category' ? null : SpacePage(a == 'groups' ? 'group' : 'page', s[1]);
     }
-    for (final m in modules) {
-      if (Uri.parse(m.url).pathSegments.first == s[0]) { Native.push(ModulePage(s[0], m)); return true; }
+    if (a == 'search') w = SearchPage(q: q['query'] ?? (s.length > 2 ? s[2] : ''));
+    if (w == null) {
+      if (a == 'messages' || a == 'posts' || a == 'groups' || a == 'pages') return false;
+      final path = q.isEmpty ? u.path : '${u.path}?${u.query}';
+      if (_web.hasMatch(path) || (a == 'started')) return false;
+      w = !_known.contains(a) && RegExp(r'^[A-Za-z0-9._]+$').hasMatch(a) ? (one ? ProfilePage(username: a) : null) : SitePage(path);
+      if (w == null) return false;
     }
-    return false;
+    Native.push(w);
+    return true;
   }
 
   @override

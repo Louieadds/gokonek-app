@@ -1,19 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../config.dart';
 import 'api.dart';
 import 'chat.dart';
+import 'compose.dart';
+import 'more.dart';
 import 'widgets.dart';
 
 class ProfilePage extends StatefulWidget {
   final int id;
-  const ProfilePage({super.key, required this.id});
+  final String username;
+  const ProfilePage({super.key, this.id = 0, this.username = ''});
   @override
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  late final _data = Paged('profile', listKey: 'posts', query: {'id': '${widget.id}'})..start();
+  late final _data = Paged('profile', listKey: 'posts', query: widget.id > 0 ? {'id': '${widget.id}'} : {'u': widget.username}, saveAs: widget.id > 0 ? 'user_${widget.id}' : null)..start();
+  int get _id => (_data.first['user'] as Map?)?['id'] as int? ?? widget.id;
   bool _busy = false;
 
   @override
@@ -26,8 +31,22 @@ class _ProfilePageState extends State<ProfilePage> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await GkApi.connect(action, widget.id);
+      await GkApi.connect(action, _id);
       u.addAll(after);
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _picture(Json u, String handle) async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2048, maxHeight: 2048, imageQuality: 88);
+    if (x == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await GkApi.upload(x.path, x.name, handle: handle, more: {'id': '$_id'});
+      await _data.refresh();
+      if (mounted) Native.say(context, 'Changed');
     } catch (e) {
       if (mounted) Native.say(context, e);
     }
@@ -56,7 +75,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _head(BuildContext context, Json u) {
     final c = Theme.of(context).colorScheme, rel = '${u['rel']}', on = u['friends_on'] == true;
-    Widget stat(int n, String l) => Expanded(child: Column(children: [Text(count(n), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)), Text(l, style: TextStyle(fontSize: 12.5, color: c.onSurfaceVariant))]));
+    Widget stat(int n, String l, int at) => Expanded(child: InkWell(onTap: at < 0 ? null : () => Native.push(friendsPage(_id, '${u['name']}', at: at)), child: Column(children: [Text(count(n), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)), Text(l, style: TextStyle(fontSize: 12.5, color: c.onSurfaceVariant))])));
     return Container(
       color: c.surface,
       margin: const EdgeInsets.only(bottom: 8),
@@ -69,11 +88,16 @@ class _ProfilePageState extends State<ProfilePage> {
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: NameLine(u, size: 21)),
         if ('${u['bio']}'.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 6, 20, 0), child: Text('${u['bio']}', textAlign: TextAlign.center)),
         const SizedBox(height: 12),
-        Row(children: [stat(u['posts'] as int? ?? 0, 'Posts'), if (on) stat(u['friends'] as int? ?? 0, 'Friends'), stat(u['followers'] as int? ?? 0, 'Followers')]),
+        Row(children: [stat(u['posts'] as int? ?? 0, 'Posts', -1), if (on) stat(u['friends'] as int? ?? 0, 'Friends', 0), stat(u['followers'] as int? ?? 0, 'Followers', 1), Expanded(child: IconButton(tooltip: 'Photos', icon: const Icon(Icons.photo_library_outlined), onPressed: () => Native.push(PhotosPage(_id))))]),
         Padding(
           padding: const EdgeInsets.all(12),
           child: rel == 'me'
-              ? SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => Native.openWeb('${AppConfig.site}/settings/profile'), icon: const Icon(Icons.edit_outlined), label: const Text('Edit profile')))
+              ? Wrap(spacing: 8, runSpacing: 4, alignment: WrapAlignment.center, children: [
+                  FilledButton.icon(onPressed: () async { if (await Native.push<bool>(const ComposePage()) == true) _data.refresh(); }, icon: const Icon(Icons.edit), label: const Text('Post')),
+                  OutlinedButton(onPressed: () => Native.open('${AppConfig.site}/settings/profile'), child: const Text('Edit profile')),
+                  OutlinedButton(onPressed: _busy ? null : () => _picture(u, 'picture-user'), child: const Text('Change photo')),
+                  OutlinedButton(onPressed: _busy ? null : () => _picture(u, 'cover-user'), child: const Text('Change cover')),
+                ])
               : Row(children: [
                   if (on)
                     Expanded(
@@ -90,7 +114,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   if (on) const SizedBox(width: 8),
                   Expanded(child: FilledButton.tonal(onPressed: _busy ? null : () => _do(u, u['following'] == true ? 'unfollow' : 'follow', {'following': u['following'] != true}), child: Text(u['following'] == true ? 'Following' : 'Follow', maxLines: 1))),
                   const SizedBox(width: 8),
-                  IconButton.filledTonal(tooltip: 'Message', onPressed: () => u['chat_web'] == true ? Native.openWeb('${u['url']}') : Native.push(ChatPage(to: widget.id, name: '${u['name']}', avatar: '${u['avatar']}')), icon: const Icon(Icons.chat_bubble_outline)),
+                  IconButton.filledTonal(tooltip: 'Message', onPressed: () => u['chat_web'] == true ? Native.openWeb('${u['url']}') : Native.push(ChatPage(to: _id, name: '${u['name']}', avatar: '${u['avatar']}')), icon: const Icon(Icons.chat_bubble_outline)),
                 ]),
         ),
       ]),
