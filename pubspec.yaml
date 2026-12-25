@@ -17,6 +17,8 @@ dependencies:
   ota_update: '>=6.0.0 <8.0.0'
   in_app_update: ^4.2.3  # Google Play's own update screen (Play Store build)
   http: '>=1.2.0 <2.0.0'
+  cached_network_image: ^3.4.1  # native feed: pictures kept on the phone
+  shared_preferences: ^2.3.0    # native feed: last feed, shown at once on opening
   flutter_foreground_task: '>=8.10.0 <10.0.0'
   flutter_callkit_incoming: ^2.5.8
   agora_rtc_engine: '>=6.5.0 <7.0.0'

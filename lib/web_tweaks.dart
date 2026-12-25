@@ -56,6 +56,15 @@ body { padding-bottom: 0 !important; -webkit-tap-highlight-color: transparent; }
     send();
     if (!window.__gkThemeObs) { window.__gkThemeObs = new MutationObserver(send); window.__gkThemeObs.observe(b, {attributes: true, attributeFilter: ['class']}); }
   } catch (e) {}
+  /* a window of the page (create post, ringing call...) is open: the app must not cover it with its own feed */
+  try {
+    var m = document.body, was = null, tell = function(){
+      var on = m.classList.contains('modal-open') || !!document.querySelector('.modal.show');
+      if (on !== was && window.flutter_inappwebview) { was = on; window.flutter_inappwebview.callHandler('gkModal', on); }
+    };
+    tell();
+    if (!window.__gkModalObs) { window.__gkModalObs = new MutationObserver(tell); window.__gkModalObs.observe(m, {attributes: true, attributeFilter: ['class']}); }
+  } catch (e) {}
   try {
 /* Reels: next / previous by swipe, mouse wheel, drag or arrow keys (backs up the website's own swipe) */
 (function () {

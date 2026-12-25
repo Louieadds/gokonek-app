@@ -22,6 +22,7 @@ import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'config.dart';
 import 'incoming_call.dart';
 import 'native_call.dart';
+import 'native_feed.dart';
 import 'store_rules.dart';
 import 'updater.dart';
 import 'web_tweaks.dart';
@@ -115,6 +116,10 @@ class _ShellState extends State<Shell> {
   bool _inCall = false;
   final NativeCall _call = NativeCall();
   Timer? _callBeat;
+  final _feedKey = GlobalKey<NativeFeedState>();
+  bool _feedOn = false;             // gokonek.com allows the native Home feed for this member
+  bool _webWindow = false;          // the page has a window open (create post, a ringing call...): it must be seen
+  bool get _showFeed => _feedOn && _tab == 0 && !_webWindow && !(_inCall && !_call.active);
   OverlayEntry? _banner;
   Timer? _bannerTimer;
 
@@ -313,6 +318,7 @@ class _ShellState extends State<Shell> {
   /// Push notifications (Firebase Cloud Messaging, no cost): ask once, then link this phone to the signed-in member.
   void _onUser(Map j) {
     final uid = j['user_id'];
+    _feedKey.currentState?.userChanged(uid is int ? uid : int.tryParse('$uid'));
     final on = (j['push'] ?? '').toString() == 'fcm';
     if (Firebase.apps.isEmpty) return;
     if (!_pushReady) {
@@ -671,6 +677,15 @@ class _ShellState extends State<Shell> {
     SystemNavigator.pop();
   }
 
+  /// A tap in the native feed: gokonek.com pages open in the app right away, other websites in the browser.
+  void _openFromFeed(String url) {
+    final u = Uri.tryParse(url);
+    if (u == null) return;
+    if (!_inside(u)) { if (u.scheme == 'https' || u.scheme == 'http') _external(u); return; }
+    if (!_blockedByCall() && !StoreRules.isBlocked(u)) setState(() => _tab = -1); // show the page while it loads
+    _open(url);
+  }
+
   Future<void> _create(CreateItem it) async {
     if (_blockedByCall()) return;
     if (it.url != null) return _open(it.url!);
@@ -927,6 +942,10 @@ class _ShellState extends State<Shell> {
                 c.addJavaScriptHandler(handlerName: 'gkTheme', callback: (args) {
                   if (args.isNotEmpty) _onTheme(args[0] == true);
                 });
+                c.addJavaScriptHandler(handlerName: 'gkModal', callback: (args) {
+                  final on = args.isNotEmpty && args[0] == true;
+                  if (mounted && on != _webWindow) setState(() => _webWindow = on);
+                });
                 c.addJavaScriptHandler(handlerName: 'gkUser', callback: (args) {
                   if (args.isNotEmpty && args[0] is Map) _onUser(args[0] as Map);
                 });
@@ -950,7 +969,7 @@ class _ShellState extends State<Shell> {
               },
               onConsoleMessage: kDebugMode ? (c, m) => debugPrint('GKWEB console ${m.messageLevel}: ${m.message}') : null,
               onReceivedHttpError: kDebugMode ? (c, req, res) => debugPrint('GKWEB http ${res.statusCode} ${req.url}') : null,
-              onLoadStart: (c, url) { if (kDebugMode) debugPrint('GKWEB start $url'); _pageReady = false; _syncTab(url); _onCall(false, false); /* a new page means no call */ },
+              onLoadStart: (c, url) { if (kDebugMode) debugPrint('GKWEB start $url'); _pageReady = false; if (_webWindow) setState(() => _webWindow = false); _syncTab(url); _onCall(false, false); /* a new page means no call */ },
               onLoadStop: (c, url) async {
                 if (kDebugMode) debugPrint('GKWEB stop $url ${await c.getTitle()}');
                 // screenshot robot (test builds): close the cookie notice so the page shows
@@ -1039,6 +1058,17 @@ class _ShellState extends State<Shell> {
                 child: LinearProgressIndicator(value: _progress, minHeight: 2.5, color: AppConfig.brand, backgroundColor: Colors.transparent),
               ),
             if (_offline) _OfflineScreen(onRetry: _retry),
+            Positioned.fill(
+              child: Offstage(
+                offstage: !_showFeed,
+                child: NativeFeed(
+                  key: _feedKey,
+                  onOpen: _openFromFeed,
+                  onWrite: () => _create(createItems.first),
+                  onAvailable: (on) { if (mounted && on != _feedOn) setState(() => _feedOn = on); },
+                ),
+              ),
+            ),
           ]),
         ),
         bottomNavigationBar: _immersive ? null : NavigationBar(
@@ -1051,6 +1081,7 @@ class _ShellState extends State<Shell> {
             if (_blockedByCall()) return;
             if (i == 2) return _createSheet();
             if (i == 4) return _menu();
+            if (i == 0 && _showFeed) { _feedKey.currentState?.toTop(); return; }
             final t = _barOf.indexOf(i);
             setState(() => _tab = i);
             _open(tabs[t].url);
