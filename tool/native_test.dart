@@ -344,7 +344,7 @@ void main() {
     await settle(t);
     for (var i = 0; i < 8 && find.textContaining('Kape').evaluate().isEmpty; i++) { await t.drag(find.byType(ListView).last, const Offset(0, -250)); await t.pump(const Duration(milliseconds: 200)); }
     expect(find.textContaining('Kape'), findsOneWidget);
-    for (final (tab, text) in const [('Bills', 'Kuryente'), ('Savings', 'Bagong laptop'), ('Debts', 'Paolo owes me')]) { await t.tap(find.text(tab).first); await settle(t); expect(find.text(text), findsOneWidget); }
+    for (final (tab, text) in const [('Bills', 'Kuryente'), ('Savings', 'Bagong laptop'), ('Debts', 'Paolo owes me')]) { await t.ensureVisible(find.text(tab).first); await settle(t); await t.tap(find.text(tab).first); await settle(t); expect(find.text(text), findsOneWidget); }
     expect(t.takeException(), isNull);
   });
 

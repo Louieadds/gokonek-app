@@ -1,2 +1,1 @@
-New: GoServices. Find trusted local services near you, post what you need and get quotes, or offer your own service. Open it from the Menu.
-GoServices also has a cleaner look and works in dark mode.
+New: a faster GoKonek. Home, Reels, Messages, My Day, People, Groups, Pages, Marketplace, GoEvents, Group Chat, Live Map, GoCalendar, GoBudget and GoResume now open right inside the app, with a fresh new look in light and dark.
