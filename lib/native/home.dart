@@ -4,6 +4,7 @@ import '../config.dart';
 import 'api.dart';
 import 'compose.dart';
 import 'day.dart';
+import 'explore.dart';
 import 'lists.dart';
 import 'more.dart';
 import 'widgets.dart';
@@ -112,6 +113,7 @@ class HomeScreenState extends State<HomeScreen> {
           },
         ),
       ),
+      const ExploreStrip(),
     ]);
   }
 

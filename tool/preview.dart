@@ -9,6 +9,7 @@ import 'package:gokonek_app/config.dart';
 import 'package:gokonek_app/native/api.dart';
 import 'package:gokonek_app/native/compose.dart';
 import 'package:gokonek_app/native/day.dart';
+import 'package:gokonek_app/native/explore.dart';
 import 'package:gokonek_app/native/form.dart';
 import 'package:gokonek_app/native/layer.dart';
 
@@ -77,6 +78,7 @@ class _ShellState extends State<_Shell> {
     Native.nav.currentState?.popUntil((r) => r.isFirst);
     if (s.startsWith('tab:')) return setState(() => _tab = int.parse(s.substring(4)));
     if (s == 'day') { sample('home', {}).then((h) => _top.currentState?.push(MaterialPageRoute(builder: (_) => StoryPage([for (final x in h['stories'] as List) x as Json], 1, plus: h['story'] as Map)))); return; }
+    if (s == 'explore') { Native.push(const ExplorePage()); return; }
     if (s == 'newday') { Native.push(const StoryCompose()); return; }
     if (s == 'newpost') { Native.push(const ComposePage()); return; }
     if (s == 'sell') { Native.push(const SellPage()); return; }

@@ -70,6 +70,8 @@ const _list = {
   'market': [('Acer Aspire 5', '₱18,500', 'Tagaytay City', 'laptop', 'Used'), ('Pocket WiFi, bagong bago', '₱1,250', 'Silang, Cavite', 'electronics', 'New'), ('Washing machine repair kit', '₱850', 'Dasmariñas', 'appliance', 'New'), ('Aso, Shih Tzu puppy', '₱7,000', 'Tagaytay City', 'pet', ''), ('Handyman tools set', '₱2,300', 'Amadeo, Cavite', 'tools', 'Used'), ('Agarwood seedling', '₱150', 'Silang, Cavite', 'agarwood', 'New')],
   'goauto': [('2021 Toyota Fortuner 2.4 G', '₱1,285,000', 'Quezon City', 'car1', 'For Sale'), ('2019 Honda Civic RS', '₱895,000', 'Makati City', 'car2', 'For Sale'), ('2022 Mitsubishi Xpander', '₱920,000', 'Tagaytay City', 'car3', 'For Sale'), ('Toyota Vios for rent', '₱1,800 /day', 'Pasay City', 'car4', 'For Rent'), ('2020 Nissan Navara', '₱1,050,000', 'Calamba', 'car5', 'For Sale'), ('2018 Suzuki Ertiga', '₱560,000', 'Imus, Cavite', 'car6', 'For Sale')],
   'goproperty': [('1BR Condo, furnished', '₱28,000 /mo', 'Makati City', 'home1', 'For Rent'), ('3BR House and lot', '₱5,800,000', 'Silang, Cavite', 'home2', 'For Sale'), ('Lot, 300 sqm, overlooking', '₱3,600,000', 'Tagaytay City', 'home3', 'For Sale'), ('Studio near SM', '₱12,500 /mo', 'Dasmariñas', 'home4', 'For Rent'), ('Townhouse, 2 storey', '₱3,200,000', 'General Trias', 'home5', 'For Sale'), ('Commercial space', '₱45,000 /mo', 'Tagaytay City', 'home6', 'For Rent')],
+  'gobusiness': [('Coffee shop, pasalo', '₱650,000', 'Tagaytay City', 'food', 'For Sale'), ('Computer repair shop', '₱420,000', 'Dasmariñas', 'laptopfix', 'For Sale'), ('Looking for a partner: plant nursery', '₱300,000', 'Silang, Cavite', 'plant', 'Joint Venture'), ('Moving service with 2 trucks', '₱1,900,000', 'Imus, Cavite', 'moving', 'For Sale'), ('Events and catering', '₱550,000', 'Alfonso, Cavite', 'party', 'Funding')],
+  'agarwood': [('Agarwood seedlings, 1 foot', '₱150', 'Silang, Cavite', 'agarwood', 'Nursery'), ('Agarwood saplings, 3 feet', '₱450', 'Silang, Cavite', 'plant', 'Nursery'), ('Planting tools set', '₱1,200', 'Amadeo, Cavite', 'tools', 'Supplies')],
   'goservices': [('House cleaning', 'From ₱800', 'Tagaytay City', 'cleaning', ''), ('Lipat bahay', 'From ₱3,500', 'Cavite', 'moving', ''), ('Tubero', 'From ₱500', 'Silang', 'sink', ''), ('Aircon cleaning', '₱700', 'Tagaytay City', 'aircon', '')],
   'goevents': [('Christmas Bazaar', 'Free', 'Dec 27 · Tagaytay', 'party', ''), ('Acoustic Night', '₱250', 'Dec 30 · Alfonso', 'music', ''), ('Job Fair 2027', 'Free', 'Jan 9 · Dasmariñas', 'career', ''), ('Plant Swap', 'Free', 'Jan 17 · Silang', 'plant', '')],
 };
@@ -80,7 +82,7 @@ Json _space(int i, String kind, String t, String img, String sub, String st) => 
 List<Json> _copy(List l) => [for (final x in l) Map<String, dynamic>.from(x as Map)];
 
 Json _page(String path) {
-  final m = RegExp(r'^/(goauto|goproperty|goservices|goevents)/listing/(\d+)').firstMatch(path);
+  final m = RegExp(r'^/(goauto|goproperty|gobusiness|agarwood|goservices|goevents)/listing/(\d+)').firstMatch(path);
   if (m != null) {
     final x = _listing(m[1]!)[int.parse(m[2]!) - 1];
     return {'ok': true, 'title': x['title'], 'blocks': [

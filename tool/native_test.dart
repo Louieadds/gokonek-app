@@ -8,6 +8,7 @@ import 'package:gokonek_app/native/api.dart';
 import 'package:gokonek_app/native/chat.dart';
 import 'package:gokonek_app/native/compose.dart';
 import 'package:gokonek_app/native/day.dart';
+import 'package:gokonek_app/native/explore.dart';
 import 'package:gokonek_app/native/extras.dart';
 import 'package:gokonek_app/native/form.dart';
 import 'package:gokonek_app/native/more.dart';
@@ -193,7 +194,7 @@ void main() {
     'site page': const SitePage('/goauto/listing/1'), 'pop-up form': const FormPage(modal: 'modules/add.php?type=group'), 'write a post': const ComposePage(), 'my day': const StoryCompose(), 'sell': const SellPage(),
     'saved': postsPage('saved'), 'people': peoplePage(), 'friends': friendsPage(9, long), 'groups': spacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'photos': const PhotosPage(9),
     'my day viewer': StoryPage(days(), 0, plus: plus), 'music': const MusicPage(), 'close friends': const CloseFriendsPage(), 'scheduled': const ScheduledDayPage(), 'archive': const ArchivePage(), 'who': const WhoPage('post', 1), 'pick people': const PickPeople(title: long, button: 'Next'),
-    'notifications': const NotifsPage(), 'market': const MarketPage(), 'module': ModulePage('goauto', modules.first),
+    'notifications': const NotifsPage(), 'market': const MarketPage(), 'explore': const ExplorePage(), 'module': ModulePage('goauto', modules.first),
   };
   for (final dark in [false, true]) {
     pages.forEach((name, page) => testWidgets('$name ${dark ? 'dark' : 'light'}', (t) async {
