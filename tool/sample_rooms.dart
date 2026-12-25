@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:gokonek_app/native/api.dart';
 
+import 'sample_jobs.dart';
+
 class RoomSample {
   final String Function(String) pic;
   final String Function(String) say; // the tests put very long words here
@@ -127,5 +129,6 @@ class RoomSample {
     return '${q['do']}'.startsWith(RegExp('bud_|res_')) ? {'ok': true} : null;
   }
 
-  Json? answer(String a, Map<String, String> q) => switch (a) { 'gomatch' => matchPage(q), 'match' => match(q), 'rooms' => rooms(), 'room' => room(q), 'livemap' => mapPage(), 'map' => map(q), 'notes' => plan(q), _ => null };
+  late final _jobs = JobSample(pic, say);
+  Json? answer(String a, Map<String, String> q) => _jobs.answer(a, q) ?? switch (a) { 'gomatch' => matchPage(q), 'match' => match(q), 'rooms' => rooms(), 'room' => room(q), 'livemap' => mapPage(), 'map' => map(q), 'notes' => plan(q), _ => null };
 }
