@@ -90,6 +90,8 @@ class _ProfilePageState extends State<ProfilePage> {
         const SizedBox(height: 54),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: NameLine(u, size: 21)),
         if ('${u['bio']}'.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 6, 20, 0), child: Text('${u['bio']}', textAlign: TextAlign.center)),
+        const SizedBox(height: 10),
+        Highlights(_id, key: ValueKey('h$_id'), name: '${u['name']}', avatar: '${u['avatar']}', mine: rel == 'me', title: true),
         const SizedBox(height: 12),
         Row(children: [stat(u['posts'] as int? ?? 0, 'Posts', -1), if (on) stat(u['friends'] as int? ?? 0, 'Friends', 0), stat(u['followers'] as int? ?? 0, 'Followers', 1), Expanded(child: IconButton(tooltip: 'Photos', icon: const Icon(Icons.photo_library_outlined), onPressed: () => Native.push(PhotosPage(_id))))]),
         Padding(
@@ -120,7 +122,6 @@ class _ProfilePageState extends State<ProfilePage> {
                   IconButton.filledTonal(tooltip: 'Message', onPressed: () => u['chat_web'] == true ? Native.openWeb('${u['url']}') : Native.push(ChatPage(to: _id, name: '${u['name']}', avatar: '${u['avatar']}')), icon: const Icon(Icons.chat_bubble_outline)),
                 ]),
         ),
-        Highlights(_id, key: ValueKey('h$_id'), name: '${u['name']}', avatar: '${u['avatar']}', mine: rel == 'me'),
       ]),
     );
   }

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart' show CookieManager, WebUri;
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
@@ -168,7 +169,7 @@ class GkApi {
     return _key;
   }
 
-  static void forgetKeys() { _key = ''; dayKey = ''; }
+  static void forgetKeys() { _key = ''; dayKey = ''; _notes = ''; }
 
   static const _part = 4 * 1024 * 1024;
 
@@ -195,6 +196,31 @@ class GkApi {
     final f = (last as Map)['file'], s = f is Map ? f['source'] : f;
     if (s is! String || s.isEmpty) throw const GkError('The file could not be sent.');
     return s;
+  }
+
+  /// One photo for a posting form of a module, sent the moment it is chosen. Answers {id: ...}.
+  static Future<Json> sendPhoto(String url, String path, Map<String, String> fields) async {
+    if (sample != null) return {'id': '${DateTime.now().microsecondsSinceEpoch}'};
+    final u = Uri.parse(url);
+    if (u.host != Uri.parse(AppConfig.site).host || u.scheme != 'https') throw const GkError('This photo cannot be sent.');
+    final r = http.MultipartRequest('POST', u)..fields.addAll(fields)..files.add(await http.MultipartFile.fromPath('photo', path, filename: 'photo.jpg', contentType: MediaType('image', 'jpeg')));
+    final j = _decode(await _send(r, seconds: 120));
+    if (j is! Map || j['ok'] != true) throw GkError(j is Map && j['error'] is String ? _clean('${j['error']}') : 'The photo could not be sent.');
+    return Map<String, dynamic>.from(j);
+  }
+
+  static String _notes = '';
+  /// GoNotes: every request is a POST with its own token, which the site renews by itself.
+  static Future<Json> notes(String action, [Map<String, String> body = const {}]) async {
+    if (sample != null) return sample!('notes', {'do': action, ...body});
+    for (var i = 0; ; i++) {
+      final r = await _send(http.Request('POST', Uri.parse('${AppConfig.site}/content/plugins/gonotes/ajax.php'))..bodyFields = {'do': action, 'token': _notes, ...body}..headers.addAll({'X-GONOTES': '1', 'Origin': AppConfig.site}));
+      final j = _decode(r);
+      if (j is! Map) throw const GkError('No connection. Please try again.');
+      if (j['code'] == 'token' && j['token'] is String && i == 0) { _notes = '${j['token']}'; continue; }
+      if (j['ok'] != true) throw GkError('${j['message'] ?? 'This could not be done. Please try again.'}');
+      return Map<String, dynamic>.from(j);
+    }
   }
 
   static Future<String> uploadPhoto(String path, String name) => upload(path, name, handle: 'chat');

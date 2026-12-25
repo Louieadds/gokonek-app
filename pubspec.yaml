@@ -21,6 +21,8 @@ dependencies:
   shared_preferences: ^2.3.0    # native feed: last feed, shown at once on opening
   video_player: ^2.9.0          # Reels, My Day and videos
   image_picker: ^1.1.2          # photo in chat
+  http_parser: ^4.0.2
+  geolocator: ^13.0.2            # "near me" in People and Events, only when tapped
   visibility_detector: ^0.4.0+2 # counts an ad only when it was really on the screen
   record: ^6.0.0                # voice messages and voice comments
   flutter_foreground_task: '>=8.10.0 <10.0.0'

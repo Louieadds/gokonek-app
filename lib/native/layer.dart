@@ -3,13 +3,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
+import 'ai.dart';
 import 'api.dart';
+import 'browse.dart';
 import 'chat.dart';
 import 'compose.dart';
+import 'events.dart';
 import 'home.dart';
 import 'keep.dart';
 import 'lists.dart';
 import 'more.dart';
+import 'notes.dart';
+import 'people.dart';
 import 'post.dart';
 import 'profile.dart';
 import 'reels.dart';
@@ -172,7 +177,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
   /// First words of an address that are not a member's name.
   static const _known = {'admincp', 'modcp', 'ads', 'agarwood', 'ai-chat', 'api', 'apis', 'badge-store', 'blogs', 'boosted', 'connect', 'contacts', 'contests', 'contest', 'courses', 'create_course', 'create_lms', 'course_page', 'course_feed', 'enrolled_course', 'dating', 'developers', 'directory', 'esports', 'events', 'fitness', 'food', 'forums', 'funding', 'games', 'gkapp', 'gkpay', 'gobusiness', 'goevents', 'goauto', 'goproperty', 'goservices', 'goclean', 'gotranslate', 'gomatch', 'gonotes', 'hotels', 'im', 'influencers', 'jobs', 'live', 'live-map', 'lms', 'lms_post', 'market', 'merits', 'movie', 'movies', 'music', 'my', 'my_course', 'offers', 'packages', 'photos', 'portfolio', 'reset', 'revoke', 'services', 'settings', 'share', 'signin', 'signout', 'signup', 'sohbet', 'started', 'static', 'statistics', 'storage', 'support', 'tickets', 'upgraded', 'wallet', 'watch', 'activation', 'content', 'dtr-app', 'android', 'app-login', 'people'};
   /// Pages that only work with their own scripts: payments, live, games, long posting forms.
-  static final _web = RegExp(r'^/(admincp|modcp|sign(in|up|out)|reset|connect|live|gkpay|gomatch|ai-chat|gonotes|chat|live-map|im|games|packages|music|movies?|watch|contests?|badge-store|goauto/(post|adcreate|map|chat|compare)|goproperty/(post|map|broker|console)|goservices/(post|near|calendar)|goevents/(new|create|edit|near)|ads/(new|edit)|blogs/(new|edit)|market/(new|edit|cart|checkout)|agarwood/create)(/|$|\?)');
+  static final _web = RegExp(r'^/(admincp|modcp|sign(in|up|out)|reset|connect|live|gkpay|gomatch|gonotes|ai-chat|chat|live-map|im|games|packages|music|movies?|contests?|badge-store|goauto/(adcreate|map|chat|compare)|goproperty/(map|broker|console)|goservices/(near|calendar)|goevents/(near|checkin|ticket|order)|ads/(new|edit)|blogs/(new|edit)|market/(new|edit|cart|checkout)|agarwood/create)(/|$|\?)');
 
   /// Opens the address in a native screen. False: the website has to show it.
   static bool show(Uri u) {
@@ -190,8 +195,13 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
           case 'notifications': w = const NotifsPage();
           case 'market': w = const MarketPage();
           case 'saved' || 'memories' || 'popular' || 'discover': w = postsPage(a);
-          case 'groups' || 'pages': w = spacesPage(a);
-          case 'people': w = peoplePage(at: 3);
+          case 'groups' || 'pages': w = SpacesPage(a);
+          case 'people': w = const PeoplePage();
+          case 'goevents' || 'events': w = const EventsPage();
+          case 'watch' || 'blogs' || 'jobs' || 'courses' || 'offers' || 'funding': w = BrowsePage(a);
+          case 'games': w = const GamesPage();
+          case 'ai-chat': w = const AiPage();
+          case 'gonotes': if (u.fragment.isEmpty || u.fragment == '/' || RegExp(r'^/(notes|tasks|reminders)$').hasMatch(u.fragment)) w = NotesPage(at: u.fragment == '/tasks' ? 1 : u.fragment == '/reminders' ? 2 : 0);
           case 'search': w = const SearchPage();
         }
         for (final m in modules) { if (w == null && Uri.parse(m.url).pathSegments.first == a) w = ModulePage(a, m); }
@@ -199,8 +209,16 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
         if (a == 'posts' || a == 'reels') w = PostPage(id: id);
         if (a == 'messages') w = ChatPage(chat: id);
       }
-      if (a == 'people' && s.length == 2) w = peoplePage(at: s[1] == 'sent_requests' ? 1 : 0);
-      if ((a == 'groups' || a == 'pages') && s.length == 2) w = s[1] == 'joined' || s[1] == 'liked' || s[1] == 'manage' ? spacesPage(a, at: s[1] == 'manage' ? 2 : 0) : s[1] == 'category' ? null : SpacePage(a == 'groups' ? 'group' : 'page', s[1]);
+      if (a == 'people' && s.length == 2) w = PeoplePage(at: s[1] == 'sent_requests' ? 2 : 1);
+      if ((a == 'groups' || a == 'pages') && s.length == 2) w = s[1] == 'joined' || s[1] == 'liked' || s[1] == 'manage' ? SpacesPage(a, at: s[1] == 'manage' ? 2 : 1) : s[1] == 'category' ? null : SpacePage(a == 'groups' ? 'group' : 'page', s[1]);
+    }
+    if (a == 'goevents' && s.length >= 2) {
+      final e = s[1] == 'event' && s.length == 3 ? int.tryParse(s[2].split('-').first) : null;
+      if (e != null && q.isEmpty) w = EventPage(e);
+      if (s.length == 2 && s[1] == 'calendar') w = const EventsPage(at: 1);
+      if (s.length == 2 && s[1] == 'my') w = const EventsPage(at: 2);
+      if (s.length == 2 && s[1] == 'created') w = const EventsPage(at: 3);
+      if (s.length == 2 && s[1] == 'browse' && q['near'] == null) w = EventsPage(filters: q);
     }
     if (a == 'search') w = SearchPage(q: q['query'] ?? (s.length > 2 ? s[2] : ''));
     if (w == null) {

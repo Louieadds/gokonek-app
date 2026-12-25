@@ -13,6 +13,7 @@ import '../config.dart';
 import 'api.dart';
 import 'compose.dart';
 import 'extras.dart';
+import 'look.dart';
 import 'video.dart';
 import 'widgets.dart';
 
@@ -817,8 +818,8 @@ class _StoryComposeState extends State<StoryCompose> {
 class Highlights extends StatefulWidget {
   final int user;
   final String name, avatar;
-  final bool mine;
-  const Highlights(this.user, {super.key, required this.name, required this.avatar, required this.mine});
+  final bool mine, title;
+  const Highlights(this.user, {super.key, required this.name, required this.avatar, required this.mine, this.title = false});
   @override
   State<Highlights> createState() => _HighlightsState();
 }
@@ -877,7 +878,7 @@ class _HighlightsState extends State<Highlights> {
     if (_l.isEmpty && !widget.mine) return const SizedBox();
     final c = Theme.of(context).colorScheme;
     Widget one(Widget pic, String t, VoidCallback f, [VoidCallback? hold]) => GestureDetector(onTap: f, onLongPress: hold, child: SizedBox(width: 78, child: Column(children: [Container(padding: const EdgeInsets.all(2.5), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.outlineVariant, width: 2)), child: ClipOval(child: SizedBox(width: 56, height: 56, child: pic))), const SizedBox(height: 4), Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))])));
-    return SizedBox(
+    final row = SizedBox(
       height: 98,
       child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
         if (widget.mine) one(Icon(Icons.add, color: c.primary), 'New', () async {
@@ -887,7 +888,61 @@ class _HighlightsState extends State<Highlights> {
         for (final h in _l) one(Pic('${h['cover']}', height: 56, parts: 6), '${h['title']}', () => _open(h), widget.mine ? () => _edit(h) : null),
       ]),
     );
+    if (!widget.title) return row;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 6), child: Text('Highlights', style: TextStyle(fontWeight: FontWeight.w700))), row]);
   }
+}
+
+/// Everything about My Day in one place: what is up now, new ones, highlights, planned, close friends and old ones.
+class MyDayPage extends StatefulWidget {
+  final Paged home;
+  const MyDayPage(this.home, {super.key});
+  @override
+  State<MyDayPage> createState() => _MyDayPageState();
+}
+
+class _MyDayPageState extends State<MyDayPage> {
+  int _round = 0;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: widget.home, builder: (context, _) {
+        final c = Theme.of(context).colorScheme, f = widget.home.first, me = _map(f['me']), uid = f['uid'] as int? ?? 0, all = _maps(f['stories']).where((s) => _maps(s['items']).isNotEmpty).toList();
+        final at = all.indexWhere((s) => s['mine'] == true), now = at < 0 ? 0 : _maps(all[at]['items']).length;
+        Widget box(List<Widget> l) => Container(decoration: Look.card(context), clipBehavior: Clip.antiAlias, margin: const EdgeInsets.fromLTRB(10, 10, 10, 2), child: Material(type: MaterialType.transparency, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: l)));
+        Future<void> add() async { if (await Native.push<bool>(const StoryCompose()) == true) await widget.home.refresh(); }
+        return Scaffold(
+          backgroundColor: pageGrey(context),
+          appBar: AppBar(title: const Text('My Day')),
+          body: RefreshIndicator(
+            onRefresh: () async { await widget.home.refresh(); if (mounted) setState(() => _round++); },
+            child: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+              box([
+                Padding(padding: const EdgeInsets.all(16), child: Row(children: [
+                  Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(width: 3, color: now > 0 ? c.primary : c.outlineVariant)), child: Avatar('${me['avatar'] ?? ''}', 32)),
+                  const SizedBox(width: 14),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(now > 0 ? '$now stor${now == 1 ? 'y' : 'ies'} up now' : 'Nothing up right now', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)), Text('A story stays for 24 hours. A highlight stays on your profile.', style: TextStyle(fontSize: 13, color: c.onSurfaceVariant))])),
+                ])),
+                Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Row(children: [
+                  Expanded(child: FilledButton.icon(onPressed: add, icon: const Icon(Icons.add), label: const Text('Add story'))),
+                  if (now > 0) ...[const SizedBox(width: 10), Expanded(child: OutlinedButton.icon(onPressed: () async { final r = await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => StoryPage(all, at, plus: _map(f['story'])))); if (r == true) widget.home.refresh(); }, icon: const Icon(Icons.play_arrow), label: const Text('See mine')))],
+                ])),
+              ]),
+              if (uid > 0) box([
+                const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 2), child: Text('Highlights', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+                Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: Text('Tap New to choose stories to keep. Press and hold one to rename, add or delete.', style: TextStyle(fontSize: 13, color: c.onSurfaceVariant))),
+                Highlights(uid, key: ValueKey('hm$_round'), name: '${me['name'] ?? ''}', avatar: '${me['avatar'] ?? ''}', mine: true),
+              ]),
+              box([
+                ListTile(leading: const Icon(Icons.schedule), title: const Text('Planned stories'), trailing: const Icon(Icons.chevron_right), onTap: () => Native.push(const ScheduledDayPage())),
+                ListTile(leading: const Icon(Icons.star_border), title: const Text('Close friends'), subtitle: const Text('Choose who sees your close friends stories'), trailing: const Icon(Icons.chevron_right), onTap: () => Native.push(const CloseFriendsPage())),
+                ListTile(leading: const Icon(Icons.history), title: const Text('All my old stories'), subtitle: const Text('Pick some to make a highlight'), trailing: const Icon(Icons.chevron_right), onTap: () async {
+                  final ids = await Native.push<List<int>>(const ArchivePage());
+                  if (ids != null && ids.isNotEmpty && context.mounted) { await addToHighlight(context, ids); if (mounted) setState(() => _round++); }
+                }),
+              ]),
+            ]),
+          ),
+        );
+      });
 }
 
 Future<void> _create(BuildContext context, List<int> ids) async {

@@ -5,7 +5,12 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import 'package:gokonek_app/config.dart';
 import 'package:gokonek_app/native/api.dart';
+import 'package:gokonek_app/native/ai.dart';
+import 'package:gokonek_app/native/browse.dart';
 import 'package:gokonek_app/native/chat.dart';
+import 'package:gokonek_app/native/events.dart';
+import 'package:gokonek_app/native/notes.dart';
+import 'package:gokonek_app/native/people.dart';
 import 'package:gokonek_app/native/compose.dart';
 import 'package:gokonek_app/native/day.dart';
 import 'package:gokonek_app/native/explore.dart';
@@ -29,6 +34,9 @@ Json post(int id, [Json more = const {}]) => {
 Json listing(int i) => {'id': i, 'title': 'Listing $i $long', 'price': '₱1,250,000.00 + ₱25,000 /mo', 'sub': long, 'image': '', 'badge': 'For Sale', 'verified': true, 'url': 'https://gokonek.com/goauto/listing/$i'};
 Json message(int i, [Json more = const {}]) => {'id': i, 'me': i.isEven, 'name': 'Ana', 'avatar': '', 'ago': 60, 'text': 'Message $i', 'image': '', 'video': '', 'voice': '', 'product': null, 'locked': false, ...more};
 Json comment(int i, [List list = const []]) => {'id': i, 'name': 'Ana', 'avatar': '', 'profile': '', 'uid': 5, 'verified': false, 'text': 'Comment $i', 'image': '', 'voice': '', 'ago': 5, 'likes': 3, 'mine': '', 'can_delete': true, 'replies': list.length + 1, 'list': list};
+Json event(int i, [Json more = const {}]) => {'id': i, 'title': '$long $i', 'price': 'Free or ₱1,250.00', 'free': false, 'when': 'Sat, Dec 27 · 9:00 AM', 'sub': '', 'place': long, 'online': false, 'month': 'Dec', 'day': '27', 'date': '2026-12-27', 'last': '2026-12-28', 'group': 'music', 'word': 'Music and arts', 'image': '', 'host': long, 'host_pic': '', 'host_url': 'https://gokonek.com/goevents/host/u1', 'host_ok': true, 'pro': true, 'going': '1,250 going', 'faces': ['', '', ''], 'saved': false, 'act': 'Get tickets', 'act_kind': '', 'soon': 'Tomorrow', 'km': '12 km', 'few': 3, 'badge': 'Sample', 'url': 'https://gokonek.com/goevents/event/$i-x', ...more};
+Json eventPage(int i) => event(i, {'about': long * 6, 'when_long': long, 'address': long, 'photos': ['', ''], 'lat': 14.1, 'lng': 120.9, 'join': 'https://example.com', 'notes': long, 'state': i == 2 ? 'going' : '', 'label': 'Live', 'cancelled': '', 'draft': false, 'ended': false, 'closed': '', 'left': 5, 'capacity': 50, 'guests': 1, 'guests_max': 3, 'approval': true, 'waitlist': true, 'register': true, 'wait': 0, 'invited': long,
+      'ticketed': i == 3, 'types': [{'id': 1, 'name': long, 'price': '₱250', 'text': long, 'perks': [long], 'closed': '', 'max': 5, 'min': 1, 'donation': true, 'least': 50}, {'id': 2, 'name': 'VIP', 'price': '₱1', 'text': '', 'perks': [], 'closed': long, 'max': 0, 'min': 1, 'donation': false, 'least': 0}], 'pass': '', 'manage': 'https://gokonek.com/goevents/manage/1', 'edit': 'https://gokonek.com/goevents/edit/1', 'list': true, 'calendar': 'https://example.com', 'category': long, 'facts': [['House rules', long]]});
 const plus = {'key': 'k', 'can': {'viewers': true, 'reactions': true, 'replies': true, 'close': true, 'schedule': true, 'poll': true, 'question': true, 'mention': true, 'link': true}, 'faces': ['❤️', '😂', '😮', '😢', '👏', '🔥']};
 List<Json> days({bool mine = false}) => [{'id': 'user_1', 'name': long, 'avatar': '', 'mine': mine, 'items': [{'id': 1, 'type': 'photo', 'src': '', 'preview': '', 'text': long, 'ago': 5, 'secs': 60}, {'id': 2, 'type': 'photo', 'src': '', 'preview': '', 'text': '', 'ago': 5, 'secs': 60}],
   'extra': {'1': {'mine': mine, 'close': true, 'st': {'poll': {'q': long, 'a': long, 'b': 'No'}, 'question': {'q': long}, 'mention': [{'u': 'ana'}], 'link': {'url': 'https://example.com', 'label': long}}, 'song': {'title': long, 'artist': long, 'src': '', 'at': 0}}, '2': {'st': []}}}];
@@ -55,6 +63,22 @@ Future<Json> sample(String a, Map<String, String> q) async {
     case 'profile': return {'ok': true, 'user': {'id': 9, 'username': 'ana', 'name': long, 'avatar': '', 'cover': '', 'verified': true, 'bio': 'Hello', 'friends': 5, 'followers': 1200, 'posts': 3, 'rel': 'asked', 'friends_on': true, 'following': true, 'chat_web': false, 'url': 'https://gokonek.com/ana'}, 'posts': [post(30)], 'more': false};
     case 'notifs': return {'ok': true, 'items': [{'id': 1, 'name': long, 'avatar': '', 'text': 'liked your post', 'ago': 5, 'unread': true, 'url': 'https://gokonek.com/posts/1'}], 'requests': [{'id': 4, 'name': long, 'avatar': ''}], 'more': false};
     case 'market': return {'ok': true, 'items': [for (var i = 1; i < 8; i++) listing(i)], 'cats': [{'id': 1, 'name': 'Cars'}], 'more': false};
+    case 'module' when q['m'] == 'goevents':
+      if (q['id'] != null) return {'ok': true, 'event': eventPage(int.parse(q['id']!)), 'token': 't', 'flash': [], 'items': [event(8), event(9)], 'more': false};
+      return {'ok': true, 'token': 't', 'items': [event(1), event(2, {'act': 'Going', 'act_kind': 'mine', 'few': 0}), event(3, {'act': 'Ended', 'act_kind': 'off', 'online': true, 'label': long})], 'more': false, 'total': 3, 'near': true, 'art': '', 'invites': 2, 'featured': [event(4)], 'nearby': [event(5), event(6)], 'days': [for (var i = 0; i < 14; i++) {'d': '2026-12-${i + 10}', 'w': i == 0 ? 'Today' : 'Sat', 'n': i + 10, 'has': i % 4}], 'groups': [{'slug': 'music', 'name': long, 'pic': '', 'count': 4}]};
+    case 'browse': return {'ok': true, 'more': false, 'posts': [post(70, {'video': {'thumb': '', 'src': 'x', 'kind': 'video', 'vid': 1}})], 'cats': [{'id': 1, 'name': long}], 'items': [for (var i = 1; i < 4; i++) {'id': i, 'title': long, 'sub': long, 'image': i == 2 ? 'x' : '', 'by': long, 'avatar': '', 'ago': 500, 'url': 'https://gokonek.com/posts/$i'}]};
+    case 'games': return {'ok': true, 'more': false, 'items': [{'id': 1, 'title': long, 'sub': long, 'image': '', 'url': 'https://gokonek.com/games/1/x'}]};
+    case 'ai': return {'ok': true, 'can': true, 'key': 'k', 'name': 'Lou', 'credits': {'left': '50', 'cost': '1'}};
+    case 'notes':
+      final note = {'id': 1, 'title': long, 'text': long, 'items': [[0, long, 1], [1, 'B', 0]], 'total': 2, 'done': 1, 'img': '', 'color': 'yellow', 'priority': 2, 'due': '2026-12-30', 'pinned': 1, 'favorite': 1, 'version': 3, 'deleted_at': null};
+      switch (q['do']) {
+        case 'side': return {'ok': true, 'counts': {'all': 2, 'favorites': 1, 'late': 3, 'reminders': 1}, 'folders': [{'id': 1, 'name': long}], 'tags': [{'id': 1, 'name': 'work'}]};
+        case 'list': return {'ok': true, 'notes': [note, {...note, 'id': 2, 'color': 'white', 'title': ''}], 'more': true, 'page': 1};
+        case 'get': return {'ok': true, 'note': {...note, 'body': q['id'] == '2' ? '<p>See <a href="x">this</a></p>' : '<h2>Buy</h2><ul class="gn-check"><li data-done="1">Rice &amp; eggs</li><li>Milk</li></ul><p>One<br>Two</p><ul><li>dot</li></ul>'}};
+        case 'tasks': return {'ok': true, 'today': '2026-12-25', 'tally': {'today': 1, 'overdue': 1}, 'tasks': [{'id': 1, 'title': long, 'description': long, 'priority': 4, 'due': '2026-12-01', 'repeat': 'none', 'done_at': null}]};
+        case 'reminders': return {'ok': true, 'due': [{'id': 1, 'title': long, 'note': 1, 'local': '2026-12-25T09:00'}], 'upcoming': [{'id': 2, 'title': 'B', 'note': 0, 'local': '2026-12-26T09:00'}]};
+      }
+      return {'ok': true, 'id': 1, 'version': 4, 'note': note};
     case 'module': return {'ok': true, 'items': [for (var i = 1; i < 8; i++) listing(i)], 'more': false};
   }
   if (a == 'read') {
@@ -134,8 +158,8 @@ void main() {
     await settle(t);
     expect(find.text('Message seller'), findsOneWidget);
     // what stays on the website, and what opens in the app
-    for (final u in ['/signout', '/goauto/post', '/live', '/admincp', '/packages', '/gomatch', '/goevents/create', '/?x=1', '/messages/new']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
-    for (final u in ['/wallet', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
+    for (final u in ['/signout', '/live', '/admincp', '/packages', '/gomatch', '/live-map', '/goevents/ticket/r1', '/gonotes#/budget', '/?x=1', '/messages/new']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
+    for (final u in ['/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
@@ -191,10 +215,51 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('Long forms: steps, rules, places, photos', (t) async {
+    small(t);
+    final form = <String, dynamic>{'kind': 'post', 'url': 'https://gokonek.com/goauto/post', 'title': 'x', 'files': false, 'buttons': [{'n': 'action', 'v': 'publish', 'label': 'Publish listing'}, {'n': 'action', 'v': 'draft', 'label': 'Save draft'}], 'fields': [
+      {'n': '', 'type': 'head', 'label': 'What', 'first': true, 'help': long}, {'n': 'kind', 'type': 'pick', 'label': 'Kind', 'v': 'vehicle', 'opts': [['vehicle', 'Vehicle'], ['part', 'Part']]}, {'n': 'title', 'type': 'text', 'label': 'Ad title', 'v': '', 'req': true}, {'n': 'fit_brand[]', 'type': 'text', 'label': 'Fits', 'v': '', 'when': [['kind', ['part'], false]]},
+      {'n': '', 'type': 'head', 'label': 'Where', 'first': true}, {'n': 'region', 'type': 'pick', 'label': 'Region', 'v': '04', 'opts': [['04', 'CALABARZON']]}, {'n': 'province', 'type': 'pick', 'label': 'Province', 'v': '', 'opts': [['', 'Select']], 'load': {'from': 'region', 'url': 'https://gokonek.com/goauto/api/locations?type=p&parent='}}, {'n': 'more', 'type': 'text', 'label': 'More', 'v': '', 'fold': 'Other specs'}, {'n': 'areas[]', 'type': 'areas', 'label': 'Areas', 'v': [['1', long]], 'opts': [], 'url': 'https://gokonek.com/x?'},
+      {'n': '', 'type': 'head', 'label': 'Photos', 'first': true}, {'n': 'photo_order[]', 'type': 'gallery', 'label': 'Photos', 'v': [['5', 'https://example.com/a.jpg']], 'up': 'https://gokonek.com/goauto/api/upload', 'with': {'token': 'a'}, 'max': 20}, {'n': '_token', 'type': 'hidden', 'v': 'z'},
+    ]};
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: FormPage(form: form)));
+    await settle(t);
+    expect(find.text('Step 1 of 3'), findsOneWidget);
+    expect(find.text('Fits'), findsNothing);
+    await t.tap(find.text('Continue'));
+    await settle(t);
+    expect(find.text('Please fill this in'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, 'Fortuner');
+    await t.tap(find.text('Continue'));
+    await settle(t);
+    expect(find.text('Step 2 of 3'), findsOneWidget);
+    expect(find.text('Other specs'), findsOneWidget);
+    await t.tap(find.text('Continue'));
+    await settle(t);
+    expect(find.text('Publish listing'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('A note is written as the website keeps it', (t) async {
+    small(t);
+    Map<String, String>? sent;
+    GkApi.sample = (a, q) async { if (a == 'notes' && q['do'] == 'save') sent = q; return sample(a, q); };
+    final nav = GlobalKey<NavigatorState>();
+    await t.pumpWidget(MaterialApp(navigatorKey: nav, theme: gkTheme(false), home: const Scaffold()));
+    nav.currentState!.push(MaterialPageRoute(builder: (_) => const NotePage(1)));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Milk'), 'Milk <2>');
+    await nav.currentState!.maybePop();
+    await settle(t);
+    expect(sent?['body'], '<h2>Buy</h2><ul class="gn-check"><li data-done="1">Rice &amp; eggs</li><li>Milk &lt;2&gt;</li></ul><p>One</p><p>Two</p><ul><li>dot</li></ul>');
+    expect(sent?['version'], '3');
+    expect(t.takeException(), isNull);
+  });
+
   final pages = <String, Widget>{
     'post': const PostPage(id: 1), 'product': const PostPage(id: 7), 'profile': const ProfilePage(id: 9), 'chat': const ChatPage(chat: 1, to: 9, name: 'Ana'),
     'site page': const SitePage('/goauto/listing/1'), 'pop-up form': const FormPage(modal: 'modules/add.php?type=group'), 'write a post': const ComposePage(), 'my day': const StoryCompose(), 'sell': const SellPage(),
-    'saved': postsPage('saved'), 'people': peoplePage(), 'friends': friendsPage(9, long), 'groups': spacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'photos': const PhotosPage(9),
+    'saved': postsPage('saved'), 'people': const PeoplePage(), 'requests': const PeoplePage(at: 1), 'pages': const SpacesPage('pages'), 'joined': const SpacesPage('groups', at: 1), 'events': const EventsPage(), 'calendar': const EventsPage(at: 1), 'my events': const EventsPage(at: 2), 'event': const EventPage(1), 'going': const EventPage(2), 'tickets': const EventPage(3), 'watch': const BrowsePage('watch'), 'jobs': const BrowsePage('jobs'), 'blogs': const BrowsePage('blogs'), 'games': const GamesPage(), 'ai': const AiPage(), 'notes': const NotesPage(), 'tasks': const NotesPage(at: 1), 'reminders': const NotesPage(at: 2), 'note': const NotePage(1), 'rich note': const NotePage(2), 'my day hub': MyDayPage(Paged('home')..start()), 'friends': friendsPage(9, long), 'groups': const SpacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'photos': const PhotosPage(9),
     'my day viewer': StoryPage(days(), 0, plus: plus), 'music': const MusicPage(), 'close friends': const CloseFriendsPage(), 'scheduled': const ScheduledDayPage(), 'archive': const ArchivePage(), 'who': const WhoPage('post', 1), 'pick people': const PickPeople(title: long, button: 'Next'),
     'notifications': const NotifsPage(), 'market': const MarketPage(), 'explore': const ExplorePage(), 'hearts': HeartsPage(Kept.hearts, long), 'module': ModulePage('goauto', modules.first),
   };

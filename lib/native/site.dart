@@ -22,7 +22,8 @@ class _SitePageState extends State<SitePage> {
   String? _error;
   String get _url => '${AppConfig.site}${widget.path}';
   // what someone typed or a private answer is never kept: only pages without a question in the address
-  bool get _keep => !widget.path.contains('?');
+  // and never a form for something new: its keys are good once
+  bool get _keep => !widget.path.contains('?') && !RegExp(r'/(post|create|edit|offer|post-request|new)(/|$)').hasMatch(widget.path);
 
   @override
   void initState() {

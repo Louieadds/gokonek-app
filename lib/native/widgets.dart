@@ -48,11 +48,12 @@ class Pic extends StatelessWidget {
   final BoxFit fit;
   final double? height;
   final int parts; // how many of these fit side by side
-  const Pic(this.url, {super.key, this.fit = BoxFit.cover, this.height, this.parts = 1});
+  final bool clear; // see-through art: nothing behind it
+  const Pic(this.url, {super.key, this.fit = BoxFit.cover, this.height, this.parts = 1, this.clear = false});
   @override
   Widget build(BuildContext context) {
     final m = MediaQuery.of(context);
-    final grey = Theme.of(context).colorScheme.surfaceContainerHighest;
+    final grey = clear ? Colors.transparent : Theme.of(context).colorScheme.surfaceContainerHighest;
     if (!url.startsWith('http')) return Container(height: height ?? 160, color: grey, alignment: Alignment.center, child: const Icon(Icons.image_outlined));
     return CachedNetworkImage(
       imageUrl: url,
@@ -62,7 +63,7 @@ class Pic extends StatelessWidget {
       memCacheWidth: (m.size.width * m.devicePixelRatio / parts).round().clamp(240, 1440),
       fadeInDuration: const Duration(milliseconds: 120),
       placeholder: (_, __) => Container(height: height ?? 260, color: grey),
-      errorWidget: (_, __, ___) => Container(height: height ?? 160, color: grey, alignment: Alignment.center, child: const Icon(Icons.broken_image_outlined)),
+      errorWidget: (_, __, ___) => Container(height: height ?? 160, color: grey, alignment: Alignment.center, child: clear ? null : const Icon(Icons.broken_image_outlined)),
     );
   }
 }

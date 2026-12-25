@@ -7,6 +7,7 @@ import 'explore.dart';
 import 'look.dart';
 import 'lists.dart';
 import 'more.dart';
+import 'people.dart';
 import 'widgets.dart';
 
 /// Home, drawn by the app. The last feed is kept on the phone, so it shows at once when the app opens.
@@ -49,7 +50,7 @@ class HomeScreenState extends State<HomeScreen> {
                 onTap: () => Native.push(const ExplorePage()),
                 child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.grid_view_outlined, size: 22, color: c.primary), Text('Explore', style: TextStyle(fontSize: 10.5, height: 1.2, fontWeight: FontWeight.w700, color: c.primary))])),
               ),
-              IconButton(tooltip: 'Friends', visualDensity: VisualDensity.compact, icon: const Icon(Icons.person_add_alt), onPressed: () => Native.push(peoplePage())),
+              IconButton(tooltip: 'Friends', visualDensity: VisualDensity.compact, icon: const Icon(Icons.person_add_alt), onPressed: () => Native.push(const PeoplePage())),
               IconButton(tooltip: 'Search', visualDensity: VisualDensity.compact, icon: const Icon(Icons.search), onPressed: () => Native.push(const SearchPage())),
               ValueListenableBuilder<Json>(
                 valueListenable: Native.counts,
@@ -114,22 +115,25 @@ class HomeScreenState extends State<HomeScreen> {
         decoration: Look.card(context),
         clipBehavior: Clip.antiAlias,
         margin: const EdgeInsets.fromLTRB(10, 10, 10, 12),
-        height: 212,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Padding(padding: EdgeInsets.fromLTRB(14, 10, 14, 6), child: Text('Stories', style: TextStyle(fontWeight: FontWeight.w700))),
-          Expanded(child: ListView.builder(
+          Padding(padding: const EdgeInsets.fromLTRB(14, 4, 4, 0), child: Row(children: [const Expanded(child: Text('Stories', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16))), TextButton.icon(onPressed: () async { if (await Native.push<bool>(MyDayPage(widget.data)) == true) toTop(); }, icon: const Icon(Icons.auto_awesome_outlined, size: 18), label: const Text('My Day'))])),
+          SizedBox(height: 172, child: ListView.builder(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           itemCount: stories.length + 1,
           itemBuilder: (_, i) {
             if (i == 0) {
-              return _story(c, null, 'Add My Day', '', () async { if (await Native.push<bool>(const StoryCompose()) == true) toTop(); });
+              return _story(c, null, stories.isEmpty ? 'Add My Day\nBe the first today' : 'Add My Day', '', () async { if (await Native.push<bool>(const StoryCompose()) == true) toTop(); });
             }
             final s = stories[i - 1], m = (s['items'] as List).first as Map;
             return _story(c, '${m['type'] == 'photo' ? m['src'] : m['preview']}', s['mine'] == true ? 'My Day' : '${s['name']}', '${s['avatar']}',
                 () async { final r = await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => StoryPage(stories, i - 1, plus: (widget.data.first['story'] as Map?) ?? const {}))); if (r == true) toTop(); });
           },
         )),
+          if ((widget.data.first['uid'] as int? ?? 0) > 0) ...[
+            const Padding(padding: EdgeInsets.fromLTRB(14, 0, 14, 6), child: Text('My highlights', style: TextStyle(fontWeight: FontWeight.w700))),
+            Highlights(widget.data.first['uid'] as int, key: ValueKey('hh${widget.data.first['uid']}'), name: '${(widget.data.first['me'] as Map?)?['name'] ?? ''}', avatar: '${(widget.data.first['me'] as Map?)?['avatar'] ?? ''}', mine: true),
+          ],
         ]),
       );
 

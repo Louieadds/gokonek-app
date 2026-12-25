@@ -1,15 +1,20 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../config.dart';
 import 'api.dart';
+import 'extras.dart';
 import 'widgets.dart';
 
 /// One question. [f] is what the site's own form says about it; the answer is kept in f['v'].
 class Question extends StatefulWidget {
   final Json f;
   final VoidCallback? changed;
-  const Question(this.f, {super.key, this.changed});
+  /// The answer to another question of the same form (a city list needs its province).
+  final String Function(String name)? of;
+  const Question(this.f, {super.key, this.changed, this.of});
   @override
   State<Question> createState() => _QuestionState();
 }
@@ -18,6 +23,48 @@ class _QuestionState extends State<Question> {
   Json get f => widget.f;
   late final _t = TextEditingController(text: f['v'] is String ? f['v'] as String : '');
   bool _hide = true, _busy = false;
+  String _from = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _follow();
+  }
+
+  @override
+  void didUpdateWidget(Question old) {
+    super.didUpdateWidget(old);
+    _follow();
+  }
+
+  static List<List> _items(Json j) => [for (final x in (j['items'] as List? ?? [])) if (x is Map) ['${x['psgc'] ?? x['id']}', '${x['name']}']];
+  static Future<List<List>> _read(String url) async {
+    final u = Uri.parse(url);
+    return _items(await GkApi.read(u.path, u.queryParameters));
+  }
+
+  /// A list that depends on another answer: read again when that answer changes.
+  Future<void> _follow() async {
+    final l = f['load'];
+    if (l is! Map || widget.of == null) return;
+    final up = widget.of!('${l['from']}');
+    if (up == _from) return;
+    final first = _from.isEmpty, kept = (f['opts'] as List? ?? []).length > 1;
+    _from = up;
+    if (first && kept) return; // the site already filled it
+    final blank = [for (final o in _opts(f)) if ('${o[0]}'.isEmpty) o].take(1).toList();
+    if (!first) f['v'] = '';
+    if (up.isEmpty) { f['opts'] = blank; return; }
+    if (l['map'] is Map) { f['opts'] = [...blank, for (final o in ((l['map'] as Map)[up] as List? ?? [])) if (o is List) ['${o[0]}', '${o[1]}']]; return; }
+    try {
+      final got = await _read('${l['url']}$up');
+      if (!mounted || _from != up) return;
+      setState(() { f['opts'] = [if (blank.isEmpty) ['', 'Choose'] else ...blank, ...got]; if (got.length == 1) f['v'] = got.first[0]; });
+      if (got.length == 1) widget.changed?.call();
+    } catch (_) {
+      _from = '';
+    }
+  }
 
   @override
   void dispose() {
@@ -65,6 +112,48 @@ class _QuestionState extends State<Question> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// Photos that are sent one by one as they are chosen; the first is the cover.
+  Future<void> _photos() async {
+    final l = await ImagePicker().pickMultiImage(maxWidth: 2048, maxHeight: 2048, imageQuality: 85);
+    if (l.isEmpty || !mounted) return;
+    setState(() => _busy = true);
+    final max = f['max'] as int? ?? 20;
+    for (final x in l) {
+      final on = f['v'] as List;
+      if (on.length >= max) { if (mounted) Native.say(context, 'You can add up to $max photos.'); break; }
+      try {
+        final a = await GkApi.sendPhoto('${f['up']}', x.path, {for (final e in (f['with'] as Map).entries) '${e.key}': '${e.value}'});
+        on.add(['${a['id']}', x.path]);
+        if (mounted) setState(() {});
+      } catch (e) {
+        if (mounted) Native.say(context, e);
+      }
+    }
+    if (mounted) setState(() => _busy = false);
+    widget.changed?.call();
+  }
+
+  Future<void> _area() async {
+    try {
+      final reg = await chooseOne(context, 'Region', _opts(f), '');
+      if (reg == null || !mounted) return;
+      final p = await _read('${f['url']}type=p&parent=$reg');
+      if (!mounted) return;
+      final pr = p.isEmpty ? reg : await chooseOne(context, 'Province', p, '');
+      if (pr == null || !mounted) return;
+      final cities = await _read('${f['url']}type=c&parent=$pr'), name = '${p.where((o) => o[0] == pr).firstOrNull?[1] ?? ''}';
+      if (!mounted) return;
+      final ci = cities.isEmpty ? '' : await chooseOne(context, 'City', [if (name.isNotEmpty) ['', 'All of $name'], ...cities], '');
+      if (ci == null) return;
+      final id = ci.isEmpty ? pr : ci, l = f['v'] as List;
+      if (l.any((x) => '${(x as List)[0]}' == id)) return;
+      l.add([id, ci.isEmpty ? name : '${cities.firstWhere((o) => o[0] == ci)[1]}']);
+      _set(l);
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final type = '${f['type']}', c = Theme.of(context).colorScheme;
@@ -74,6 +163,35 @@ class _QuestionState extends State<Question> {
     switch (type) {
       case 'hidden':
         return const SizedBox();
+      case 'head':
+        return Padding(padding: const EdgeInsets.only(top: 4, bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${f['label']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), if ('${f['help'] ?? ''}'.isNotEmpty) Text('${f['help']}', style: TextStyle(color: c.onSurfaceVariant))]));
+      case 'gallery':
+        final List on = f['v'] is List ? f['v'] as List : (f['v'] = <dynamic>[]);
+        w = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('$label (${on.length})', style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text('The first photo is the cover. Tap a photo to make it the cover.', style: TextStyle(fontSize: 12.5, color: c.onSurfaceVariant)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (i, x) in on.indexed)
+              GestureDetector(
+                onTap: () { on..remove(x)..insert(0, x); _set(on); },
+                child: ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: 92, height: 92, child: Stack(fit: StackFit.expand, children: [
+                  '${(x as List)[1]}'.startsWith('http') ? Pic('${x[1]}', height: 92, parts: 4) : localPic('${x[1]}'),
+                  if (i == 0) const Positioned(left: 4, bottom: 4, child: Chip2('Cover')),
+                  Positioned(right: -6, top: -6, child: IconButton(tooltip: 'Remove photo', onPressed: () { on.remove(x); _set(on); }, icon: const CircleAvatar(radius: 12, backgroundColor: Colors.black54, child: Icon(Icons.close, size: 15, color: Colors.white)))),
+                ]))),
+              ),
+            InkWell(onTap: _busy ? null : _photos, borderRadius: BorderRadius.circular(10), child: Container(width: 92, height: 92, decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: c.primary)), child: Center(child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4)) : Icon(Icons.add_a_photo_outlined, color: c.primary)))),
+          ]),
+          if (f['bad'] != null) Text('${f['bad']}', style: TextStyle(color: c.error, fontSize: 12)),
+        ]);
+      case 'areas':
+        final List on = f['v'] is List ? f['v'] as List : (f['v'] = <dynamic>[]);
+        w = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Wrap(spacing: 8, children: [for (final x in on) InputChip(label: Text('${(x as List)[1]}'), onDeleted: () { on.remove(x); _set(on); }), ActionChip(avatar: const Icon(Icons.add, size: 18), label: const Text('Add an area'), onPressed: _area)]),
+          if (f['bad'] != null) Text('${f['bad']}', style: TextStyle(color: c.error, fontSize: 12)),
+        ]);
       case 'yes':
         w = SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(label), value: f['v'] == true, onChanged: _set);
       case 'pick':
@@ -171,18 +289,85 @@ class SiteForm extends StatefulWidget {
 
 class _SiteFormState extends State<SiteForm> {
   bool _busy = false, _all = false;
-  int _round = 0;
-  late final _fields = [for (final f in (widget.form['fields'] as List? ?? [])) if (f is Map) Map<String, dynamic>.from(f)];
+  int _round = 0, _step = 0;
+  late List<Json> _fields = _copy(widget.form['fields']);
+  static List<Json> _copy(dynamic l) => [for (final f in (l as List? ?? [])) if (f is Map) Map<String, dynamic>.from(f)];
+
+  @override
+  void initState() {
+    super.initState();
+    // the site sent the form back: open the step with something to correct
+    final s = _steps(), bad = s.indexWhere((g) => g.any((f) => f['bad'] != null));
+    if (s.length > 1 && bad > 0) _step = bad;
+  }
+
+  String _of(String n) {
+    for (final f in _fields) { if (f['n'] == n && f['type'] != 'hidden') return f['type'] == 'yes' ? (f['v'] == true ? '${f['on'] ?? 'on'}' : '') : '${f['v'] ?? ''}'; }
+    return '${_fields.where((f) => f['n'] == n).firstOrNull?['v'] ?? ''}';
+  }
+
+  bool _shown(Json f) {
+    for (final w in (f['when'] as List? ?? [])) { if (w is List && w.length > 2 && (w[1] as List).contains(_of('${w[0]}')) == (w[2] == true)) return false; }
+    return true;
+  }
+
+  /// A long form of the site has parts with a title: each is a step of its own.
+  List<List<Json>> _steps() {
+    final heads = _fields.where((f) => f['type'] == 'head' && f['first'] == true).length;
+    final all = _fields.where((f) => f['type'] != 'hidden').toList();
+    if (heads < 3) return [all];
+    final out = <List<Json>>[];
+    for (final f in all) { if (out.isEmpty || (f['type'] == 'head' && f['first'] == true)) out.add([]); out.last.add(f); }
+    return out;
+  }
+
+  bool _check(List<Json> l) {
+    var bad = false;
+    for (final f in l) {
+      f.remove('bad');
+      if (f['req'] == true && _shown(f) && (f['v'] == null || f['v'] == false || (f['v'] is String && (f['v'] as String).trim().isEmpty) || (f['v'] is List && (f['v'] as List).isEmpty))) { f['bad'] = 'Please fill this in'; bad = true; }
+    }
+    return !bad;
+  }
+
+  /// Some forms ask other questions after a choice (the kind of property): read them again and keep what was typed.
+  Future<void> _changed(Json f) async {
+    setState(() {});
+    final a = widget.form['again'];
+    if (a is! Map || !(a['with'] as Map).containsKey(f['n'])) return;
+    setState(() => _busy = true);
+    try {
+      final q = {for (final e in (a['with'] as Map).entries) if (_of('${e.key}').isNotEmpty) '${e.value}': _of('${e.key}')};
+      final j = await GkApi.page(path: '${a['path']}?${Uri(queryParameters: q).query}');
+      Map? found;
+      void look(dynamic l) { for (final b in (l as List? ?? []).whereType<Map>()) { if (b['t'] == 'form' && (b['v'] as Map)['again'] != null) found = b['v'] as Map; if (b['v'] is List) look(b['v']); } }
+      look(j['blocks']);
+      if (!mounted || found == null) return;
+      final next = _copy(found!['fields']), keep = [...(a['keep'] as List? ?? [])];
+      for (final n in next) {
+        final old = _fields.where((o) => o['n'] == n['n'] && o['type'] == n['type']).firstOrNull;
+        if (old == null || (n['type'] == 'hidden' && !keep.contains(n['n']))) continue;
+        if (n['type'] == 'pick' && n['load'] == null && !(n['opts'] as List).any((o) => '${(o as List)[0]}' == '${old['v']}')) continue;
+        n['v'] = old['v'];
+        if (n['type'] == 'gallery') n['with'] = old['with'];
+        if (n['load'] != null) n['opts'] = old['opts'];
+      }
+      setState(() { _fields = next; _round++; });
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _send(Map b) async {
     if (_busy) return;
     final get = widget.form['kind'] == 'get';
-    var bad = false;
-    for (final f in _fields) {
-      f.remove('bad');
-      if (!get && f['req'] == true && (f['v'] == null || (f['v'] is String && (f['v'] as String).trim().isEmpty) || (f['v'] is List && (f['v'] as List).isEmpty))) { f['bad'] = 'Please fill this in'; bad = true; }
+    if (!get && b['v'] != 'draft' && !(b['n'] == 'publish' && b['v'] == '0') && !_check(_fields)) {
+      final at = _steps().indexWhere((g) => g.any((f) => f['bad'] != null));
+      Native.say(context, 'Please check the parts marked in red.');
+      return setState(() { _round++; if (at >= 0) _step = at; });
     }
-    if (bad) return setState(() => _round++);
     final ask = widget.form['confirm'] as String?;
     if (ask != null) {
       final yes = await showDialog<bool>(context: context, builder: (d) => AlertDialog(content: Text(ask), actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Yes'))]));
@@ -191,11 +376,15 @@ class _SiteFormState extends State<SiteForm> {
     final values = <String, List<String>>{}, files = <String, List<String>>{};
     for (final f in _fields.where((f) => f['type'] == 'hidden').followedBy(_fields.where((f) => f['type'] != 'hidden'))) {
       final n = '${f['n']}', v = f['v'];
+      if (f['type'] == 'head' || !_shown(f)) continue;
       switch (f['type']) {
         case 'yes': if (v == true) values[n] = ['${f['on'] ?? 'on'}'];
         case 'many': if (v is List && v.isNotEmpty) values[n.endsWith('[]') ? n : '$n[]'] = [for (final x in v) '$x'];
         case 'file': if (v is List && v.isNotEmpty) files[n] = [for (final x in v) '$x'];
-        default: values[n] = ['${v ?? ''}'];
+        case 'gallery' || 'areas': if (v is List && v.isNotEmpty) values[n] = [for (final x in v) '${(x as List)[0]}'];
+        default:
+          final t = f['rich'] == true ? '${v ?? ''}'.trim().split(RegExp(r'\n+')).where((l) => l.trim().isNotEmpty).map((l) => '<p>${const HtmlEscape(HtmlEscapeMode.element).convert(l)}</p>').join() : '${v ?? ''}';
+          n.contains('[]') ? (values[n] ??= []).add(t) : values[n] = [t];
       }
     }
     if ('${b['n'] ?? ''}'.isNotEmpty) values['${b['n']}'] = ['${b['v'] ?? ''}'];
@@ -223,29 +412,71 @@ class _SiteFormState extends State<SiteForm> {
     if (mounted) setState(() => _busy = false);
   }
 
+  List<Widget> _draw(List<Json> l) {
+    final out = <Widget>[];
+    for (var i = 0; i < l.length; i++) {
+      Widget one(Json f) => Question(f, key: ValueKey('${f['n']}${identityHashCode(f)}$_round'), of: _of, changed: () => _changed(f));
+      if (!_shown(l[i])) continue;
+      final fold = l[i]['fold'];
+      if (fold == null) { out.add(one(l[i])); continue; }
+      final g = [l[i]];
+      while (i + 1 < l.length && l[i + 1]['fold'] == fold) { g.add(l[++i]); }
+      out.add(Theme(data: Theme.of(context).copyWith(dividerColor: Colors.transparent), child: ExpansionTile(key: ValueKey('$fold$_step'), tilePadding: EdgeInsets.zero, childrenPadding: const EdgeInsets.only(top: 8), initiallyExpanded: g.any((f) => f['bad'] != null), title: Text('$fold', style: const TextStyle(fontWeight: FontWeight.w600)), children: [for (final f in g) if (_shown(f)) one(f)])));
+    }
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final get = widget.form['kind'] == 'get', shown = _fields.where((f) => f['type'] != 'hidden').toList();
+    final get = widget.form['kind'] == 'get', steps = _steps(), many = steps.length > 1, c = Theme.of(context).colorScheme;
+    if (_step >= steps.length) _step = steps.length - 1;
+    final shown = steps[_step], last = _step == steps.length - 1;
     final buttons = (widget.form['buttons'] as List? ?? []).whereType<Map>().toList();
     // a search box with many filters: the first line, and the rest behind one tap
     final first = shown.where((f) => f['type'] == 'text' || f['type'] == 'search').firstOrNull;
     final short = get && shown.length > 2 && !_all && first != null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if ('${widget.form['title'] ?? ''}'.isNotEmpty && shown.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('${widget.form['title']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-      for (final f in short ? [first] : shown) Question(f, key: ValueKey('${f['n']}${identityHashCode(f)}$_round')),
+      if (!many && '${widget.form['title'] ?? ''}'.isNotEmpty && shown.isNotEmpty && !shown.any((f) => f['type'] == 'head' && f['label'] == widget.form['title'])) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('${widget.form['title']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+      if (many) ...[
+        Text('Step ${_step + 1} of ${steps.length}', style: TextStyle(fontSize: 13, color: c.onSurfaceVariant)),
+        const SizedBox(height: 6),
+        Row(children: [for (var i = 0; i < steps.length; i++) Expanded(child: InkWell(onTap: i < _step ? () => setState(() => _step = i) : null, child: Container(height: 5, margin: const EdgeInsets.only(right: 4), decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: i <= _step ? c.primary : c.surfaceContainerHighest))))]),
+        const SizedBox(height: 12),
+      ],
+      if (_busy && many) const LinearProgressIndicator(minHeight: 2),
+      ..._draw(short ? [first] : shown),
       if (short) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => setState(() => _all = true), icon: const Icon(Icons.tune), label: const Text('Filters'))),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final (i, b) in buttons.indexed)
-          SizedBox(
-            width: buttons.length == 1 ? double.infinity : null,
-            child: i == 0 && buttons.length < 3
-                ? FilledButton(onPressed: _busy ? null : () => _send(b), child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4)) : Text('${b['label']}'))
-                : OutlinedButton(onPressed: _busy ? null : () => _send(b), child: Text('${b['label']}')),
-          ),
-      ]),
+      if (many)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(children: [
+            if (_step > 0) Expanded(child: OutlinedButton(onPressed: () => setState(() => _step--), child: const Text('Back'))),
+            if (_step > 0 && !last) const SizedBox(width: 10),
+            if (!last) Expanded(child: FilledButton(onPressed: _busy ? null : () => setState(() { FocusScope.of(context).unfocus(); _check(shown) ? _step++ : _round++; }), child: const Text('Continue'))),
+          ]),
+        ),
+      if (!many || last)
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (i, b) in buttons.indexed)
+            SizedBox(
+              width: buttons.length == 1 || (many && i == 0) ? double.infinity : null,
+              child: i == 0 && (many || buttons.length < 3)
+                  ? FilledButton(onPressed: _busy ? null : () => _send(b), child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4)) : Text('${b['label']}'))
+                  : OutlinedButton(onPressed: _busy ? null : () => _send(b), child: Text('${b['label']}')),
+            ),
+        ])
+      else if (buttons.where((b) => b['v'] == 'draft').firstOrNull case final Map d)
+        Align(alignment: Alignment.center, child: TextButton(onPressed: _busy ? null : () => _send(d), child: Text('${d['label']}'))),
       const SizedBox(height: 4),
     ]);
   }
+}
+
+class Chip2 extends StatelessWidget {
+  final String t;
+  const Chip2(this.t, {super.key});
+  @override
+  Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)), child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)));
 }
 
 /// A form on a page of its own: one opened by a button, or one of the site's pop-ups (create a page, a group, report...).
@@ -253,7 +484,9 @@ class FormPage extends StatefulWidget {
   final Json? form;
   final String? modal;
   final String title;
-  const FormPage({super.key, this.form, this.modal, this.title = ''});
+  /// Answers already known when it opens (the category that was tapped).
+  final Map<String, String> fill;
+  const FormPage({super.key, this.form, this.modal, this.title = '', this.fill = const {}});
   @override
   State<FormPage> createState() => _FormPageState();
 }
@@ -268,6 +501,11 @@ class _FormPageState extends State<FormPage> {
     if (_form == null) _load();
   }
 
+  Json _filled(Json f) {
+    for (final x in (f['fields'] as List? ?? [])) { if (x is Map && widget.fill.containsKey(x['n'])) x['v'] = widget.fill[x['n']]; }
+    return f;
+  }
+
   Future<void> _load() async {
     setState(() => _error = null);
     try {
@@ -275,7 +513,7 @@ class _FormPageState extends State<FormPage> {
       if (!mounted) return;
       if (j['web'] == true) { Navigator.of(context).pop(); Native.openWeb('${AppConfig.site}/'); return; }
       final b = (j['blocks'] as List? ?? []).whereType<Map>().firstOrNull;
-      setState(() => b == null ? _error = '${j['error'] ?? 'This is not available.'}' : _form = Map<String, dynamic>.from(b['v'] as Map));
+      setState(() => b == null ? _error = '${j['error'] ?? 'This is not available.'}' : _form = _filled(Map<String, dynamic>.from(b['v'] as Map)));
     } catch (e) {
       if (mounted) setState(() => _error = 'No connection. Tap to try again');
     }

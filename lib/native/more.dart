@@ -3,10 +3,25 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import 'api.dart';
 import 'compose.dart';
-import 'form.dart';
 import 'lists.dart';
 import 'look.dart';
 import 'widgets.dart';
+
+/// The one button of a member, group or page: its words, what it asks the website, and the state after it.
+(String, String, String)? actionOf(Json x) {
+  final k = x['kind'], s = '${x['state']}', closed = '${x['sub']}'.contains('Closed') || '${x['sub']}'.contains('Secret');
+  return switch ((k, s)) {
+      ('user', 'none') => ('Add friend', 'friend-add', 'asked'),
+      ('user', 'asked') => ('Cancel', 'friend-cancel', 'none'),
+      ('user', 'asked_me') => ('Accept', 'friend-accept', 'friends'),
+      ('user', 'follow') => ('Follow', 'follow', 'following'),
+      ('user', 'following') => ('Following', 'unfollow', 'follow'),
+      ('group', '') => ('Join', 'group-join', closed ? 'asked' : 'in'),
+      ('group', 'asked') => ('Cancel', 'group-leave', ''),
+      ('page', '') => ('Like', 'page-like', 'in'),
+      _ => null,
+    };
+}
 
 /// A member, group or page in a list, with its one button.
 class PersonRow extends StatefulWidget {
@@ -32,18 +47,7 @@ class _PersonRowState extends State<PersonRow> {
 
   @override
   Widget build(BuildContext context) {
-    final x = widget.x, k = x['kind'], s = '${x['state']}', closed = '${x['sub']}'.contains('Closed') || '${x['sub']}'.contains('Secret');
-    final (String, String, String)? b = switch ((k, s)) {
-      ('user', 'none') => ('Add friend', 'friend-add', 'asked'),
-      ('user', 'asked') => ('Cancel', 'friend-cancel', 'none'),
-      ('user', 'asked_me') => ('Accept', 'friend-accept', 'friends'),
-      ('user', 'follow') => ('Follow', 'follow', 'following'),
-      ('user', 'following') => ('Following', 'unfollow', 'follow'),
-      ('group', '') => ('Join', 'group-join', closed ? 'asked' : 'in'),
-      ('group', 'asked') => ('Cancel', 'group-leave', ''),
-      ('page', '') => ('Like', 'page-like', 'in'),
-      _ => null,
-    };
+    final x = widget.x, k = x['kind'], s = '${x['state']}', b = actionOf(x);
     return Container(decoration: Look.card(context), margin: const EdgeInsets.fromLTRB(10, 10, 10, 0), child: Material(type: MaterialType.transparency, child: ListTile(
       contentPadding: const EdgeInsets.fromLTRB(14, 4, 10, 4),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -98,23 +102,9 @@ Widget _row(BuildContext c, Json x, int i, Paged d) => PersonRow(x, key: ObjectK
 
 Widget postsPage(String which) => TabsPage(title: const {'saved': 'Saved', 'memories': 'Memories', 'popular': 'Popular', 'discover': 'Discover'}[which] ?? 'Posts', tabs: [('', () => Paged('posts', listKey: 'posts', query: {'g': which}, saveAs: 'posts_$which'))], item: _post);
 
-Widget peoplePage({int at = 0}) => TabsPage(title: 'People', at: at, empty: 'No one here yet', item: _row, actions: [IconButton(tooltip: 'Search people', icon: const Icon(Icons.search), onPressed: () => Native.push(const SearchPage(tab: 1)))], tabs: [
-      ('Requests', () => Paged('people', query: {'t': 'requests'})),
-      ('Sent', () => Paged('people', query: {'t': 'sent'})),
-      ('Friends', () => Paged('people', query: {'t': 'friends'}, saveAs: 'friends')),
-      ('You may know', () => Paged('people', query: {'t': 'suggest'})),
-    ]);
-
 Widget friendsPage(int id, String name, {int at = 0}) => TabsPage(title: name, at: at, empty: 'No one here yet', item: _row, tabs: [
       for (final (l, t) in const [('Friends', 'friends'), ('Followers', 'followers'), ('Following', 'followings')]) (l, () => Paged('people', query: {'t': t, 'id': '$id'})),
     ]);
-
-/// Groups or pages: mine, the ones I run, and new ones to find.
-Widget spacesPage(String k, {int at = 0}) => TabsPage(
-      title: k == 'groups' ? 'Groups' : 'Pages', at: at, item: _row,
-      button: FloatingActionButton.extended(onPressed: () => Native.push(FormPage(modal: 'modules/add.php?type=${k == 'groups' ? 'group' : 'page'}')), icon: const Icon(Icons.add), label: const Text('Create')),
-      tabs: [for (final (l, t) in [(k == 'groups' ? 'Joined' : 'Liked', 'mine'), ('Discover', 'discover'), ('Managed', 'managed')]) (l, () => Paged(k, query: {'t': t}, saveAs: '${k}_$t'))],
-    );
 
 class SearchPage extends StatefulWidget {
   final String q;
