@@ -149,19 +149,23 @@ xml.mkdir(parents=True, exist_ok=True)
 values = root / 'src' / 'main' / 'res' / 'values'
 values.mkdir(parents=True, exist_ok=True)
 (values / 'gk_colors.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="gk_brand">#8E1230</color></resources>\n')
-if play:
-    # a plugin may still ask for it: take it out of the merged manifest (Play only allows it for real app stores/installers)
-    if 'xmlns:tools' not in s:
-        s = s.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
-    if 'REQUEST_INSTALL_PACKAGES" tools:node="remove"' not in s:
-        s = s.replace('<application', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove"/>\n    <application', 1)
-    # Play build: no screen sharing (Agora adds it by default; we never use it) and no installer permission
+light = play or app_id.endswith('.nativetest')
+if light and 'xmlns:tools' not in s:
+    s = s.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
+if light:
+    # no screen sharing (Agora adds it by default; we never use it) and no permission that only the phone's own store may have
     for p in ('android.permission.INSTALL_PACKAGES', 'android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION'):
         if f'{p}" tools:node="remove"' not in s:
             s = s.replace('<application', f'    <uses-permission android:name="{p}" tools:node="remove"/>\n    <application', 1)
     if 'LocalScreenSharingService" tools:node="remove"' not in s:
         i = s.rfind('</application>')
         s = s[:i] + '        <service android:name="io.agora.rtc2.extensions.MediaProjectionMgr$LocalScreenSharingService" tools:node="remove"/>\n    ' + s[i:]
+if play:
+    # a plugin may still ask for it: take it out of the merged manifest (Play only allows it for real app stores/installers)
+    if 'xmlns:tools' not in s:
+        s = s.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
+    if 'REQUEST_INSTALL_PACKAGES" tools:node="remove"' not in s:
+        s = s.replace('<application', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove"/>\n    <application', 1)
 m.write_text(s)
 print('patched', m)
 

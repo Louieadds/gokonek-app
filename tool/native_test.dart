@@ -154,7 +154,8 @@ void main() {
     await t.pumpWidget(app(0));
     await settle(t);
     expect(on, true);
-    expect(find.text('My highlights'), findsOneWidget);
+    expect(find.text('My highlights'), findsNothing); // highlights live on the profile
+    expect(find.text('Stories'), findsOneWidget);
     for (var i = 0; i < 4 && find.textContaining('Post number 1').evaluate().isEmpty; i++) { await t.drag(find.byType(CustomScrollView).first, const Offset(0, -300)); await t.pump(const Duration(milliseconds: 300)); }
     expect(find.textContaining('Post number 1'), findsWidgets);
     await t.pump(const Duration(seconds: 3)); // the other tabs load ahead

@@ -104,7 +104,6 @@ class HomeScreenState extends State<HomeScreen> {
           IconButton(tooltip: 'Post a photo', icon: const Icon(Icons.photo_library_outlined, color: Color(0xFF15803D)), onPressed: () async { if (await Native.push<bool>(const ComposePage(pick: true)) == true) toTop(); }),
         ]),
       ),
-      const _Hello(),
       const ExploreStrip(),
       Pills([for (final (l, k) in const [('Newest', ''), ('Popular', 'popular'), ('Discover', 'discover'), ('Saved', 'saved'), ('Memories', 'memories')]) (l, k.isEmpty, () { if (k.isNotEmpty) Native.push(postsPage(k)); })]),
       const SizedBox(height: 8),
@@ -130,10 +129,6 @@ class HomeScreenState extends State<HomeScreen> {
                 () async { final r = await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => StoryPage(stories, i - 1, plus: (widget.data.first['story'] as Map?) ?? const {}))); if (r == true) toTop(); });
           },
         )),
-          if ((widget.data.first['uid'] as int? ?? 0) > 0) ...[
-            const Padding(padding: EdgeInsets.fromLTRB(14, 0, 14, 6), child: Text('My highlights', style: TextStyle(fontWeight: FontWeight.w700))),
-            Highlights(widget.data.first['uid'] as int, key: ValueKey('hh${widget.data.first['uid']}'), name: '${(widget.data.first['me'] as Map?)?['name'] ?? ''}', avatar: '${(widget.data.first['me'] as Map?)?['avatar'] ?? ''}', mine: true),
-          ],
         ]),
       );
 
@@ -155,35 +150,4 @@ class HomeScreenState extends State<HomeScreen> {
           ),
         ),
       );
-}
-
-/// Good morning, once a day; the cross puts it away until tomorrow.
-class _Hello extends StatefulWidget {
-  const _Hello();
-  @override
-  State<_Hello> createState() => _HelloState();
-}
-
-class _HelloState extends State<_Hello> {
-  bool _show = false;
-  static String get _today { final d = DateTime.now(); return '${d.year}-${d.month}-${d.day}'; }
-  @override
-  void initState() { super.initState(); Saved.read('hello').then((j) { if (mounted && j?['day'] != _today) setState(() => _show = true); }); }
-  @override
-  Widget build(BuildContext context) {
-    if (!_show) return const SizedBox();
-    final h = DateTime.now().hour, c = Theme.of(context).colorScheme;
-    final (t, i, col) = h < 12 ? ('Good morning', Icons.wb_sunny_outlined, const Color(0xFFB45309)) : h < 18 ? ('Good afternoon', Icons.wb_cloudy_outlined, c.primary) : ('Good evening', Icons.nights_stay_outlined, const Color(0xFF5B21B6));
-    return Container(
-      decoration: Look.card(context),
-      margin: const EdgeInsets.fromLTRB(10, 0, 10, 12),
-      padding: const EdgeInsets.fromLTRB(14, 8, 2, 8),
-      child: Row(children: [
-        Icon(i, color: Look.on(context, col), size: 28),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: const TextStyle(fontWeight: FontWeight.w700)), Text('See what is new around you today.', style: TextStyle(fontSize: 13, color: c.onSurfaceVariant))])),
-        IconButton(tooltip: 'Close', icon: const Icon(Icons.close, size: 20), onPressed: () { setState(() => _show = false); Saved.write('hello', {'day': _today}); }),
-      ]),
-    );
-  }
 }

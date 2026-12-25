@@ -73,13 +73,17 @@ jobs:
 
       - name: Build APK
         run: |
-          flutter build apk --release --target-platform android-arm64,android-x64 --build-number $((900000 + ${{ github.run_number }})) --build-name 1.0.${{ github.run_number }}
-          cp build/app/outputs/flutter-apk/app-release.apk gokonek-native.apk
-          ls -la gokonek-native.apk
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64,android-x64 --build-number $((900000 + ${{ github.run_number }})) --build-name 1.0.${{ github.run_number }}
+          O=build/app/outputs/flutter-apk
+          cp $O/app-arm64-v8a-release.apk gokonek-native.apk
+          cp $O/app-arm64-v8a-release.apk gokonek-native-${{ github.run_number }}.apk   # its own name, so a phone never opens an older download
+          cp $O/app-armeabi-v7a-release.apk gokonek-native-32bit.apk
+          cp $O/app-x86_64-release.apk gokonek-native-x64.apk
+          ls -la gokonek-native*.apk
 
       - name: Put it where a phone can download it (not the "latest" release)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view native-test >/dev/null 2>&1 || gh release create native-test --prerelease --latest=false --target native-feed --title "Native feed test" --notes "Test build of the native Home feed. Not the public app."
-          gh release upload native-test gokonek-native.apk --clobber
+          gh release upload native-test gokonek-native*.apk --clobber
