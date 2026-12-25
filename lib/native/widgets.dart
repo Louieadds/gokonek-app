@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
+import '../config.dart';
 import 'api.dart';
 import 'extras.dart';
 import 'form.dart';
@@ -66,6 +67,33 @@ class Pic extends StatelessWidget {
       errorWidget: (_, __, ___) => Container(height: height ?? 160, color: grey, alignment: Alignment.center, child: clear ? null : const Icon(Icons.broken_image_outlined)),
     );
   }
+}
+
+/// A picture only signed-in members may open. Shown with the member's own pass and never kept on the phone.
+class PassPic extends StatelessWidget {
+  final String url;
+  final double? height;
+  final int parts;
+  const PassPic(this.url, {super.key, this.height, this.parts = 1});
+  static bool own(String u) { final x = Uri.tryParse(u); return x != null && x.scheme == 'https' && x.host == Uri.parse(AppConfig.site).host; }
+  static ImageProvider? of(String u, int width) => !u.startsWith('http') ? null : ResizeImage(own(u) ? NetworkImage(u, headers: GkApi.pass) : CachedNetworkImageProvider(u) as ImageProvider, width: width);
+  @override
+  Widget build(BuildContext context) {
+    if (!own(url)) return Pic(url, height: height, parts: parts);
+    final m = MediaQuery.of(context), c = Theme.of(context).colorScheme;
+    return Image(
+      image: of(url, (m.size.width * m.devicePixelRatio / parts).round().clamp(240, 1440))!,
+      width: double.infinity, height: height, fit: BoxFit.cover, gaplessPlayback: true,
+      loadingBuilder: (_, w, p) => p == null ? w : ColoredBox(color: c.surfaceContainerHighest, child: SizedBox(width: double.infinity, height: height)),
+      errorBuilder: (_, __, ___) => Container(width: double.infinity, height: height, color: c.surfaceContainerHighest, alignment: Alignment.center, child: const Icon(Icons.broken_image_outlined)),
+    );
+  }
+}
+
+/// The seconds since a time of the server: UTC for GoMatch; other pages use the server's own clock, so [now] is its time now.
+int since(dynamic at, {String? now}) {
+  final a = DateTime.tryParse('${'$at'.replaceFirst(' ', 'T')}Z'), n = now == null ? DateTime.now().toUtc() : DateTime.tryParse('${now.replaceFirst(' ', 'T')}Z');
+  return a == null || n == null ? 0 : n.difference(a).inSeconds.clamp(0, 2000000000);
 }
 
 class NameLine extends StatelessWidget {

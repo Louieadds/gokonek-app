@@ -12,12 +12,15 @@ import 'events.dart';
 import 'home.dart';
 import 'keep.dart';
 import 'lists.dart';
+import 'livemap.dart';
+import 'match.dart';
 import 'more.dart';
 import 'notes.dart';
 import 'people.dart';
 import 'post.dart';
 import 'profile.dart';
 import 'reels.dart';
+import 'rooms.dart';
 import 'site.dart';
 
 /// The native part of the app: Home, Reels and Messages with their own page stack, drawn over the web view.
@@ -203,6 +206,9 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
           case 'ai-chat': w = const AiPage();
           case 'gonotes': if (u.fragment.isEmpty || u.fragment == '/' || RegExp(r'^/(notes|tasks|reminders)$').hasMatch(u.fragment)) w = NotesPage(at: u.fragment == '/tasks' ? 1 : u.fragment == '/reminders' ? 2 : 0);
           case 'search': w = const SearchPage();
+          case 'gomatch': w = const MatchPage();
+          case 'live-map': w = const LiveMapPage();
+          case 'chat': w = const RoomsPage();
         }
         for (final m in modules) { if (w == null && Uri.parse(m.url).pathSegments.first == a) w = ModulePage(a, m); }
       } else if (id != null && s.length == 2) {
@@ -220,6 +226,12 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
       if (s.length == 2 && s[1] == 'created') w = const EventsPage(at: 3);
       if (s.length == 2 && s[1] == 'browse' && q['near'] == null) w = EventsPage(filters: q);
     }
+    if (a == 'gomatch' && s.length > 1 && q.isEmpty) {
+      final m = s[1] == 'chat' && s.length > 2 ? int.tryParse(s[2]) : null;
+      w = m != null ? MatchChatPage(m) : switch (s[1]) { 'discover' => const MatchPage(), 'likes' => const MatchPage(at: 1), 'matches' => const MatchPage(at: 2), 'chat' => const MatchPage(at: 3), 'profile' || 'setup' => const MatchProfilePage(), 'settings' => const MatchSafetyPage(), _ => null };
+    }
+    if (a == 'gomatch' && q.length == 1 && int.tryParse(q['match'] ?? '') != null) w = MatchChatPage(int.parse(q['match']!));
+    if (a == 'chat' && q.length == 1 && int.tryParse(q['chat'] ?? '') != null) w = RoomPage(int.parse(q['chat']!));
     if (a == 'search') w = SearchPage(q: q['query'] ?? (s.length > 2 ? s[2] : ''));
     if (w == null) {
       if (a == 'messages' || a == 'posts' || a == 'groups' || a == 'pages') return false;

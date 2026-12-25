@@ -25,6 +25,11 @@ import 'package:gokonek_app/native/lists.dart';
 import 'package:gokonek_app/native/post.dart';
 import 'package:gokonek_app/native/profile.dart';
 import 'package:gokonek_app/native/widgets.dart';
+import 'package:gokonek_app/native/livemap.dart';
+import 'package:gokonek_app/native/match.dart';
+import 'package:gokonek_app/native/rooms.dart';
+
+import 'sample_rooms.dart';
 
 const long = 'A very long name that does not fit on a small phone at all, really not, Sample Member the Third';
 Json post(int id, [Json more = const {}]) => {
@@ -42,7 +47,11 @@ List<Json> days({bool mine = false}) => [{'id': 'user_1', 'name': long, 'avatar'
   'extra': {'1': {'mine': mine, 'close': true, 'st': {'poll': {'q': long, 'a': long, 'b': 'No'}, 'question': {'q': long}, 'mention': [{'u': 'ana'}], 'link': {'url': 'https://example.com', 'label': long}}, 'song': {'title': long, 'artist': long, 'src': '', 'at': 0}}, '2': {'st': []}}}];
 const product = {'name': 'Laptop', 'price': '₱9,000', 'place': 'Tagaytay', 'category': 'Computers', 'status': 'new', 'sold': false};
 
+var extra = RoomSample((_) => '', (_) => long);
+
 Future<Json> sample(String a, Map<String, String> q) async {
+  final more = extra.answer(a, q);
+  if (more != null) return more;
   final page = int.parse(q['page'] ?? '0');
   switch (a) {
     case 'home':
@@ -130,6 +139,7 @@ Future<Json> sample(String a, Map<String, String> q) async {
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    extra = RoomSample((_) => '', (_) => long);
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
     GkApi.sample = sample;
   });
@@ -160,8 +170,8 @@ void main() {
     await settle(t);
     expect(find.text('Message seller'), findsOneWidget);
     // what stays on the website, and what opens in the app
-    for (final u in ['/signout', '/live', '/admincp', '/packages', '/gomatch', '/live-map', '/goevents/ticket/r1', '/gonotes#/budget', '/?x=1', '/messages/new']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
-    for (final u in ['/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
+    for (final u in ['/signout', '/live', '/admincp', '/packages', '/gomatch/premium', '/chat?create=group', '/goevents/ticket/r1', '/gonotes#/budget', '/?x=1', '/messages/new']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
+    for (final u in ['/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
@@ -258,7 +268,90 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('GoMatch: like makes a match, then a message', (t) async {
+    small(t);
+    extra = RoomSample((_) => '', (x) => x);
+    await t.pumpWidget(MaterialApp(navigatorKey: Native.nav, theme: gkTheme(false), home: const MatchPage()));
+    await settle(t);
+    expect(find.text('Aira, 26'), findsOneWidget);
+    await t.tap(find.byTooltip('Like'));
+    await settle(t);
+    expect(find.text("It's a match!"), findsOneWidget);
+    await t.tap(find.text('Say hello'));
+    await settle(t);
+    await t.enterText(find.byType(TextField), 'Kumusta');
+    await t.tap(find.byTooltip('Send'));
+    await settle(t);
+    expect(find.text('Kumusta'), findsOneWidget);
+    Native.nav.currentState!.pop();
+    await settle(t);
+    await t.drag(find.text('Marites, 29'), const Offset(-600, 0));
+    await settle(t);
+    expect(find.text('Paolo, 28'), findsOneWidget);
+    expect(find.text('Marites, 29'), findsNothing);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Group chat: send, react, edit; a channel is read only', (t) async {
+    small(t);
+    extra = RoomSample((_) => '', (x) => x);
+    await t.pumpWidget(MaterialApp(navigatorKey: Native.nav, theme: gkTheme(false), home: const RoomsPage()));
+    await settle(t);
+    await t.tap(find.text('Tagaytay Riders'));
+    await settle(t);
+    await t.enterText(find.byType(TextField), 'Kita tayo bukas');
+    await t.tap(find.byTooltip('Send'));
+    await settle(t);
+    await t.longPress(find.text('Kita tayo bukas'));
+    await settle(t);
+    await t.tap(find.text('Edit'));
+    await settle(t);
+    await t.enterText(find.byType(TextField), 'Kita tayo sa Linggo');
+    await t.tap(find.byTooltip('Save'));
+    await settle(t);
+    expect(find.text('Kita tayo sa Linggo'), findsOneWidget);
+    await t.longPress(find.text('Kita tayo sa Linggo'));
+    await settle(t);
+    await t.tap(find.text('😂'));
+    await settle(t);
+    expect(find.text('😂 1'), findsOneWidget);
+    Native.nav.currentState!.pop();
+    await settle(t);
+    await t.tap(find.text('GoKonek Balita'));
+    await settle(t);
+    expect(find.text('Only admins write in this channel'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Live Map: hide me, and ask before sharing again', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    extra = RoomSample((_) => '', (x) => x);
+    GkApi.sample = (a, q) async { if (a == 'map') sent.add(q); return sample(a, q); };
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const LiveMapPage()));
+    await settle(t);
+    expect(find.text('You are on the map'), findsOneWidget);
+    await t.tap(find.byType(Switch));
+    await settle(t);
+    expect(find.text('You are hidden'), findsWidgets);
+    await t.tap(find.byType(Switch));
+    await settle(t);
+    expect(find.text('Share my location?'), findsOneWidget);
+    await t.tap(find.text('Cancel'));
+    await settle(t);
+    expect(sent.where((q) => q['do'] == 'save_preferences').length, 1);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   final pages = <String, Widget>{
+    'gomatch': const MatchPage(), 'gomatch likes': const MatchPage(at: 1), 'gomatch matches': const MatchPage(at: 2), 'gomatch messages': const MatchPage(at: 3), 'gomatch chat': const MatchChatPage(7), 'gomatch profile': const MatchProfilePage(), 'gomatch safety': const MatchSafetyPage(), 'gomatch person': PersonPage(RoomSample((_) => '', (_) => long).people.first, reasons: const {'x': 'y'}),
+    'rooms': const RoomsPage(), 'room': const RoomPage(61), 'channel': const RoomPage(63), 'room info': RoomInfoPage(61, RoomSample((_) => '', (_) => long).room({'do': 'get_chat'})), 'live map': const LiveMapPage(),
     'post': const PostPage(id: 1), 'product': const PostPage(id: 7), 'profile': const ProfilePage(id: 9), 'chat': const ChatPage(chat: 1, to: 9, name: 'Ana'),
     'site page': const SitePage('/goauto/listing/1'), 'pop-up form': const FormPage(modal: 'modules/add.php?type=group'), 'write a post': const ComposePage(), 'my day': const StoryCompose(), 'sell': const SellPage(),
     'saved': postsPage('saved'), 'people': const PeoplePage(), 'requests': const PeoplePage(at: 1), 'pages': const SpacesPage('pages'), 'joined': const SpacesPage('groups', at: 1), 'events': const EventsPage(), 'calendar': const EventsPage(at: 1), 'my events': const EventsPage(at: 2), 'event': const EventPage(1), 'going': const EventPage(2), 'tickets': const EventPage(3), 'watch': const BrowsePage('watch'), 'jobs': const BrowsePage('jobs'), 'blogs': const BrowsePage('blogs'), 'games': const GamesPage(), 'ai': const AiPage(), 'notes': const NotesPage(), 'tasks': const NotesPage(at: 1), 'reminders': const NotesPage(at: 2), 'note': const NotePage(1), 'rich note': const NotePage(2), 'my day hub': MyDayPage(Paged('home')..start()), 'friends': friendsPage(9, long), 'groups': const SpacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'photos': const PhotosPage(9),

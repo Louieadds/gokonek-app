@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:gokonek_app/native/api.dart';
 
+import 'sample_rooms.dart';
+
 String pic(String n) => Uri.base.resolve('img/$n.jpg').toString();
 String clip(String n) => Uri.base.resolve('img/$n').toString();
 const _site = 'https://gokonek.com';
@@ -130,7 +132,10 @@ final List<Json> _notes = [
 ];
 Json _group(int i, String t, String img, String cat, String members, String st, [Json more = const {}]) => {..._space(i, 'group', t, img, '$members members · Public', st), 'cover': pic(img), 'cat': cat, 'friends': i % 3, 'asks': 0, 'admin': false, 'new': i == 3, ...more};
 
+final _extra = RoomSample(pic, (s) => s);
 Future<Json> sample(String a, Map<String, String> q) async {
+  final extra = _extra.answer(a, q);
+  if (extra != null) return extra;
   await Future.delayed(const Duration(milliseconds: 180));
   final page = int.tryParse(q['page'] ?? '') ?? 0, id = int.tryParse(q['id'] ?? '') ?? 0;
   switch (a) {

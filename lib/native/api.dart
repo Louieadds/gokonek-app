@@ -14,8 +14,8 @@ typedef Json = Map<String, dynamic>;
 
 /// A problem worth telling the member about, in the website's own words when it gave some.
 class GkError implements Exception {
-  final String message;
-  const GkError(this.message);
+  final String message, code;
+  const GkError(this.message, [this.code = '']);
   @override
   String toString() => message;
 }
@@ -169,7 +169,7 @@ class GkApi {
     return _key;
   }
 
-  static void forgetKeys() { _key = ''; dayKey = ''; _notes = ''; }
+  static void forgetKeys() { _key = ''; dayKey = ''; _notes = ''; matchKey = ''; roomKey = ''; pass = {}; }
 
   static const _part = 4 * 1024 * 1024;
 
@@ -207,6 +207,68 @@ class GkApi {
     final j = _decode(await _send(r, seconds: 120));
     if (j is! Map || j['ok'] != true) throw GkError(j is Map && j['error'] is String ? _clean('${j['error']}') : 'The photo could not be sent.');
     return Map<String, dynamic>.from(j);
+  }
+
+  /// Sent with pictures that only signed-in members may open (GoMatch). They are never kept on the phone.
+  static Map<String, String> pass = {};
+  static Future<void> _passes() async {
+    if (sample != null) return;
+    final c = await CookieManager.instance().getCookies(url: WebUri(AppConfig.site));
+    pass = {'Cookie': c.map((x) => '${x.name}=${x.value}').join('; '), 'User-Agent': AppConfig.userAgentTag, 'Referer': '${AppConfig.site}/'};
+  }
+
+  static String matchKey = '';
+  /// GoMatch: what its page needs ([t] = discover, chat, settings or profile).
+  static Future<Json> matchPage(String t) async {
+    await _passes();
+    final j = await get('gomatch', {'t': t});
+    if (j['ok'] != true) throw GkError('${j['error'] ?? 'This page is not available.'}');
+    matchKey = '${j['key'] ?? ''}';
+    return j;
+  }
+
+  /// Every GoMatch change, and its lists. The website checks who may do what.
+  static Future<Json> match(String action, [Map<String, String> body = const {}, (String, String)? file]) async {
+    if (sample != null) return sample!('match', {'do': action, ...body});
+    if (matchKey.isEmpty) await matchPage('key');
+    for (var i = 0; ; i++) {
+      final u = Uri.parse('${AppConfig.site}/content/plugins/gomatch/ajax.php'), all = {'do': action, 'token': matchKey, ...body};
+      late http.BaseRequest q;
+      if (file == null) {
+        q = http.Request('POST', u)..bodyFields = all;
+      } else {
+        q = http.MultipartRequest('POST', u)..fields.addAll(all)..files.add(await http.MultipartFile.fromPath(file.$1, file.$2, filename: 'photo.jpg', contentType: MediaType('image', 'jpeg')));
+      }
+      final j = _decode(await _send(q, seconds: file == null ? 25 : 120));
+      if (j is! Map) throw const GkError('No connection. Please try again.');
+      if (j['code'] == 'token' && i == 0) { await matchPage('key'); continue; }
+      if (j['ok'] != true) throw GkError(_clean('${j['message'] ?? 'This could not be done. Please try again.'}'), '${j['code'] ?? ''}');
+      return Map<String, dynamic>.from(j);
+    }
+  }
+
+  static String roomKey = '';
+  static Future<void> _secret(String page) async {
+    final j = await get(page);
+    if (j['ok'] != true) throw GkError('${j['error'] ?? 'This page is not available.'}');
+    roomKey = '${j['key'] ?? ''}';
+  }
+
+  /// Group Chat and Channels.
+  static Future<Json> room(String action, [Map<String, String> body = const {}]) => _keyed('room', 'rooms', '/content/plugins/im/ajax/im-ajax.php', action, body);
+  /// Live Map.
+  static Future<Json> map(String action, [Map<String, String> body = const {}]) => _keyed('map', 'livemap', '/content/plugins/live-map/ajax/livemap-ajax.php', action, body);
+
+  static Future<Json> _keyed(String name, String page, String path, String action, Map<String, String> body) async {
+    if (sample != null) return sample!(name, {'do': action, ...body});
+    if (roomKey.isEmpty) await _secret(page);
+    try {
+      return await post(path, {'action': action, 'secret': roomKey, ...body});
+    } on GkError catch (e) {
+      if (!e.message.contains('security token')) rethrow;
+      await _secret(page); // signed in again meanwhile
+      return post(path, {'action': action, 'secret': roomKey, ...body});
+    }
   }
 
   static String _notes = '';
