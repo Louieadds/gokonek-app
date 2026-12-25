@@ -7,15 +7,27 @@ import 'package:image_picker/image_picker.dart';
 import '../config.dart';
 import 'api.dart';
 import 'extras.dart';
+import 'look.dart';
 import 'post.dart';
 import 'profile.dart';
 import 'video.dart';
 import 'widgets.dart';
 
 /// Messages: the list of chats.
-class ChatsScreen extends StatelessWidget {
+class ChatsScreen extends StatefulWidget {
   final Paged data;
   const ChatsScreen(this.data, {super.key});
+  @override
+  State<ChatsScreen> createState() => _ChatsScreenState();
+}
+
+class _ChatsScreenState extends State<ChatsScreen> {
+  Paged get data => widget.data;
+  final _q = TextEditingController();
+  String _show = '';
+  @override
+  void dispose() { _q.dispose(); super.dispose(); }
+  bool _fits(Json x) => (_show.isEmpty || (_show == 'unread' ? x['unread'] == true : x['group'] == true)) && (_q.text.trim().isEmpty || '${x['name']} ${x['last']}'.toLowerCase().contains(_q.text.trim().toLowerCase()));
 
   @override
   Widget build(BuildContext context) {
@@ -30,11 +42,14 @@ class ChatsScreen extends StatelessWidget {
             IconButton(tooltip: 'New message or group', icon: const Icon(Icons.edit_square), onPressed: () => newChat(context, data)),
           ]),
         ),
+        Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 4), child: TextField(controller: _q, onChanged: (_) => setState(() {}), decoration: InputDecoration(isDense: true, filled: true, hintText: 'Search messages', prefixIcon: const Icon(Icons.search), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none)))),
+        Pills([for (final (v, l) in const [('', 'All'), ('unread', 'Unread'), ('group', 'Groups')]) (l, _show == v, () => setState(() => _show = v)), ('Channels', false, () => Native.open('${AppConfig.site}/chat')), ('GoBusiness', false, () => Native.open('${AppConfig.site}/gobusiness/deals'))]),
         Expanded(
           child: PagedList(
             data,
             empty: 'No messages yet',
             item: (_, x, __) {
+              if (!_fits(x)) return const SizedBox();
               final unread = x['unread'] == true;
               return ListTile(
                 leading: Stack(children: [

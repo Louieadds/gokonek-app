@@ -13,7 +13,9 @@ import 'package:gokonek_app/native/extras.dart';
 import 'package:gokonek_app/native/form.dart';
 import 'package:gokonek_app/native/more.dart';
 import 'package:gokonek_app/native/site.dart';
+import 'package:gokonek_app/native/keep.dart';
 import 'package:gokonek_app/native/layer.dart';
+import 'package:gokonek_app/native/look.dart';
 import 'package:gokonek_app/native/lists.dart';
 import 'package:gokonek_app/native/post.dart';
 import 'package:gokonek_app/native/profile.dart';
@@ -114,7 +116,7 @@ void main() {
   testWidgets('Home, Reels and Messages', (t) async {
     small(t);
     var on = false;
-    Widget app(int tab) => MaterialApp(theme: ThemeData(useMaterial3: true), home: Scaffold(body: NativeLayer(key: const ValueKey('l'), visible: true, tab: tab, onAvailable: (v) => on = v)));
+    Widget app(int tab) => MaterialApp(theme: gkTheme(false), home: Scaffold(body: NativeLayer(key: const ValueKey('l'), visible: true, tab: tab, onAvailable: (v) => on = v)));
     await t.pumpWidget(app(0));
     await settle(t);
     expect(on, true);
@@ -141,7 +143,7 @@ void main() {
 
   testWidgets('My Day: react, vote, answer, reply, viewers', (t) async {
     small(t);
-    await t.pumpWidget(MaterialApp(theme: ThemeData(useMaterial3: true), home: StoryPage(days(), 0, plus: plus)));
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: StoryPage(days(), 0, plus: plus)));
     await settle(t);
     await t.tap(find.byTooltip('React 🔥'));
     await settle(t);
@@ -159,7 +161,7 @@ void main() {
     for (var i = 0; i < 3; i++) { await t.pump(const Duration(milliseconds: 300)); }
     expect(find.text('Reply sent to Messages'), findsOneWidget);
     expect(t.takeException(), isNull);
-    await t.pumpWidget(MaterialApp(theme: ThemeData(useMaterial3: true), home: StoryPage(days(mine: true), 0, plus: plus, key: const ValueKey('mine'))));
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: StoryPage(days(mine: true), 0, plus: plus, key: const ValueKey('mine'))));
     await settle(t);
     await t.tap(find.text('5 viewers'));
     await settle(t);
@@ -174,11 +176,11 @@ void main() {
   testWidgets('Comments and polls', (t) async {
     small(t);
     final p = post(9, {'poll': [{'id': 1, 'text': 'Yes', 'votes': 3, 'mine': true}, {'id': 2, 'text': 'No', 'votes': 1, 'mine': false}]});
-    await t.pumpWidget(MaterialApp(theme: ThemeData(useMaterial3: true), home: Scaffold(body: PollBox(p, onChanged: () {}))));
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Scaffold(body: PollBox(p, onChanged: () {}))));
     await t.tap(find.text('No'));
     await settle(t);
     expect(find.text('50%'), findsNWidgets(2));
-    await t.pumpWidget(MaterialApp(theme: ThemeData(useMaterial3: true), home: const PostPage(id: 1)));
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const PostPage(id: 1)));
     await settle(t);
     for (var i = 0; i < 10 && find.textContaining('See more replies').hitTestable().evaluate().isEmpty; i++) { await t.drag(find.byType(CustomScrollView), const Offset(0, -200)); await t.pump(const Duration(milliseconds: 300)); }
     await t.tap(find.textContaining('See more replies').hitTestable().first);
@@ -194,12 +196,12 @@ void main() {
     'site page': const SitePage('/goauto/listing/1'), 'pop-up form': const FormPage(modal: 'modules/add.php?type=group'), 'write a post': const ComposePage(), 'my day': const StoryCompose(), 'sell': const SellPage(),
     'saved': postsPage('saved'), 'people': peoplePage(), 'friends': friendsPage(9, long), 'groups': spacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'photos': const PhotosPage(9),
     'my day viewer': StoryPage(days(), 0, plus: plus), 'music': const MusicPage(), 'close friends': const CloseFriendsPage(), 'scheduled': const ScheduledDayPage(), 'archive': const ArchivePage(), 'who': const WhoPage('post', 1), 'pick people': const PickPeople(title: long, button: 'Next'),
-    'notifications': const NotifsPage(), 'market': const MarketPage(), 'explore': const ExplorePage(), 'module': ModulePage('goauto', modules.first),
+    'notifications': const NotifsPage(), 'market': const MarketPage(), 'explore': const ExplorePage(), 'hearts': HeartsPage(Kept.hearts, long), 'module': ModulePage('goauto', modules.first),
   };
   for (final dark in [false, true]) {
     pages.forEach((name, page) => testWidgets('$name ${dark ? 'dark' : 'light'}', (t) async {
           small(t);
-          await t.pumpWidget(MaterialApp(theme: ThemeData(useMaterial3: true, brightness: dark ? Brightness.dark : Brightness.light), home: page));
+          await t.pumpWidget(MaterialApp(theme: gkTheme(dark), home: page));
           await settle(t);
           expect(t.takeException(), isNull);
           expect(find.textContaining('No connection'), findsNothing);

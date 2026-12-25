@@ -35,7 +35,8 @@ class ComposePage extends StatefulWidget {
   final int id;
   final List<String> photos;
   final String text;
-  const ComposePage({super.key, this.handle = 'me', this.id = 0, this.where = '', this.photos = const [], this.text = ''});
+  final bool pick; // opens the photos at once
+  const ComposePage({super.key, this.pick = false, this.handle = 'me', this.id = 0, this.where = '', this.photos = const [], this.text = ''});
   @override
   State<ComposePage> createState() => _ComposePageState();
 }
@@ -61,6 +62,7 @@ class _ComposePageState extends State<ComposePage> {
   @override
   void initState() {
     super.initState();
+    if (widget.pick) WidgetsBinding.instance.addPostFrameCallback((_) => _addPhotos());
     Setup.load().then((s) {
       if (!mounted) return;
       final p = [for (final x in (s['privacy'] as List? ?? ['public'])) '$x'];
@@ -183,7 +185,7 @@ class _ComposePageState extends State<ComposePage> {
                 ]),
                 if (_feel != null) Align(alignment: Alignment.centerLeft, child: InputChip(label: Text('${_feel![0]} ${_feel![1]}'), onDeleted: () => setState(() => _feel = null))),
                 if (_colour != null && _photos.isEmpty && _video == null && _poll == null) ListenableBuilder(listenable: _text, builder: (_, __) => Padding(padding: const EdgeInsets.only(top: 8), child: ClipRRect(borderRadius: BorderRadius.circular(14), child: ColorCard(_colour!, _text.text.trim().isEmpty ? 'Type something' : _text.text.trim())))),
-                TextField(controller: _text, autofocus: widget.photos.isEmpty, minLines: 4, maxLines: null, textCapitalization: TextCapitalization.sentences, style: const TextStyle(fontSize: 18, height: 1.35), decoration: InputDecoration(border: InputBorder.none, hintText: _poll != null ? 'Ask a question…' : "What's on your mind?")),
+                TextField(controller: _text, autofocus: widget.photos.isEmpty && !widget.pick, minLines: 4, maxLines: null, textCapitalization: TextCapitalization.sentences, style: const TextStyle(fontSize: 18, height: 1.35), decoration: InputDecoration(border: InputBorder.none, hintText: _poll != null ? 'Ask a question…' : "What's on your mind?")),
                 if (_pairsOf(_s['colors']).isNotEmpty && _photos.isEmpty && _video == null && _poll == null)
                   SizedBox(height: 44, child: ListView(scrollDirection: Axis.horizontal, children: [
                     IconButton(tooltip: 'No background', icon: Icon(Icons.format_color_reset_outlined, color: _colour == null ? c.primary : null), onPressed: () => setState(() => _colour = null)),

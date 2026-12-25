@@ -38,7 +38,7 @@ class AppConfig {
   static const appLoginPage = '$site/app-login.php';
   static const deepLinkScheme = 'gokonekapp';
 
-  static const brand = Color(0xFF8E1230);
+  static const brand = Color(0xFF2563EB); // the blue of gokonek.com
   static const ink = Color(0xFF16141B);
 }
 
@@ -77,11 +77,11 @@ class Module {
 const modules = <Module>[
   Module('GoAuto', Icons.directions_car_filled, '${AppConfig.site}/goauto/', Color(0xFF8E1230)),
   Module('GoProperty', Icons.apartment, '${AppConfig.site}/goproperty/', Color(0xFF0E7A43)),
-  Module('GoBusiness', Icons.storefront, '${AppConfig.site}/gobusiness', Color(0xFF1D4F91)),
-  Module('AgarwoodHub', Icons.park, '${AppConfig.site}/agarwood', Color(0xFF6B4F2A)),
+  Module('GoBusiness', Icons.storefront, '${AppConfig.site}/gobusiness', Color(0xFF3F4FB8)),
+  Module('AgarwoodHub', Icons.park, '${AppConfig.site}/agarwood', Color(0xFF8A5532)),
   Module('GoServices', Icons.home_repair_service, '${AppConfig.site}/goservices/', Color(0xFF4D61CF)),
   Module('GoEvents', Icons.event, '${AppConfig.site}/goevents/', Color(0xFFB4491F)),
-  Module('Marketplace', Icons.shopping_bag, '${AppConfig.site}/market', Color(0xFF8E1230)),
+  Module('Marketplace', Icons.shopping_bag, '${AppConfig.site}/market', Color(0xFF0369A1)),
 ];
 
 /// What the Create (+) button offers. `modal` opens gokonek.com's own create window; `url` opens a page.

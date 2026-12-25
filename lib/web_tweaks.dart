@@ -46,7 +46,18 @@ body { padding-bottom: 0 !important; -webkit-tap-highlight-color: transparent; }
       links.push({label: t.slice(0, 40), url: a.href});
     });
     var signedIn = !!document.querySelector('.footer-bottom-bar') || !!document.querySelector('[href*="/signout"]');
-    if (window.flutter_inappwebview) window.flutter_inappwebview.callHandler('gkMenu', {links: links, signedIn: signedIn});
+    var site = [], group = '', seen = {};
+    var side = document.querySelector('.main-side-nav-card');
+    if (side) side.querySelectorAll('li').forEach(function(li){
+      var a = li.querySelector(':scope > a'), t = ((a || li).textContent || '').replace(/\\s+/g, ' ').trim();
+      if (!a) { if (t && t.length < 30 && !li.querySelector('a')) group = t; return; }
+      var h = a.getAttribute('href') || '';
+      if (h.charAt(0) === '#') { if (li.querySelector('ul,.collapse')) group = t; return; }
+      if (!t || !h || h.indexOf('javascript') === 0 || seen[a.href]) return;
+      var up = li.parentElement && li.parentElement.closest('li'), g = up && up.querySelector(':scope > a');
+      seen[a.href] = 1; site.push({label: t.slice(0, 40), url: a.href, group: g ? g.textContent.replace(/\\s+/g, ' ').trim() : group});
+    });
+    if (window.flutter_inappwebview) window.flutter_inappwebview.callHandler('gkMenu', {links: links, signedIn: signedIn, site: site});
   } catch (e) {}
   /* the page's Night Mode, so the app's bars match (and follow later switches) */
   try {

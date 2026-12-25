@@ -12,6 +12,7 @@ import 'package:gokonek_app/native/day.dart';
 import 'package:gokonek_app/native/explore.dart';
 import 'package:gokonek_app/native/form.dart';
 import 'package:gokonek_app/native/layer.dart';
+import 'package:gokonek_app/native/look.dart';
 
 import 'sample.dart';
 
@@ -20,12 +21,12 @@ external void _send(JSString json);
 @JS('gkOpen')
 external set _onOpen(JSFunction f);
 
-const _night = Color(0xFF16181C);
 final _dark = ValueNotifier(false);
 final _top = GlobalKey<NavigatorState>();
 
 void main() {
   GkApi.sample = sample;
+  Look.logo = Uri.base.resolve('img/logo.png').toString();
   runApp(const _App());
 }
 
@@ -38,8 +39,8 @@ class _App extends StatelessWidget {
           navigatorKey: _top,
           debugShowCheckedModeBanner: false,
           themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-          theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: AppConfig.brand, primary: AppConfig.brand), useMaterial3: true, fontFamily: 'Roboto', fontFamilyFallback: const ['Emoji']),
-          darkTheme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: AppConfig.brand, brightness: Brightness.dark, primary: const Color(0xFFE04A6E), surface: _night), scaffoldBackgroundColor: _night, useMaterial3: true, fontFamily: 'Roboto', fontFamilyFallback: const ['Emoji']),
+          theme: gkTheme(false, fallback: const ['Roboto', 'Emoji']),
+          darkTheme: gkTheme(true, fallback: const ['Roboto', 'Emoji']),
           home: const _Shell(),
         ),
       );
@@ -141,7 +142,7 @@ class _ShellState extends State<_Shell> {
         Native.push(m.startsWith('posts/publisher') ? const ComposePage() : m.startsWith('posts/story') ? const StoryCompose() : m.startsWith('posts/product') ? const SellPage() : FormPage(modal: m));
       })]);
 
-  void _menu() => _sheet('GoKonek services', [for (final m in modules) (m.icon, m.label, m.color, () => Native.open(m.url))], more: [
+  void _menu() => _sheet('Menu', [for (final g in SiteMenu.groups.values) for (final m in g) (m.icon, m.label, Look.on(context, m.color), () => Native.open(m.url))], more: [
         const Padding(padding: EdgeInsets.only(top: 18), child: Text('My account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
         for (final l in [const MenuLink('My profile', Icons.person_outline, '${AppConfig.site}/you'), const MenuLink('Saved', Icons.bookmark_border, '${AppConfig.site}/saved'), const MenuLink('Groups', Icons.groups_outlined, '${AppConfig.site}/groups'), ...menuLinks])
           Builder(builder: (c) => ListTile(contentPadding: EdgeInsets.zero, leading: Icon(l.icon), title: Text(l.label, style: const TextStyle(fontWeight: FontWeight.w600)), trailing: const Icon(Icons.chevron_right, size: 20), onTap: () { Navigator.pop(c); Native.open(l.url); })),

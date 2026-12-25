@@ -7,6 +7,7 @@ import 'api.dart';
 import 'chat.dart';
 import 'compose.dart';
 import 'home.dart';
+import 'keep.dart';
 import 'lists.dart';
 import 'more.dart';
 import 'post.dart';
@@ -138,6 +139,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     _uid = null;
     Setup.now = {};
     GkApi.forgetKeys();
+    Kept.forget();
     Native.nav.currentState?.popUntil((r) => r.isFirst);
     Native.counts.value = {'messages': 0, 'notifs': 0};
     _make();
@@ -170,7 +172,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
   /// First words of an address that are not a member's name.
   static const _known = {'admincp', 'modcp', 'ads', 'agarwood', 'ai-chat', 'api', 'apis', 'badge-store', 'blogs', 'boosted', 'connect', 'contacts', 'contests', 'contest', 'courses', 'create_course', 'create_lms', 'course_page', 'course_feed', 'enrolled_course', 'dating', 'developers', 'directory', 'esports', 'events', 'fitness', 'food', 'forums', 'funding', 'games', 'gkapp', 'gkpay', 'gobusiness', 'goevents', 'goauto', 'goproperty', 'goservices', 'goclean', 'gotranslate', 'gomatch', 'gonotes', 'hotels', 'im', 'influencers', 'jobs', 'live', 'live-map', 'lms', 'lms_post', 'market', 'merits', 'movie', 'movies', 'music', 'my', 'my_course', 'offers', 'packages', 'photos', 'portfolio', 'reset', 'revoke', 'services', 'settings', 'share', 'signin', 'signout', 'signup', 'sohbet', 'started', 'static', 'statistics', 'storage', 'support', 'tickets', 'upgraded', 'wallet', 'watch', 'activation', 'content', 'dtr-app', 'android', 'app-login', 'people'};
   /// Pages that only work with their own scripts: payments, live, games, long posting forms.
-  static final _web = RegExp(r'^/(admincp|modcp|sign(in|up|out)|reset|connect|live|gkpay|gomatch|ai-chat|im|games|packages|music|movies?|watch|contests?|badge-store|goauto/(post|adcreate|map|chat|compare)|goproperty/(post|map|broker|console)|goservices/(post|near|calendar)|goevents/(new|create|edit|near)|ads/(new|edit)|blogs/(new|edit)|market/(new|edit|cart|checkout)|agarwood/create)(/|$|\?)');
+  static final _web = RegExp(r'^/(admincp|modcp|sign(in|up|out)|reset|connect|live|gkpay|gomatch|ai-chat|gonotes|chat|live-map|im|games|packages|music|movies?|watch|contests?|badge-store|goauto/(post|adcreate|map|chat|compare)|goproperty/(post|map|broker|console)|goservices/(post|near|calendar)|goevents/(new|create|edit|near)|ads/(new|edit)|blogs/(new|edit)|market/(new|edit|cart|checkout)|agarwood/create)(/|$|\?)');
 
   /// Opens the address in a native screen. False: the website has to show it.
   static bool show(Uri u) {

@@ -5,6 +5,7 @@ import 'api.dart';
 import 'compose.dart';
 import 'form.dart';
 import 'lists.dart';
+import 'look.dart';
 import 'widgets.dart';
 
 /// A member, group or page in a list, with its one button.
@@ -43,13 +44,15 @@ class _PersonRowState extends State<PersonRow> {
       ('page', '') => ('Like', 'page-like', 'in'),
       _ => null,
     };
-    return ListTile(
+    return Container(decoration: Look.card(context), margin: const EdgeInsets.fromLTRB(10, 10, 10, 0), child: Material(type: MaterialType.transparency, child: ListTile(
+      contentPadding: const EdgeInsets.fromLTRB(14, 4, 10, 4),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       leading: Avatar('${x['image']}', 24),
       title: Row(children: [Flexible(child: Text('${x['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))), if (x['verified'] == true) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.verified, size: 16, color: Color(0xFF1D9BF0)))]),
       subtitle: Text('${x['sub']}', maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: b == null ? (s == 'friends' ? const Text('Friends') : s == 'in' ? Text(k == 'group' ? 'Joined' : 'Liked') : null) : FilledButton.tonal(onPressed: _busy ? null : () => _do(b.$2, b.$3), child: Text(b.$1)),
       onTap: () => Native.open('${x['url']}'),
-    );
+    )));
   }
 }
 
@@ -82,10 +85,10 @@ class _TabsPageState extends State<TabsPage> {
         length: widget.tabs.length,
         initialIndex: widget.at,
         child: Scaffold(
-          backgroundColor: Theme.of(context).colorScheme.surface,
+          backgroundColor: pageGrey(context),
           appBar: AppBar(title: Text(widget.title), actions: widget.actions, bottom: widget.tabs.length < 2 ? null : TabBar(isScrollable: widget.tabs.length > 3, tabs: [for (final t in widget.tabs) Tab(text: t.$1)])),
           floatingActionButton: widget.button,
-          body: TabBarView(children: [for (var i = 0; i < widget.tabs.length; i++) Builder(builder: (_) => PagedList(_of(i), key: PageStorageKey(i), empty: widget.empty, item: (c, x, n) => widget.item(c, x, n, _of(i))))]),
+          body: TabBarView(children: [for (var i = 0; i < widget.tabs.length; i++) Builder(builder: (_) => PagedList(_of(i), key: PageStorageKey(i), empty: widget.empty, item: (c, x, n) => n == 0 ? Padding(padding: EdgeInsets.only(top: x['kind'] == null ? 10 : 0), child: widget.item(c, x, n, _of(i))) : widget.item(c, x, n, _of(i))))]),
         ),
       );
 }
@@ -210,10 +213,11 @@ class _SpacePageState extends State<SpacePage> {
   Widget _head(BuildContext context, Json s) {
     final c = Theme.of(context).colorScheme, group = widget.kind == 'group', st = '${s['state']}';
     return Container(
-      color: c.surface,
-      margin: const EdgeInsets.only(bottom: 8),
+      decoration: Look.card(context),
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.fromLTRB(10, 10, 10, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if ('${s['cover']}'.isEmpty) Container(height: 110, color: AppConfig.brand.withValues(alpha: .25)) else Pic('${s['cover']}', height: 170),
+        if ('${s['cover']}'.isEmpty) Container(height: 110, decoration: const BoxDecoration(gradient: Look.fade)) else Pic('${s['cover']}', height: 170),
         Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

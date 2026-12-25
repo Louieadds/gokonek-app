@@ -6,6 +6,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 import 'api.dart';
 import 'extras.dart';
 import 'form.dart';
+import 'look.dart';
 import 'post.dart';
 import 'profile.dart';
 import 'site.dart';
@@ -25,7 +26,7 @@ String ago(dynamic v) {
 
 String count(int v) => v < 1000 ? '$v' : v < 1000000 ? '${(v / 1000).toStringAsFixed(1)}K' : '${(v / 1000000).toStringAsFixed(1)}M';
 
-Color pageGrey(BuildContext c) => Theme.of(c).brightness == Brightness.dark ? const Color(0xFF0E0F12) : const Color(0xFFF0F1F4);
+Color pageGrey(BuildContext c) => Theme.of(c).brightness == Brightness.dark ? const Color(0xFF121419) : const Color(0xFFEEF3FB);
 
 class Avatar extends StatelessWidget {
   final String url;
@@ -223,9 +224,10 @@ class FeedItem extends StatelessWidget {
     final c = Theme.of(context).colorScheme;
     void tap() { GkApi.adTap(item); Native.open('${item['url']}'); }
     return Container(
-      color: c.surface,
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      decoration: Look.card(context),
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+      child: Material(type: MaterialType.transparency, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 4, 8),
           child: Row(children: [
@@ -256,7 +258,7 @@ class FeedItem extends StatelessWidget {
             FilledButton.tonal(onPressed: tap, child: Text('${item['cta']}')),
           ]),
         ),
-      ]),
+      ])),
     );
   }
 }
@@ -387,9 +389,10 @@ class _PostCardState extends State<PostCard> {
     final mine = '${p['mine'] ?? ''}';
     final small = TextStyle(fontSize: 13, color: c.onSurfaceVariant);
     return Container(
-      color: c.surface,
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      decoration: Look.card(context),
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+      child: Material(type: MaterialType.transparency, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ..._content(p, c),
         if (likes + comments + shares > 0)
           InkWell(
@@ -403,18 +406,19 @@ class _PostCardState extends State<PostCard> {
               ]),
             ),
           ),
+        Divider(height: 1, color: c.outlineVariant),
         Row(children: [
           _action(
-            mine.isEmpty ? const Icon(Icons.thumb_up_outlined, size: 20) : Text(reactions[mine] ?? '👍', style: const TextStyle(fontSize: 18)),
-            mine.isEmpty ? 'Like' : '${mine[0].toUpperCase()}${mine.substring(1)}',
+            mine.isEmpty ? const Icon(Icons.emoji_emotions_outlined, size: 20) : Text(reactions[mine] ?? '👍', style: const TextStyle(fontSize: 18)),
+            mine.isEmpty ? 'React' : '${mine[0].toUpperCase()}${mine.substring(1)}',
             mine.isEmpty ? null : c.primary,
             () => doReact(context, p, mine.isEmpty ? 'like' : mine, _changed),
             onLong: () => pickReaction(context, (r) { if (p['mine'] != r) doReact(context, p, r, _changed); }),
           ),
           if (p['comments_off'] != true && !widget.alone) _action(const Icon(Icons.mode_comment_outlined, size: 20), 'Comment', null, _openPost),
-          _action(const Icon(Icons.reply, size: 20, textDirection: TextDirection.rtl), 'Share', null, _share),
+          _action(const Icon(Icons.ios_share, size: 19), 'Share', null, _share),
         ]),
-      ]),
+      ])),
     );
   }
 
@@ -448,6 +452,7 @@ class _PostCardState extends State<PostCard> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 NameLine(p),
+                if (p['product'] != null) Text('added a product for sale', style: TextStyle(fontSize: 13, color: c.onSurfaceVariant)),
                 if ('${p['feel'] ?? ''}'.isNotEmpty) Text('${p['feel']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
                 if ('${p['place'] ?? ''}'.isNotEmpty) Text('📍 ${p['place']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
                 Row(children: [
@@ -482,7 +487,8 @@ class _PostCardState extends State<PostCard> {
           GkApi.videoSeen(v);
           openVideo(context, '${v['src']}');
         }),
-      if (card != null) _cardBox(c, card, () {
+      if (p['product'] is Map && !nested) _product(p, c)
+      else if (card != null) _cardBox(c, card, () {
         widget.onOpened?.call();
         final u = '${card['url']}';
         if (p['product'] != null) { widget.alone ? Native.openWeb(u) : Native.push(PostPage(id: p['id'] as int)); } else if (u == p['url']) { p['type'] == 'article' ? Native.push(SitePage('/blogs/${p['id']}')) : Native.openWeb(u); } else { Native.open(u); }
@@ -495,6 +501,33 @@ class _PostCardState extends State<PostCard> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: _content(Map<String, dynamic>.from(origin), c, nested: true)),
         ),
     ];
+  }
+
+  /// A Marketplace item inside a post, the way the website shows it.
+  Widget _product(Json p, ColorScheme c) {
+    final x = p['product'] as Map, no = (p['photos'] as List? ?? []).isEmpty, image = '${(p['card'] as Map?)?['image'] ?? ''}';
+    Widget line(IconData i, String t, {Color? color}) => Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [Icon(i, size: 19, color: c.primary), const SizedBox(width: 8), Expanded(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontWeight: color == null ? null : FontWeight.w600)))]));
+    void open() { widget.onOpened?.call(); if (!widget.alone) Native.push(PostPage(id: p['id'] as int, post: p)); }
+    return InkWell(
+      onTap: widget.alone ? null : open,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (no && image.startsWith('http')) Pic(image, height: 220),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(child: Text('${x['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w700))),
+              if ('${x['status']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 8), child: Badge2('${x['status']}' == 'new' ? 'New' : 'Used', const Color(0xFF0E7490))),
+            ]),
+            const SizedBox(height: 4),
+            Text('${x['price']}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Look.priceOn(context))),
+            line(Icons.storefront_outlined, x['sold'] == true ? 'Sold' : 'In stock', color: x['sold'] == true ? c.error : Look.priceOn(context)),
+            if ('${x['place']}'.isNotEmpty) line(Icons.place_outlined, '${x['place']}'),
+            if ('${x['category']}'.isNotEmpty) line(Icons.sell_outlined, '${x['category']}'),
+          ]),
+        ),
+      ]),
+    );
   }
 
   Widget _cardBox(ColorScheme c, Map card, VoidCallback onTap) => InkWell(

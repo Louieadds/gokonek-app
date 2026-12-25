@@ -25,6 +25,8 @@ import 'native_call.dart';
 import 'native/api.dart';
 import 'native/compose.dart';
 import 'native/day.dart';
+import 'native/explore.dart';
+import 'native/look.dart';
 import 'native/form.dart';
 import 'native/layer.dart';
 import 'store_rules.dart';
@@ -70,15 +72,8 @@ class GoKonekApp extends StatelessWidget {
         title: AppConfig.appName,
         debugShowCheckedModeBanner: false,
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: AppConfig.brand, primary: AppConfig.brand),
-          useMaterial3: true,
-        ),
-        darkTheme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: AppConfig.brand, brightness: Brightness.dark, primary: const Color(0xFFE04A6E), surface: _nightBg),
-          scaffoldBackgroundColor: _nightBg,
-          useMaterial3: true,
-        ),
+        theme: gkTheme(false),
+        darkTheme: gkTheme(true),
         home: const Shell(),
       ),
     );
@@ -794,6 +789,7 @@ class _ShellState extends State<Shell> {
   }
 
   void _menu() {
+    SiteMenu.load();
     final links = (_memberMenu.isNotEmpty ? _memberMenu : menuLinks)
         .where((l) => !StoreRules.isBlocked(Uri.tryParse(l.url) ?? Uri())).toList();
     showModalBottomSheet(
@@ -805,7 +801,8 @@ class _ShellState extends State<Shell> {
         initialChildSize: .75,
         maxChildSize: .95,
         builder: (ctx, scroll) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-          const Text('GoKonek services', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          for (final g in SiteMenu.groups.entries) ...[
+          Text(g.key, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
           GridView.count(
             crossAxisCount: 4,
@@ -814,14 +811,15 @@ class _ShellState extends State<Shell> {
             crossAxisSpacing: 10,
             physics: const NeverScrollableScrollPhysics(),
             children: [
-              for (final m in modules)
-                _Tile(icon: m.icon, label: m.label, color: m.color, onTap: () {
+              for (final m in g.value)
+                _Tile(icon: m.icon, label: m.label, color: Look.on(ctx, m.color), onTap: () {
                   Navigator.pop(ctx);
                   _open(m.url);
                 }),
             ],
           ),
           const SizedBox(height: 18),
+          ],
           const Text('My account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           for (final l in links)
@@ -1036,6 +1034,7 @@ class _ShellState extends State<Shell> {
                   for (final x in (m['links'] as List? ?? [])) {
                     if (x is Map && x['label'] is String && x['url'] is String) list.add(MenuLink(x['label'], _iconFor(x['label']), x['url']));
                   }
+                  SiteMenu.take(m['site']);
                   setState(() {
                     if (list.isNotEmpty) _memberMenu = list;
                     _signedIn = m['signedIn'] == true;

@@ -10,6 +10,7 @@ get cleaning $S/cleaning.jpg; get moving $S/moving.jpg; get sink $S/sink.jpg; ge
 get party $E/party.jpg; get music $E/music.jpg; get laptop $E/laptop.jpg; get career $E/career.jpg; get food $E/food.jpg
 get laptopfix ${K}computer-technology-5.jpg; get electronics ${K}electronics-equipment-1.jpg; get appliance ${K}appliance-repair-1.jpg; get tools ${K}handyman-services-4.jpg; get pet ${K}pet-services-1.jpg; get plant ${K}plant.jpg
 get agarwood https://gokonek-media.b-cdn.net/uploads/agarwood/photos/ag_20261031_090553_9203fd5cbc12148a67a75a803a2cb60c.webp
+curl -fsSL --retry 2 -A "Mozilla/5.0" -o "$O/img/logo.png" https://gokonek-media.b-cdn.net/uploads/photos/2026/10/sngine_58b3f1e1d75b2624ce4597c55e045d9a.png || echo "missing logo"
 # faces of the made-up members: their first letter on a colour, no real person
 F=$(fc-list : file | grep -iE "DejaVuSans-Bold|LiberationSans-Bold" | head -1 | cut -d: -f1)
 face() { ffmpeg -v error -y -f lavfi -i "color=c=$3:s=240x240" -vf "drawtext=fontfile=$F:text='$2':fontcolor=white:fontsize=120:x=(w-text_w)/2:y=(h-text_h)/2" -frames:v 1 "$O/img/f_$1.jpg"; }

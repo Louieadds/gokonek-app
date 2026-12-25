@@ -6,6 +6,7 @@ import 'api.dart';
 import 'chat.dart';
 import 'compose.dart';
 import 'day.dart';
+import 'look.dart';
 import 'more.dart';
 import 'widgets.dart';
 
@@ -78,11 +79,12 @@ class _ProfilePageState extends State<ProfilePage> {
     final c = Theme.of(context).colorScheme, rel = '${u['rel']}', on = u['friends_on'] == true;
     Widget stat(int n, String l, int at) => Expanded(child: InkWell(onTap: at < 0 ? null : () => Native.push(friendsPage(_id, '${u['name']}', at: at)), child: Column(children: [Text(count(n), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)), Text(l, style: TextStyle(fontSize: 12.5, color: c.onSurfaceVariant))])));
     return Container(
-      color: c.surface,
-      margin: const EdgeInsets.only(bottom: 8),
+      decoration: Look.card(context),
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.fromLTRB(10, 10, 10, 12),
       child: Column(children: [
         Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
-          if ('${u['cover']}'.isEmpty) Container(height: 170, color: AppConfig.brand.withValues(alpha: .25)) else Pic('${u['cover']}', height: 170),
+          if ('${u['cover']}'.isEmpty) Container(height: 170, decoration: const BoxDecoration(gradient: Look.fade)) else Pic('${u['cover']}', height: 170),
           Positioned(bottom: -46, child: CircleAvatar(radius: 52, backgroundColor: c.surface, child: Avatar('${u['avatar']}', 48))),
         ]),
         const SizedBox(height: 54),
