@@ -186,7 +186,7 @@ void main() {
     expect(find.text('Message seller'), findsOneWidget);
     // what stays on the website, and what opens in the app
     for (final u in ['/signout', '/admincp', '/gomatch/premium', '/chat?create=group', '/?x=1', '/messages/new']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
-    for (final u in ['/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
+    for (final u in ['/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?view=centers', '/courses?center=1', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
@@ -701,10 +701,32 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pumpWidget(page(const EnrolleesPage(803)));
     await settle(t);
-    await tap(find.text('Confirm or decline').first);
+    await tap(find.text('Change status').first);
     await tap(find.text('Save and notify'));
     expect(sent.single['status'], 'confirmed');
     expect(find.text('Confirmed (2)', skipOffstage: false), findsOneWidget);
+
+    sent.clear();
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(page(const ReviewsPage(804)));
+    await settle(t);
+    await tap(find.text('Post review'));
+    expect(sent, isEmpty); // stars first
+    await tap(find.byTooltip('4 stars'));
+    await t.enterText(find.byType(TextField), 'Ang galing');
+    await tap(find.text('Post review'));
+    expect(sent.single['rating'], '4');
+    expect(sent.single['post_id'], '804');
+    expect(find.text('My review'), findsOneWidget);
+
+    sent.clear();
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(page(const CourseAlertsPage(fill: {'query': 'welding', 'free': '1'})));
+    await settle(t);
+    await tap(find.text('Turn on this alert'));
+    expect(sent.single['query'], 'welding');
+    expect(sent.single['free'], '1');
+    expect(find.text('welding'), findsWidgets);
     expect(t.takeException(), isNull);
     lessons = CourseSample((_) => long);
     await t.pumpWidget(const SizedBox());
@@ -713,7 +735,7 @@ void main() {
 
   final pages = <String, Widget>{
     'ai image': const AiImagePage(), 'my tickets': const TicketsPage(), 'entry pass': const PassPage('r1'), 'order': const OrderPage('K7M2'), 'check-in': const CheckInPage(1), 'live': const LivePage(5), 'live ended': const LivePage(9), 'go live': const GoLivePage(),
-    'courses': const CoursesPage(), 'my enrollments': const CoursesPage(at: 1), 'my courses': const CoursesPage(at: 2), 'courses near me': const CoursesPage(filters: {'tab': 'nearby'}), 'course': const CoursePage(800), 'course, enrolled': const CoursePage(802), 'course, mine': const CoursePage(803), 'enroll': const EnrollPage(800), 'post a course': const CourseFormPage(), 'edit a course': const CourseFormPage(id: 803), 'enrollees': const EnrolleesPage(803),
+    'courses': const CoursesPage(), 'training centers': const CoursesPage(at: 1), 'my enrollments': const CoursesPage(at: 2), 'my courses': const CoursesPage(at: 3), 'course, finished': const CoursePage(804), 'reviews': const ReviewsPage(800), 'leave a review': const ReviewsPage(804), 'training center': const CenterPage(1), 'training center form': const CenterFormPage(id: 1), 'course alerts': const CourseAlertsPage(), 'courses near me': const CoursesPage(filters: {'tab': 'nearby'}), 'course': const CoursePage(800), 'course, enrolled': const CoursePage(802), 'course, mine': const CoursePage(803), 'enroll': const EnrollPage(800), 'post a course': const CourseFormPage(), 'edit a course': const CourseFormPage(id: 803), 'enrollees': const EnrolleesPage(803),
     'gomatch': const MatchPage(), 'gomatch likes': const MatchPage(at: 1), 'gomatch matches': const MatchPage(at: 2), 'gomatch messages': const MatchPage(at: 3), 'gomatch chat': const MatchChatPage(7), 'gomatch profile': const MatchProfilePage(), 'gomatch safety': const MatchSafetyPage(), 'gomatch person': PersonPage(RoomSample((_) => '', (_) => long).people.first, reasons: const {'x': 'y'}),
     'calendar plan': const CalendarPage(), 'budget': const BudgetPage(), 'resume': const ResumePage(), 'portfolio': const ResumePage(at: 1),
     'rooms': const RoomsPage(), 'room': const RoomPage(61), 'channel': const RoomPage(63), 'room info': RoomInfoPage(61, RoomSample((_) => '', (_) => long).room({'do': 'get_chat'})), 'live map': const LiveMapPage(),
