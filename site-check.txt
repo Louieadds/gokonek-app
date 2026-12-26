@@ -1,0 +1,38 @@
+gokonek.com from this Mac: HTTP 200 in 4.096114s
+
+      <!doctype html>
+
+<html lang="en-us" data-lang="en_us" >
+
+  <head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="generator" content="Sngine">
+    <meta name="version" content="4.5">
+
+    <!-- Title -->
+    <title>Welcome to Gokonek.com</title>
+    <!-- Title -->
+
+    <!-- Meta -->
+    <meta name="description" content="Connecting People, Businesses, and Opportunities.">
+    <meta name="keywords" content="Connect with businesses, discover products, join discussions, and share quality content with the community.">
+    <!-- Meta -->
+
+    <!-- OG-Meta -->
+    <meta property="og:title" content="Welcome to Gokonek.com" />
+    <meta property="og:description" content="Connecting People, Businesses, and Opportunities." />
+    <meta property="og:site_name" content="Gokonek.com" />
+    <meta property="og:image" content="https://gokonek-media.b-cdn.net/uploads/photos/2026/10/gofile_f4ea28009b03e0f726e6fd3dc23914f0.png" />
+    <!-- OG-Meta -->
+
+    <!-- Twitter-Meta -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Welcome to Gokonek.com" />
+    <meta name="twitter:description" content="Connecting People, Businesses, and Opportunities." />
+    <meta name="twitter:image" content="https://gokonek-media.b-cdn.net/uploads/photos/2026/10/gofile_f4ea28009b03e0f726e6fd3dc23914f0.png" />
+    <!-- Twitter-Meta -->
+
+    <!-- Favicon -->
+          <link rel="shortcut icocurl: (56) Failure writing output to destination, passed 1369 returned 0
