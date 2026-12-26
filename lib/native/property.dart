@@ -272,7 +272,8 @@ class _PropertyPageState extends State<PropertyPage> {
 
   @override
   Widget build(BuildContext context) {
-    final d = _data, (title, text, post, to, pills) = about('goproperty'), chips = _chips;
+    final d = _data, chips = _chips;
+    final (title, text, post, to, pills) = about('goproperty');
     final box = SearchBox(hint: widget.home ? 'Search GoProperty' : 'Search', search: _q, go: _search, color: propGreen, inside: _inside);
     return Scaffold(
       backgroundColor: pageGrey(context),
