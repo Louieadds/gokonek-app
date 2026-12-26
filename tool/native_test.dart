@@ -214,11 +214,6 @@ void main() {
     small(t);
     await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: StoryPage(days(), 0, plus: plus)));
     await settle(t);
-    expect(find.text('Sexy! 🔥'), findsNothing); // not known to be adults
-    await t.tap(find.text('Happy for you! 🎉'));
-    for (var i = 0; i < 3; i++) { await t.pump(const Duration(milliseconds: 300)); }
-    expect(find.text('Reply sent to Messages'), findsOneWidget);
-    for (var i = 0; i < 8; i++) { await t.pump(const Duration(milliseconds: 300)); }
     await t.tap(find.byTooltip('React 🔥'));
     await settle(t);
     await t.tap(find.widgetWithText(FilledButton, 'No'));
@@ -244,6 +239,25 @@ void main() {
     await settle(t);
     expect(find.text('Only you can see this list.'), findsOneWidget);
     expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('My Day: one-tap replies', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    GkApi.sample = (a, q) async { if (q['do'] == 'p_reply') sent.add(q); return sample(a, q); };
+    for (final adult in [false, true]) {
+      final l = [{...days().first, 'extra': {'1': {'adult': adult, 'st': []}, '2': {'st': []}}}];
+      await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: StoryPage(l, 0, plus: plus, key: ValueKey(adult))));
+      await settle(t);
+      expect(find.text('Sexy! 🔥'), adult ? findsOneWidget : findsNothing); // only when both are known to be adults
+      await t.tap(find.text(adult ? 'Sexy! 🔥' : 'Happy for you! 🎉'));
+      for (var i = 0; i < 3; i++) { await t.pump(const Duration(milliseconds: 300)); }
+      expect(find.text('Reply sent to Messages'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    }
+    expect([for (final q in sent) q['text']], ['Happy for you! 🎉', 'Sexy! 🔥']);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
   });

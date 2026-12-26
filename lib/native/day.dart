@@ -192,8 +192,8 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
     if (!await _do('p_react', {'emoji': e}, '') && mounted) setState(() => _keep('react', was));
   }
 
-  /// One-tap replies, as the site gives them. The bolder ones only between adults.
-  List<String> get _quick => [if (_x['adult'] == true) for (final t in (widget.plus['quick18'] as List? ?? [])) '$t', for (final t in (widget.plus['quick'] as List? ?? [])) '$t'];
+  /// One-tap replies, as the site gives them. The bolder ones only between adults. A poll or question has its own buttons and needs the room.
+  List<String> get _quick => _map(_x['st']).keys.any((k) => k == 'poll' || k == 'question') ? const [] : [if (_x['adult'] == true) for (final t in (widget.plus['quick18'] as List? ?? [])) '$t', for (final t in (widget.plus['quick'] as List? ?? [])) '$t'];
 
   bool _sending = false;
   Future<void> _sendQuick(String t) async {
