@@ -218,8 +218,25 @@ class GkApi {
       return Map<String, dynamic>.from(j);
     }
 
-    var info = await ask('start', {'request_id': [for (var i = 0; i < 16; i++) rnd.nextInt(256).toRadixString(16).padLeft(2, '0')].join(), 'type': 'video', 'name': name, 'size': '$size'});
+    final info = await ask('start', {'request_id': [for (var i = 0; i < 16; i++) rnd.nextInt(256).toRadixString(16).padLeft(2, '0')].join(), 'type': 'video', 'name': name, 'size': '$size'});
     final id = '${info['id']}';
+    try {
+      if (info['protocol'] != 'tus') throw const GkError('Please upload this video on the website for now.');
+      await sendParts(file, name, info, ask, onProgress: onProgress, stop: stop);
+      onProgress?.call(1);
+      for (var i = 0; ; i++) {
+        try { await ask('finish', {'id': id}); break; } catch (_) { if (i >= 4) rethrow; await Future<void>.delayed(Duration(seconds: 2 + 2 * i)); }
+      }
+      return '${info['source']}';
+    } catch (_) {
+      ask('cancel', {'id': id}).ignore();
+      rethrow;
+    }
+  }
+
+  /// The parts of a video, to the address in [info]. [ask] talks to gokonek.com.
+  static Future<void> sendParts(File file, String name, Json info, Future<Json> Function(String action, Map<String, String> body) ask, {ValueChanged<double>? onProgress, bool Function()? stop, http.Client? client, int pause = 2}) async {
+    final size = await file.length(), id = '${info['id']}';
     // only the keys of the video service go there, never the member's cookies
     Future<http.StreamedResponse> tus(String verb, Uri u, Map<String, String> more, [int from = 0, int to = 0]) {
       if (u.scheme != 'https' || u.host != _bunny || !u.path.startsWith('/tusupload')) throw const GkError('The video could not be sent. Please try again.');
@@ -233,49 +250,38 @@ class GkApi {
       } else {
         r.sink.close();
       }
-      return _client.send(r).timeout(const Duration(minutes: 5));
+      return (client ?? _client).send(r).timeout(const Duration(minutes: 5));
     }
 
-    try {
-      if (info['protocol'] != 'tus') throw const GkError('Please upload this video on the website for now.');
-      final part = (info['chunk_bytes'] as num?)?.toInt() ?? 8388608;
-      Uri? to;
-      var at = 0, tries = 0, asked = true;
-      while (at < size) {
-        if (stop?.call() == true) throw const GkError('Stopped', 'stop');
-        try {
-          if (to == null) {
-            final r = await tus('POST', Uri.https(_bunny, '/tusupload'), {'Upload-Length': '$size', 'Upload-Metadata': 'filetype ${base64Encode(utf8.encode('video/mp4'))},title ${base64Encode(utf8.encode(name))}'});
-            await r.stream.drain<void>();
-            if (r.statusCode != 201 || r.headers['location'] == null) throw GkError('', '${r.statusCode}');
-            final u = Uri.https(_bunny, '/tusupload').resolve(r.headers['location']!);
-            await ask('tus_location', {'id': id, 'location': '$u'});
-            to = u;
-          }
-          final r = asked ? await tus('PATCH', to, {'Content-Type': 'application/offset+octet-stream', 'Upload-Offset': '$at'}, at, min(at + part, size)) : await tus('HEAD', to, const {});
+    final part = (info['chunk_bytes'] as num?)?.toInt() ?? 8388608;
+    Uri? to;
+    var at = 0, tries = 0, asked = true;
+    while (at < size) {
+      if (stop?.call() == true) throw const GkError('Stopped', 'stop');
+      try {
+        if (to == null) {
+          final r = await tus('POST', Uri.https(_bunny, '/tusupload'), {'Upload-Length': '$size', 'Upload-Metadata': 'filetype ${base64Encode(utf8.encode('video/mp4'))},title ${base64Encode(utf8.encode(name))}'});
           await r.stream.drain<void>();
-          final got = int.tryParse(r.headers['upload-offset'] ?? '');
-          if (!const [200, 204, 409].contains(r.statusCode) || got == null || got < 0 || got > size) throw GkError('', '${r.statusCode}');
-          if (got > at) tries = 0;
-          if (asked && got <= at && ++tries > 6) throw const GkError('The video could not be sent. Please try again.', 'end');
-          at = got;
-          asked = true;
-        } catch (e) {
-          if (e is GkError && (e.code == 'end' || e.message.isNotEmpty)) rethrow;
-          if (++tries > 6) throw const GkError('The connection was lost. Please try again.');
-          await Future<void>.delayed(Duration(seconds: 2 * tries));
-          if (e is GkError && const ['401', '403'].contains(e.code)) info = {...info, ...await ask('renew', {'id': id})};
-          asked = false; // first ask how much arrived
+          if (r.statusCode != 201 || r.headers['location'] == null) throw GkError('', '${r.statusCode}');
+          final u = Uri.https(_bunny, '/tusupload').resolve(r.headers['location']!);
+          await ask('tus_location', {'id': id, 'location': '$u'});
+          to = u;
         }
+        final r = asked ? await tus('PATCH', to, {'Content-Type': 'application/offset+octet-stream', 'Upload-Offset': '$at'}, at, min(at + part, size)) : await tus('HEAD', to, const {});
+        await r.stream.drain<void>();
+        final got = int.tryParse(r.headers['upload-offset'] ?? '');
+        if (!const [200, 204, 409].contains(r.statusCode) || got == null || got < 0 || got > size) throw GkError('', '${r.statusCode}');
+        if (got > at) tries = 0;
+        if (asked && got <= at && ++tries > 6) throw const GkError('The video could not be sent. Please try again.', 'end');
+        at = got;
+        asked = true;
+      } catch (e) {
+        if (e is GkError && (e.code == 'end' || e.message.isNotEmpty)) rethrow;
+        if (++tries > 6) throw const GkError('The connection was lost. Please try again.');
+        await Future<void>.delayed(Duration(seconds: pause * tries));
+        if (e is GkError && const ['401', '403'].contains(e.code)) info = {...info, ...await ask('renew', {'id': id})};
+        asked = false; // first ask how much arrived
       }
-      onProgress?.call(1);
-      for (var i = 0; ; i++) {
-        try { await ask('finish', {'id': id}); break; } catch (_) { if (i >= 4) rethrow; await Future<void>.delayed(Duration(seconds: 2 + 2 * i)); }
-      }
-      return '${info['source']}';
-    } catch (_) {
-      ask('cancel', {'id': id}).ignore();
-      rethrow;
     }
   }
 

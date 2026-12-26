@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -18,6 +19,8 @@ import 'package:gokonek_app/native/api.dart';
 import 'package:gokonek_app/native/ai.dart';
 import 'package:gokonek_app/native/browse.dart';
 import 'package:gokonek_app/native/chat.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:gokonek_app/native/courses.dart';
 import 'package:gokonek_app/native/events.dart';
 import 'package:gokonek_app/native/jobs.dart';
@@ -838,6 +841,32 @@ void main() {
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
+  });
+
+  test('A lesson video goes on after a lost signal, and never takes the cookies along', () async {
+    final f = File('${Directory.systemTemp.path}/lesson_test.mp4')..writeAsBytesSync([for (var i = 0; i < 2500; i++) i % 251]);
+    final got = <int>[], asked = <String>[], shown = <double>[];
+    var n = 0;
+    final bunny = MockClient.streaming((q, body) async {
+      expect(q.url.host, 'video.bunnycdn.com');
+      expect(q.headers.keys.map((k) => k.toLowerCase()), isNot(contains('cookie')));
+      expect(q.headers['VideoId'], 'v1');
+      final b = [for (final x in await body.toList()) ...x];
+      http.StreamedResponse say(int code, [Map<String, String> h = const {}]) => http.StreamedResponse(const Stream.empty(), code, headers: h);
+      if (q.method == 'POST') { expect(q.headers['Upload-Length'], '2500'); return say(201, {'location': '/tusupload/abc'}); }
+      if (q.method == 'HEAD') return say(200, {'upload-offset': '${got.length}'});
+      n++;
+      if (n == 2) { got.addAll(b.take(300)); throw const SocketException('lost'); } // part of it arrived
+      if (n == 4) return say(401);
+      expect(q.headers['Upload-Offset'], '${got.length}');
+      got.addAll(b);
+      return say(204, {'upload-offset': '${got.length}'});
+    });
+    await GkApi.sendParts(f, 'a.mp4', {'id': 'x', 'chunk_bytes': 1000, 'headers': {'VideoId': 'v1', 'AuthorizationExpire': 5}}, (a, b) async { asked.add(a); return {}; }, client: bunny, pause: 0, onProgress: shown.add);
+    expect(got, f.readAsBytesSync());
+    expect(asked, ['tus_location', 'renew']);
+    expect(shown.last, 1);
+    await expectLater(GkApi.sendParts(f, 'a.mp4', {'id': 'x', 'headers': {'VideoId': 'v1'}}, (a, b) async => {}, client: bunny, stop: () => true), throwsA(isA<GkError>()));
   });
 
   testWidgets('Courses: enroll, post one from the wallet, and confirm an enrollee', (t) async {
