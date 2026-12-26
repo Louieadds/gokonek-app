@@ -275,8 +275,8 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     if (a == 'gomatch' && q.length == 1 && int.tryParse(q['match'] ?? '') != null) w = MatchChatPage(int.parse(q['match']!));
     if (a == 'chat' && q.length == 1 && int.tryParse(q['chat'] ?? '') != null) w = RoomPage(int.parse(q['chat']!));
     if (a == 'courses' && !q.containsKey('page')) {
-      final cat = s.length > 2 && s[1] == 'category' ? int.tryParse(s[2]) : null, at = const {'centers': 1, 'enrolled': 2, 'manage': 3}[q['view']] ?? 0, ce = int.tryParse(q['center'] ?? '');
-      w = ce != null ? CenterPage(ce) : CoursesPage(at: at, filters: {if (at == 0) ...{...q}..remove('view'), if (cat != null) 'category_id': '$cat', if (s.length > 2 && s[1] == 'search') 'query': s[2]});
+      final cat = s.length > 2 && s[1] == 'category' ? int.tryParse(s[2]) : null, at = const {'centers': 1, 'enrolled': 2, 'manage': 3}[q['view']] ?? 0, ce = int.tryParse(q['center'] ?? ''), pays = int.tryParse(q['payments'] ?? '');
+      w = pays != null ? CoursePaymentsPage(pays) : ce != null ? CenterPage(ce) : CoursesPage(at: at, filters: {if (at == 0) ...{...q}..remove('view'), if (cat != null) 'category_id': '$cat', if (s.length > 2 && s[1] == 'search') 'query': s[2]});
     }
     if (a == 'my' && s.length == 2 && s[1] == 'courses') w = const CoursesPage(at: 3);
     if (a == 'search') w = SearchPage(q: q['query'] ?? (s.length > 2 ? s[2] : ''));
