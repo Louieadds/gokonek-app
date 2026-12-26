@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../config.dart';
+import '../store_rules.dart';
 import 'api.dart';
 import 'extras.dart';
 import 'form.dart';
@@ -162,7 +163,7 @@ class Blocks {
   }
 
   List<Widget> build(BuildContext context) {
-    final out = <Widget>[];
+    final out = <Widget>[], l = StoreRules.clean(this.l);
     for (var i = 0; i < l.length; i++) {
       if (l[i] is! Map) continue;
       final b = _m(l[i]);

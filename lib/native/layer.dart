@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
+import '../store_rules.dart';
 import 'ads.dart';
 import 'ai.dart';
 import 'api.dart';
@@ -207,6 +208,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
   static bool show(Uri u) {
     final s = u.pathSegments.where((x) => x.isNotEmpty).toList();
     final q = {...u.queryParameters}..remove('notify_id');
+    if (StoreRules.isBlocked(u)) { final c = Native.nav.currentContext; if (c != null) Native.say(c, StoreRules.notice); return true; }
     if (s.isEmpty) { if (q.isNotEmpty) return false; Native.goTab(0); return true; }
     final a = s[0], id = s.length > 1 ? int.tryParse(s[1]) : null, one = s.length == 1;
     if (RegExp(r'\.(php|html?|txt|xml|js|json|pdf|apk|zip|jpe?g|png|webp|mp4)$', caseSensitive: false).hasMatch(u.path)) return false;

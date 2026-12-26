@@ -35,7 +35,7 @@ class SiteMenu {
   static Map<String, List<Module>> get groups {
     final o = <String, List<Module>>{};
     for (final (g, l, u) in now.value) {
-      if (g == 'News Feed' || (!kIsWeb && StoreRules.isBlocked(Uri.tryParse(u) ?? Uri()))) continue;
+      if (g == 'News Feed' || StoreRules.isBlocked(Uri.tryParse(u) ?? Uri())) continue;
       final (i, c) = _look(Uri.tryParse(u)?.path ?? '', '${Uri.tryParse(u)?.fragment}');
       (o[g.isEmpty ? 'More' : g[0].toUpperCase() + g.substring(1).toLowerCase()] ??= []).add(Module(l, i, u, c));
     }
