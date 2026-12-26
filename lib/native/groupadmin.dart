@@ -202,7 +202,33 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
     super.dispose();
   }
 
+  /// Muting: still a member, but no posts or comments in this group for a while.
+  Future<void> _mute(Json x, bool on) async {
+    final id = x['id'] as int, name = '${x['name']}', d = _d;
+    final days = on
+        ? await showDialog<int>(
+            context: context,
+            builder: (c) => SimpleDialog(title: Text('Mute $name for how long?'), children: [
+              const Padding(padding: EdgeInsets.fromLTRB(24, 0, 24, 8), child: Text('They stay in the group and can read it, but can\'t post or comment here until the time ends.')),
+              for (final n in const [1, 7, 30]) SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14), onPressed: () => Navigator.pop(c, n), child: Text(n == 1 ? '1 day' : '$n days', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+              SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14), onPressed: () => Navigator.pop(c), child: const Text('Cancel', style: TextStyle(fontSize: 16))),
+            ]))
+        : (await sure(context, 'Unmute $name?', 'Unmute', text: 'They can post and comment in this group again.') ? 0 : null);
+    if (days == null || !mounted) return;
+    setState(() => _busy.add(id));
+    try {
+      final r = await GkApi.post('/includes/ajax/modules/gk-group.php?do=${on ? 'mute' : 'unmute'}&id=${d.first['id']}&uid=$id', {'app': '1', if (on) 'days': '$days'});
+      x['muted'] = r['muted'] is int ? r['muted'] : days * 86400;
+      d.changed();
+      if (mounted) Native.say(context, on ? '$name is muted for ${days == 1 ? '1 day' : '$days days'}' : '$name can post again');
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
+    if (mounted) setState(() => _busy.remove(id));
+  }
+
   Future<void> _do(Json x, String what) async {
+    if (what == 'mute' || what == 'unmute') return _mute(x, what == 'mute');
     final id = x['id'] as int, name = '${x['name']}', d = _d;
     final ok = await switch (what) {
       'group-admin-addation' => sure(context, 'Make $name an admin?', 'Make admin', text: 'Admins can approve requests, edit the rules, and remove members.'),
@@ -247,12 +273,12 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
               builder: (_, __) => _d.first['count'] is! int || _d.query.containsKey('q') ? const SizedBox() : Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: Text('${count(_d.first['count'] as int)} member${_d.first['count'] == 1 ? '' : 's'}', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: c.onSurfaceVariant))),
             ),
             item: (context, x, __) {
-              final own = x['owner'] == true, admin = x['admin'] == true;
+              final own = x['owner'] == true, admin = x['admin'] == true, mute = x['muted'] as int? ?? 0;
               return ListTile(
                 key: ValueKey(x['id']),
                 leading: Avatar('${x['image']}', 22),
                 title: NameLine(x),
-                subtitle: Text(own ? 'Owner' : admin ? 'Admin · @${x['username']}' : '@${x['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: own || admin ? c.primary : c.onSurfaceVariant)),
+                subtitle: Text(own ? 'Owner' : admin ? 'Admin · @${x['username']}' : mute > 0 ? 'Muted, ${ago(mute)} left · @${x['username']}' : '@${x['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: own || admin ? c.primary : c.onSurfaceVariant)),
                 onTap: () => Native.push(ProfilePage(id: x['id'] as int)),
                 trailing: own || x['id'] == _d.first['uid']
                     ? null
@@ -262,6 +288,7 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
                         onSelected: (w) => _do(x, w),
                         itemBuilder: (_) => [
                           PopupMenuItem(value: admin ? 'group-admin-remove' : 'group-admin-addation', child: Text(admin ? 'Remove as admin' : 'Make admin')),
+                          if (!admin) PopupMenuItem(value: mute > 0 ? 'unmute' : 'mute', child: Text(mute > 0 ? 'Unmute' : 'Mute')),
                           PopupMenuItem(value: 'group-member-remove', child: Text('Remove from group', style: TextStyle(color: c.error))),
                           if (!admin) PopupMenuItem(value: 'block', child: Text('Block from group', style: TextStyle(color: c.error))),
                         ],
@@ -336,7 +363,7 @@ class GroupHistoryPage extends StatefulWidget {
 }
 
 class _GroupHistoryPageState extends State<GroupHistoryPage> {
-  static const _icons = {'accept': Icons.check_circle_outline, 'decline': Icons.cancel_outlined, 'remove': Icons.person_remove_outlined, 'block': Icons.block, 'unblock': Icons.lock_open, 'admin_add': Icons.shield_outlined, 'admin_remove': Icons.remove_moderator_outlined, 'rules': Icons.rule};
+  static const _icons = {'accept': Icons.check_circle_outline, 'decline': Icons.cancel_outlined, 'remove': Icons.person_remove_outlined, 'block': Icons.block, 'unblock': Icons.lock_open, 'admin_add': Icons.shield_outlined, 'admin_remove': Icons.remove_moderator_outlined, 'rules': Icons.rule, 'mute': Icons.volume_off_outlined, 'unmute': Icons.volume_up_outlined, 'post_approve': Icons.task_alt, 'post_decline': Icons.unpublished_outlined, 'post_delete': Icons.delete_outline, 'comment_delete': Icons.comments_disabled_outlined};
   late final _d = Paged('group_history', query: {'u': widget.name})..start();
 
   @override
@@ -352,7 +379,7 @@ class _GroupHistoryPageState extends State<GroupHistoryPage> {
       appBar: AppBar(title: const Text('History')),
       body: PagedList(
         _d,
-        empty: 'Nothing yet. Approvals, removals, blocks and rule changes will show here.',
+        empty: 'Nothing yet. What the admins do with members, posts and rules will show here.',
         item: (context, x, __) => ListTile(
           key: ValueKey(x['id']),
           leading: Icon(_icons[x['action']] ?? Icons.history, color: c.primary),

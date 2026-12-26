@@ -781,6 +781,40 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('Group mute and unmute', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    GkApi.sample = (a, q) async { if (a == 'post') { sent.add(q); return {'ok': true, 'muted': q.containsKey('days') ? 604800 : 0}; } return sample(a, q); };
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const GroupMembersPage('x')));
+    await settle(t);
+    await t.tap(find.byTooltip('Manage member').first); // an admin: no Mute
+    await settle(t);
+    expect(find.text('Mute'), findsNothing);
+    await t.tapAt(const Offset(5, 5));
+    await settle(t);
+    await t.tap(find.byTooltip('Manage member').last);
+    await settle(t);
+    await t.tap(find.text('Mute'));
+    await settle(t);
+    expect(sent, isEmpty);
+    await t.tap(find.text('7 days'));
+    await settle(t);
+    expect(sent.single['path'], contains('gk-group.php?do=mute&id=4&uid=22'));
+    expect(sent.single['days'], '7');
+    expect(find.textContaining('Muted, '), findsOneWidget);
+    await t.tap(find.byTooltip('Manage member').last);
+    await settle(t);
+    await t.tap(find.text('Unmute'));
+    await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Unmute'));
+    await settle(t);
+    expect(sent.last['path'], contains('gk-group.php?do=unmute&id=4&uid=22'));
+    expect(find.textContaining('Muted, '), findsNothing);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('Group block and unblock', (t) async {
     small(t);
     final sent = <Map<String, String>>[];
