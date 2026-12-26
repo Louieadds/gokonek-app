@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
@@ -184,6 +183,7 @@ Widget? accountBlock(BuildContext context, Json b, {required _Tap tap, required 
           ])),
       ]);
     case 'rows':
+      if (_maps(v).isEmpty) return null; // what the app may not sell is taken out
       return card(Column(children: [for (final x in _maps(v)) _row(context, x, tap, inside)]), pad: const EdgeInsets.symmetric(vertical: 4));
     case 'wallet':
       return _wallet(context, b, tap);
@@ -622,7 +622,7 @@ class _SettingsPageState extends State<SettingsPage> {
       out.add((path: u, title: s.title, sub: s.sub, icon: s.icon, color: s.color, group: s.group));
     }
     for (final x in left) { out.add((path: '${x['url']}', title: '${x['v']}', sub: '', icon: Icons.tune, color: 0xFF475569, group: 'More')); }
-    return [for (final s in out) if (kIsWeb || !StoreRules.isBlocked(Uri.parse(s.path))) s];
+    return [for (final s in out) if (!StoreRules.isBlocked(Uri.parse(s.path))) s];
   }
 
   @override

@@ -915,7 +915,7 @@ class _ShellState extends State<Shell> {
               initialUserScripts: UnmodifiableListView<UserScript>([
                 UserScript(source: WebTweaks.atStart, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START),
                 UserScript(source: WebTweaks.atEnd, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END),
-                if (StoreRules.active) UserScript(source: WebTweaks.style('gk-store-style', StoreRules.css), injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START),
+                UserScript(source: WebTweaks.style('gk-store-style', StoreRules.css), injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START),
               ]),
               pullToRefreshController: _refresh,
               initialSettings: InAppWebViewSettings(

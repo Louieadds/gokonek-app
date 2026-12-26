@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../config.dart';
+import '../store_rules.dart';
 import 'api.dart';
 import 'extras.dart';
 import 'form.dart';
@@ -134,7 +135,7 @@ class _MatchPageState extends State<MatchPage> {
         appBar: AppBar(title: Text('${_j['title'] ?? 'GoMatch'}'), actions: [
           IconButton(tooltip: 'My dating profile', icon: const Icon(Icons.account_circle_outlined), onPressed: () => Native.push(const MatchProfilePage()).then((_) { if (mounted) _load(); })),
           IconButton(tooltip: 'Privacy & safety', icon: const Icon(Icons.shield_outlined), onPressed: () => Native.push(const MatchSafetyPage()).then((_) { if (mounted) _load(); })),
-          if (_j['premium'] == true) IconButton(tooltip: 'Premium', icon: const Icon(Icons.workspace_premium_outlined), onPressed: () => Native.openWeb('${AppConfig.site}/gomatch/premium')),
+          if (_j['premium'] == true && !StoreRules.isBlocked(Uri(path: '/gomatch/premium'))) IconButton(tooltip: 'Premium', icon: const Icon(Icons.workspace_premium_outlined), onPressed: () => Native.openWeb('${AppConfig.site}/gomatch/premium')),
         ]),
         body: _boot
             ? const Center(child: CircularProgressIndicator())

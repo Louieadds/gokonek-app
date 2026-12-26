@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
+import '../store_rules.dart';
 import 'api.dart';
 import 'explore.dart';
 import 'look.dart';
@@ -16,7 +17,7 @@ typedef AccountLink = ({String label, String value, String url, IconData icon, C
   final out = <AccountLink>[], seen = <String>{};
   for (final x in l) {
     final path = (Uri.tryParse(x.url)?.path ?? '').replaceAll(RegExp(r'/+$'), '');
-    if (const {'/live', '/blogs/new', '/ads/new', '/signout'}.contains(path) || !seen.add(path)) continue;
+    if (const {'/live', '/blogs/new', '/ads/new', '/signout'}.contains(path) || StoreRules.isBlocked(Uri(path: path)) || !seen.add(path)) continue;
     // the website draws some icons with a word: "support Support Center"
     var t = x.label.replaceAll(RegExp(r'\s+'), ' ').trim(), v = '';
     final w = t.split(' ');

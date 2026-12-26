@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'package:gokonek_app/config.dart';
+import 'package:gokonek_app/store_rules.dart';
 import 'package:gokonek_app/native/account.dart';
 import 'package:gokonek_app/native/ads.dart';
 import 'package:gokonek_app/native/ai_image.dart';
@@ -218,7 +219,7 @@ void main() {
     await settle(t);
     expect(find.text('Message seller'), findsOneWidget);
     // what stays on the website, and what opens in the app
-    for (final u in ['/signout', '/admincp', '/gomatch/premium', '/chat?create=group', '/courses?verify=', '/?x=1', '/goproperty/admin', '/market/cart']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
+    for (final u in ['/signout', '/admincp', '/chat?create=group', '/courses?verify=', '/?x=1', '/goproperty/admin', '/market/cart']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
     for (final u in ['/goproperty', '/goproperty/search?obj%5B0%5D=for-sale', '/goproperty/find?gps=1', '/goproperty/dashboard', '/goproperty/dashboard/listings', '/messages?view=new&uid=9', '/wallet/send', '/wallet/add', '/settings/storage?free=1', '/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?view=centers', '/courses?center=1', '/courses?payments=803', '/courses?lessons=803', '/courses?lessons=803&lesson=2', '/courses?verify=7KQ2MXW9PA', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
@@ -1102,7 +1103,23 @@ void main() {
   });
 
   test('Addresses of live, tickets and check-in open native screens', () {
-    for (final p in const ['/packages', '/blogs/new', '/agarwood/create', '/goservices/calendar', '/goservices/near', '/goauto/compare', '/gobusiness/mine', '/settings/addresses', '/live', '/live?group_id=4', '/goevents/my/tickets', '/goevents/ticket/r12', '/goevents/order/K7M2', '/goevents/checkin/5?code=AB12', '/badge-store', '/badge-store/checkout', '/settings/security/sessions', '/goproperty/broker', '/goservices/billing', '/goservices/sponsor?listing=4', '/goauto/create-ad', '/goauto/checkout?item=pro', '/gobusiness/create', '/groups/x/settings/members', '/groups/x/settings', '/pages/x/settings/info', '/pages/category/4/food', '/market/new', '/games/genre/3/puzzle', '/some.member/photos', '/ads', '/ads/new?post=7', '/ads/edit/1', '/ads?leads=2', '/ads?report=2']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$p')), isTrue, reason: p); }
+    for (final p in const ['/blogs/new', '/agarwood/create', '/goservices/calendar', '/goservices/near', '/goauto/compare', '/gobusiness/mine', '/settings/addresses', '/live', '/live?group_id=4', '/goevents/my/tickets', '/goevents/ticket/r12', '/goevents/order/K7M2', '/goevents/checkin/5?code=AB12', '/settings/security/sessions', '/goproperty/broker', '/goservices/billing', '/goservices/sponsor?listing=4', '/goauto/create-ad', '/goauto/checkout?item=pro', '/gobusiness/create', '/groups/x/settings/members', '/groups/x/settings', '/pages/x/settings/info', '/pages/category/4/food', '/market/new', '/games/genre/3/puzzle', '/some.member/photos', '/ads', '/ads/new?post=7', '/ads/edit/1', '/ads?leads=2', '/ads?report=2']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$p')), isTrue, reason: p); }
+  });
+
+  test('Store rules: no badges, memberships or service plans; goods and the wallet stay', () {
+    bool off(String u) => StoreRules.isBlocked(Uri.parse('https://gokonek.com$u'));
+    for (final u in const ['/packages', '/upgraded', '/badge-store', '/badge-store/checkout', '/agarwood/badges?pay=nursery', '/gomatch/premium', '/goservices/plans', '/goservices/billing']) { expect(off(u), true, reason: u); expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); }
+    for (final u in const ['/wallet', '/wallet/add', '/ads', '/market', '/agarwood', '/goservices', '/goservices/near', '/goevents/my/tickets', '/settings/membership', '/goproperty/plans']) { expect(off(u), false, reason: u); }
+    StoreRules.iphone = true;
+    expect(off('/wallet'), true);
+    StoreRules.iphone = false;
+    final b = StoreRules.clean([
+      {'t': 'p', 'v': 'Your plan'}, {'t': 'btn', 'v': 'Upgrade', 'url': 'https://gokonek.com/packages'}, {'t': 'btn', 'v': 'Save', 'post': '/x'},
+      {'t': 'card', 'v': [{'t': 'links', 'v': [{'v': 'Badge Store', 'url': 'https://gokonek.com/badge-store'}]}, {'t': 'kv', 'v': [['a', 'b']]}]},
+    ]);
+    expect(b.length, 3);
+    expect(((b[2] as Map)['v'] as List).length, 1);
+    expect(tidyMenu([const MenuLink('Badge Store', Icons.apps, 'https://gokonek.com/badge-store'), const MenuLink('Wallet', Icons.apps, 'https://gokonek.com/wallet')]).links.length, 1);
   });
 
   testWidgets('Group admin: answers, approve, decline, rules', (t) async {

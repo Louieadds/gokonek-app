@@ -657,7 +657,7 @@ class _CourseFormPageState extends State<CourseFormPage> with _Asks, _Load {
   @override
   Future<Json> read() => _get('form', {if (widget.id != null) 'id': '${widget.id}', if (widget.copy != null) 'copy': '${widget.copy}'});
 
-  bool get _iphone => !kIsWeb && StoreRules.active;
+  bool get _iphone => StoreRules.iphone;
   String get _cost => '${j?['cost'] ?? ''}';
   List get _at => widget.copy == null ? const [] : j?['place'] as List? ?? const [];
 
