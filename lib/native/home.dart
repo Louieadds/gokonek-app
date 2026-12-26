@@ -126,13 +126,13 @@ class HomeScreenState extends State<HomeScreen> {
             }
             final s = stories[i - 1], m = (s['items'] as List).first as Map;
             return _story(c, '${m['type'] == 'photo' ? m['src'] : m['preview']}', s['mine'] == true ? 'My Day' : '${s['name']}', '${s['avatar']}',
-                () async { final r = await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => StoryPage(stories, i - 1, plus: (widget.data.first['story'] as Map?) ?? const {}))); if (r == true) toTop(); });
+                () async { final r = await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => StoryPage(stories, i - 1, plus: (widget.data.first['story'] as Map?) ?? const {}))); if (r == true) { toTop(); } else if (mounted) { setState(() {}); } }, seen: daySeen(s));
           },
         )),
         ]),
       );
 
-  Widget _story(ColorScheme c, String? image, String name, String avatar, VoidCallback onTap) => Padding(
+  Widget _story(ColorScheme c, String? image, String name, String avatar, VoidCallback onTap, {bool seen = false}) => Padding(
         padding: const EdgeInsets.only(right: 8),
         child: GestureDetector(
           onTap: onTap,
@@ -143,7 +143,7 @@ class HomeScreenState extends State<HomeScreen> {
               child: Stack(fit: StackFit.expand, children: [
                 if (image == null) ColoredBox(color: c.primary.withValues(alpha: .12), child: Icon(Icons.add_circle, size: 40, color: c.primary)) else Pic(image, height: 164, parts: 3),
                 if (image != null) const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black87]))),
-                if (avatar.isNotEmpty) Positioned(left: 7, top: 7, child: CircleAvatar(radius: 18, backgroundColor: c.primary, child: Avatar(avatar, 15.5))),
+                if (avatar.isNotEmpty) Positioned(left: 7, top: 7, child: Semantics(label: seen ? 'Seen' : 'New', child: CircleAvatar(radius: 18.5, backgroundColor: seen ? const Color(0xFFA9D4FF) : c.primary, child: Avatar(avatar, 15.5)))),
                 Positioned(left: 8, right: 8, bottom: 8, child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: image == null ? c.onSurface : Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700))),
               ]),
             ),

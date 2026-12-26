@@ -243,6 +243,24 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('My Day: seen or new', (t) async {
+    small(t);
+    Json day(Map extra, {bool mine = false}) => {...days(mine: mine).first, 'items': [for (final m in days().first['items'] as List) {...(m as Map), 'id': (m['id'] as int) + 900}], 'extra': extra};
+    dayWatched.clear();
+    expect(daySeen(day({'901': {'seen': true}, '902': {'seen': true}})), isTrue);
+    expect(daySeen(day({'901': {'seen': true}, '902': {'st': []}})), isFalse);
+    expect(daySeen(day({'901': {'seen': true}, '902': {'seen': true}}, mine: true)), isFalse);
+    // opens at the part not watched yet, and then the whole of it was watched
+    final s = day({'901': {'seen': true}, '902': {'st': []}});
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: StoryPage([s], 0, plus: plus)));
+    await settle(t);
+    expect(dayWatched, {902});
+    expect(daySeen(s), isTrue);
+    dayWatched.clear();
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('My Day: one-tap replies', (t) async {
     small(t);
     final sent = <Map<String, String>>[];

@@ -22,6 +22,13 @@ const dayFaces = ['❤️', '😂', '😮', '😢', '👏', '🔥'];
 List<Json> _maps(dynamic l) => [for (final x in (l as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
 Map _map(dynamic m) => m is Map ? m : const {};
 
+/// What this phone watched since it opened the app; the website remembers the rest.
+final dayWatched = <int>{};
+bool _watched(Map s, dynamic m) => dayWatched.contains((m as Map)['id']) || _map(_map(s['extra'])['${m['id']}'])['seen'] == true;
+
+/// Every part of this friend's My Day was watched. Your own never counts.
+bool daySeen(Map s) => s['mine'] != true && (s['items'] as List).every((m) => _watched(s, m));
+
 /// My Day: tap right / left for the next or previous one, hold to pause, swipe down to close.
 /// [plus] is what the website lets this member do here (reply, react, see viewers).
 class StoryPage extends StatefulWidget {
@@ -50,6 +57,8 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
   List get _items => widget.stories[_s]['items'] as List;
   Map get _m => _items[_i] as Map;
   Map<String, dynamic> get _x { final e = widget.stories[_s]['extra']; final x = e is Map ? e['${_m['id']}'] : null; return x is Map<String, dynamic> ? x : x is Map ? Map<String, dynamic>.from(x) : {}; }
+  /// The first part not watched yet, or the start.
+  int _first() { final s = widget.stories[_s]; if (widget.saved || _mine) return 0; final i = _items.indexWhere((m) => !_watched(s, m)); return i < 0 ? 0 : i; }
   void _keep(String k, dynamic v) { final s = widget.stories[_s]; s['extra'] = <String, dynamic>{..._map(s['extra']), '${_m['id']}': {..._x, k: v}}; }
   bool get _mine => widget.stories[_s]['mine'] == true;
   bool _can(String k) => !widget.saved && _map(widget.plus['can'])[k] == true;
@@ -59,6 +68,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _focus.addListener(() { _focus.hasFocus ? _hold() : _go(); setState(() {}); });
+    _i = _first();
     _show();
     _counts();
   }
@@ -98,7 +108,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
     setState(() { _v = null; _song = null; });
     old?.dispose();
     was?.dispose();
-    if (!widget.saved && !_mine) GkApi.story('p_seen', {'ids': '${_m['id']}'}).ignore();
+    if (!widget.saved && !_mine) { dayWatched.add(_m['id'] as int); GkApi.story('p_seen', {'ids': '${_m['id']}'}).ignore(); }
     final song = _map(_x['song']);
     if (_m['type'] == 'video') {
       final v = videoOf('${_m['src']}');
@@ -147,7 +157,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
     if (_i + d >= 0 && _i + d < _items.length) {
       _i += d;
     } else if (d > 0 && _s + 1 < widget.stories.length) {
-      _s++; _i = 0;
+      _s++; _i = _first();
     } else if (d < 0 && _s > 0) {
       _s--; _i = 0;
     } else if (d > 0) {
