@@ -368,6 +368,10 @@ void main() {
     small(t);
     final opened = <String>[];
     GkApi.sample = (a, q) async => a == 'page' ? accountSample(q['path']!) ?? await sample(a, q) : sample(a, q);
+    // the menu's own link on a phone has something behind the address: it must still open the whole list
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Navigator(key: Native.nav, onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => const Scaffold()))));
+    expect(NativeLayerState.show(Uri.parse('https://gokonek.com/settings?show_categories')), true); await settle(t);
+    expect(find.byType(SettingsPage), findsOneWidget);
     Native.open = opened.add;
     Future<void> open(Widget w) async { await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: w)); await settle(t); }
     await open(const SettingsPage());

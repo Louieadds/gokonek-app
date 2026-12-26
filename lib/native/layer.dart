@@ -262,6 +262,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     if (a == 'groups' && s.length == 3 && s[2] == 'settings') w = GroupEditPage(s[1]);
     if (a == 'groups' && s.length == 2 && q.containsKey('pending')) w = GroupPendingPage(s[1]);
     if (a == 'groups' && s.length == 1 && q['appeal'] == '1') w = const GroupAppealsPage();
+    if (a == 'settings' && one && q.containsKey('show_categories')) w = const SettingsPage(); // the menu link of the website on a phone
     if (a == 'settings' && s.length == 2 && s[1] == 'storage' && q['free'] == '1') w = const FreeSpacePage();
     if (a == 'market' && s.length == 2 && s[1] == 'new') w = const SellPage();
     if (a == 'market' && one && q['many'] == '1') w = const ManyPage();
