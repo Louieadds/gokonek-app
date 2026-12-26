@@ -457,7 +457,7 @@ void main() {
       return sample(a, q);
     };
     Future<void> look(Finder f) async {
-      final l = find.byType(ListView).last;
+      final l = find.byWidgetPredicate((w) => w is ListView && w.scrollDirection == Axis.vertical).last;
       if (f.evaluate().isEmpty) { await t.drag(l, const Offset(0, 4000)); await settle(t); }
       for (var i = 0; i < 30 && f.evaluate().isEmpty; i++) { await t.drag(l, const Offset(0, -200)); await settle(t); }
       await t.ensureVisible(f.first);
