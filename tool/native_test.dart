@@ -5,6 +5,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import 'package:gokonek_app/config.dart';
 import 'package:gokonek_app/native/ai_image.dart';
+import 'package:gokonek_app/native/groupadmin.dart';
 import 'package:gokonek_app/native/live.dart';
 import 'package:gokonek_app/native/rtc.dart';
 import 'package:gokonek_app/native/talk.dart';
@@ -25,7 +26,6 @@ import 'package:gokonek_app/native/extras.dart';
 import 'package:gokonek_app/native/form.dart';
 import 'package:gokonek_app/native/more.dart';
 import 'package:gokonek_app/native/site.dart';
-import 'package:gokonek_app/native/groupadmin.dart';
 import 'package:gokonek_app/native/keep.dart';
 import 'package:gokonek_app/native/layer.dart';
 import 'package:gokonek_app/native/look.dart';
@@ -383,7 +383,6 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
-<<<<<<< HEAD
   testWidgets('Jobs: apply, post one, and move an applicant to an interview', (t) async {
     small(t);
     final sent = <Map<String, String>>[];
@@ -445,47 +444,11 @@ void main() {
     await tap(find.text('Save and notify'));
     expect(sent.single['status'], 'shortlisted');
     expect(find.text('Shortlisted (2)', skipOffstage: false), findsOneWidget);
-=======
-  testWidgets('Group admin: answers, approve, decline, rules', (t) async {
-    small(t);
-    final sent = <Map<String, String>>[];
-    var left = true;
-    GkApi.sample = (a, q) async {
-      if (a == 'post') { sent.add(q); return {'ok': true}; }
-      if (a == 'group_requests' && !left) return {'ok': true, 'id': 4, 'privacy': 'closed', 'more': false, 'items': <Json>[]};
-      return sample(a, q);
-    };
-    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const GroupRequestsPage('x')));
-    await settle(t);
-    await t.tap(find.text('Approve').first);
-    await settle(t);
-    expect(sent.single['do'], 'group-accept');
-    expect((sent.single['id'], sent.single['uid']), ('4', '9'));
-    left = false;
-    await t.tap(find.text('Decline').first);
-    await settle(t);
-    expect((sent.last['do'], sent.last['uid']), ('group-decline', '10'));
-    expect(find.text('No join requests'), findsOneWidget);
-    await t.pumpWidget(const SizedBox());
-    await t.pump(const Duration(seconds: 5));
-    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const GroupRulesPage('x')));
-    await settle(t);
-    await t.tap(find.text('Community'));
-    await t.pump();
-    await t.tap(find.text('Save'));
-    await settle(t);
-    expect(sent.last['path'], contains('gk-group.php?do=save&id=4'));
-    expect(sent.last['rules'], contains('Help others'));
-    expect('Be kind'.allMatches(sent.last['rules']!).length, 1); // a ready rule is not added twice
-    expect(sent.last['questions[0]'], long.trim());
-    for (final u in ['/groups/x/settings/requests', '/groups/x/settings/rules']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); }
->>>>>>> 57adfd3 (Group admins in the app: join requests with answers, rules and questions)
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
   });
 
-<<<<<<< HEAD
   Future<void> gone(WidgetTester t) async { Talk.now.end(); await t.pumpWidget(const SizedBox()); await t.pump(const Duration(seconds: 6)); }
   Widget over(Widget page) => MaterialApp(theme: gkTheme(false), home: Stack(children: [Positioned.fill(child: Navigator(key: Native.nav, onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => page))), const TalkOverlay()]));
 
@@ -615,8 +578,44 @@ void main() {
     for (final p in const ['/packages', '/blogs/new', '/agarwood/create', '/goservices/calendar', '/goservices/near', '/goauto/compare', '/gobusiness/mine', '/settings/addresses', '/live', '/live?group_id=4', '/goevents/my/tickets', '/goevents/ticket/r12', '/goevents/order/K7M2', '/goevents/checkin/5?code=AB12']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$p')), isTrue, reason: p); }
   });
 
-=======
->>>>>>> 57adfd3 (Group admins in the app: join requests with answers, rules and questions)
+  testWidgets('Group admin: answers, approve, decline, rules', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    var left = true;
+    GkApi.sample = (a, q) async {
+      if (a == 'post') { sent.add(q); return {'ok': true}; }
+      if (a == 'group_requests' && !left) return {'ok': true, 'id': 4, 'privacy': 'closed', 'more': false, 'items': <Json>[]};
+      return sample(a, q);
+    };
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const GroupRequestsPage('x')));
+    await settle(t);
+    await t.tap(find.text('Approve').first);
+    await settle(t);
+    expect(sent.single['do'], 'group-accept');
+    expect((sent.single['id'], sent.single['uid']), ('4', '9'));
+    left = false;
+    await t.tap(find.text('Decline').first);
+    await settle(t);
+    expect((sent.last['do'], sent.last['uid']), ('group-decline', '10'));
+    expect(find.text('No join requests'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const GroupRulesPage('x')));
+    await settle(t);
+    await t.tap(find.text('Community'));
+    await t.pump();
+    await t.tap(find.text('Save'));
+    await settle(t);
+    expect(sent.last['path'], contains('gk-group.php?do=save&id=4'));
+    expect(sent.last['rules'], contains('Help others'));
+    expect('Be kind'.allMatches(sent.last['rules']!).length, 1); // a ready rule is not added twice
+    expect(sent.last['questions[0]'], long.trim());
+    for (final u in ['/groups/x/settings/requests', '/groups/x/settings/rules']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); }
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('Joining a group: rules, questions, agree', (t) async {
     small(t);
     final sent = <Map<String, String>>[];
@@ -720,11 +719,7 @@ void main() {
     'rooms': const RoomsPage(), 'room': const RoomPage(61), 'channel': const RoomPage(63), 'room info': RoomInfoPage(61, RoomSample((_) => '', (_) => long).room({'do': 'get_chat'})), 'live map': const LiveMapPage(),
     'post': const PostPage(id: 1), 'product': const PostPage(id: 7), 'profile': const ProfilePage(id: 9), 'chat': const ChatPage(chat: 1, to: 9, name: 'Ana'),
     'site page': const SitePage('/goauto/listing/1'), 'pop-up form': const FormPage(modal: 'modules/add.php?type=group'), 'write a post': const ComposePage(), 'my day': const StoryCompose(), 'sell': const SellPage(),
-<<<<<<< HEAD
-    'saved': postsPage('saved'), 'people': const PeoplePage(), 'requests': const PeoplePage(at: 1), 'pages': const SpacesPage('pages'), 'joined': const SpacesPage('groups', at: 1), 'events': const EventsPage(), 'calendar': const EventsPage(at: 1), 'my events': const EventsPage(at: 2), 'event': const EventPage(1), 'going': const EventPage(2), 'tickets': const EventPage(3), 'watch': const BrowsePage('watch'), 'jobs': const JobsPage(), 'companies': const JobsPage(at: 1), 'my applications': const JobsPage(at: 2), 'my job posts': const JobsPage(at: 3), 'job': const JobPage(700), 'job, applied': const JobPage(702), 'job, mine': const JobPage(703), 'apply': const ApplyPage(700), 'post a job': const JobFormPage(), 'edit a job': const JobFormPage(id: 703), 'applicants': const ApplicantsPage(703), 'company': const CompanyPage(1), 'company form': const CompanyFormPage(id: 1), 'job alerts': const JobAlertsPage(), 'blogs': const BrowsePage('blogs'), 'games': const GamesPage(), 'ai': const AiPage(), 'notes': const NotesPage(), 'tasks': const NotesPage(at: 1), 'reminders': const NotesPage(at: 2), 'note': const NotePage(1), 'rich note': const NotePage(2), 'my day hub': MyDayPage(Paged('home')..start()), 'friends': friendsPage(9, long), 'groups': const SpacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'photos': const PhotosPage(9),
-=======
-    'saved': postsPage('saved'), 'people': const PeoplePage(), 'requests': const PeoplePage(at: 1), 'pages': const SpacesPage('pages'), 'joined': const SpacesPage('groups', at: 1), 'events': const EventsPage(), 'calendar': const EventsPage(at: 1), 'my events': const EventsPage(at: 2), 'event': const EventPage(1), 'going': const EventPage(2), 'tickets': const EventPage(3), 'watch': const BrowsePage('watch'), 'jobs': const BrowsePage('jobs'), 'blogs': const BrowsePage('blogs'), 'games': const GamesPage(), 'ai': const AiPage(), 'notes': const NotesPage(), 'tasks': const NotesPage(at: 1), 'reminders': const NotesPage(at: 2), 'note': const NotePage(1), 'rich note': const NotePage(2), 'my day hub': MyDayPage(Paged('home')..start()), 'friends': friendsPage(9, long), 'groups': const SpacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'group requests': const GroupRequestsPage('x'), 'group rules': const GroupRulesPage('x'), 'photos': const PhotosPage(9),
->>>>>>> 57adfd3 (Group admins in the app: join requests with answers, rules and questions)
+    'saved': postsPage('saved'), 'people': const PeoplePage(), 'requests': const PeoplePage(at: 1), 'pages': const SpacesPage('pages'), 'joined': const SpacesPage('groups', at: 1), 'events': const EventsPage(), 'calendar': const EventsPage(at: 1), 'my events': const EventsPage(at: 2), 'event': const EventPage(1), 'going': const EventPage(2), 'tickets': const EventPage(3), 'watch': const BrowsePage('watch'), 'jobs': const JobsPage(), 'companies': const JobsPage(at: 1), 'my applications': const JobsPage(at: 2), 'my job posts': const JobsPage(at: 3), 'job': const JobPage(700), 'job, applied': const JobPage(702), 'job, mine': const JobPage(703), 'apply': const ApplyPage(700), 'post a job': const JobFormPage(), 'edit a job': const JobFormPage(id: 703), 'applicants': const ApplicantsPage(703), 'company': const CompanyPage(1), 'company form': const CompanyFormPage(id: 1), 'job alerts': const JobAlertsPage(), 'blogs': const BrowsePage('blogs'), 'games': const GamesPage(), 'ai': const AiPage(), 'notes': const NotesPage(), 'tasks': const NotesPage(at: 1), 'reminders': const NotesPage(at: 2), 'note': const NotePage(1), 'rich note': const NotePage(2), 'my day hub': MyDayPage(Paged('home')..start()), 'friends': friendsPage(9, long), 'groups': const SpacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'group requests': const GroupRequestsPage('x'), 'group rules': const GroupRulesPage('x'), 'photos': const PhotosPage(9),
     'my day viewer': StoryPage(days(), 0, plus: plus), 'music': const MusicPage(), 'close friends': const CloseFriendsPage(), 'scheduled': const ScheduledDayPage(), 'archive': const ArchivePage(), 'who': const WhoPage('post', 1), 'pick people': const PickPeople(title: long, button: 'Next'),
     'notifications': const NotifsPage(), 'market': const MarketPage(), 'explore': const ExplorePage(), 'hearts': HeartsPage(Kept.hearts, long), 'module': ModulePage('goauto', modules.first),
   };
