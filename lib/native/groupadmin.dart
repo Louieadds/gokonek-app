@@ -29,7 +29,7 @@ class _GroupRequestsPageState extends State<GroupRequestsPage> {
 
   Future<void> _answer(Json x, bool yes) async {
     final id = x['id'] as int, group = _d.first['id'] as int;
-    final why = yes ? ('', false) : await showModalBottomSheet<(String, bool)>(context: context, useRootNavigator: true, isScrollControlled: true, showDragHandle: true, useSafeArea: true, builder: (_) => DeclineSheet('${x['name']}', [for (final r in _d.first['reasons'] as List? ?? []) '$r']));
+    final why = yes ? ('', false) : await showModalBottomSheet<(String, bool)>(context: context, useRootNavigator: true, isScrollControlled: true, showDragHandle: true, useSafeArea: true, builder: (_) => DeclineSheet('${x['name']}', [for (final r in _d.first['reasons'] as List? ?? []) '$r'], canBlock: _d.first['me'] != 'mod'));
     if (why == null || !mounted) return;
     setState(() => _busy.add(id));
     try {
@@ -47,7 +47,7 @@ class _GroupRequestsPageState extends State<GroupRequestsPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: pageGrey(context),
-        appBar: AppBar(title: const Text('Join requests'), actions: [IconButton(tooltip: 'Rules and questions', icon: const Icon(Icons.rule), onPressed: () => Native.push(GroupRulesPage(widget.name)))]),
+        appBar: AppBar(title: const Text('Join requests'), actions: [ListenableBuilder(listenable: _d, builder: (_, __) => _d.first['me'] == 'mod' ? const SizedBox() : IconButton(tooltip: 'Rules and questions', icon: const Icon(Icons.rule), onPressed: () => Native.push(GroupRulesPage(widget.name))))]),
         body: PagedList(
           _d,
           empty: '',
@@ -111,7 +111,8 @@ class _GroupRequestsPageState extends State<GroupRequestsPage> {
 class DeclineSheet extends StatefulWidget {
   final String name;
   final List<String> reasons;
-  const DeclineSheet(this.name, this.reasons, {super.key});
+  final bool canBlock;
+  const DeclineSheet(this.name, this.reasons, {this.canBlock = true, super.key});
   @override
   State<DeclineSheet> createState() => _DeclineSheetState();
 }
@@ -152,7 +153,7 @@ class _DeclineSheetState extends State<DeclineSheet> {
                   ),
                 const SizedBox(height: 8),
                 TextField(controller: _t, onChanged: (_) => setState(() {}), minLines: 2, maxLines: 4, maxLength: 200, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'Reason (optional)')),
-                CheckboxListTile(value: _block, onChanged: (v) => setState(() => _block = v == true), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero, dense: true, title: const Text('Also block them, so they can\'t ask again', style: TextStyle(fontSize: 14.5))),
+                if (widget.canBlock) CheckboxListTile(value: _block, onChanged: (v) => setState(() => _block = v == true), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero, dense: true, title: const Text('Also block them, so they can\'t ask again', style: TextStyle(fontSize: 14.5))),
               ]),
             ),
           ),
@@ -233,22 +234,29 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
     final ok = await switch (what) {
       'group-admin-addation' => sure(context, 'Make $name an admin?', 'Make admin', text: 'Admins can approve requests, edit the rules, and remove members.'),
       'group-admin-remove' => sure(context, 'Remove $name as admin?', 'Remove as admin', text: 'They stay in the group as a member.'),
+      'mod_add' => sure(context, 'Make $name a moderator?', 'Make moderator', text: 'Moderators approve or decline requests and posts, delete posts and comments, and mute members. They can\'t change the group, remove or block people, or choose admins.'),
+      'mod_remove' => sure(context, 'Remove $name as moderator?', 'Remove as moderator', text: 'They stay in the group as a member.'),
       'block' => sure(context, 'Block $name from this group?', 'Block', text: 'They are removed and can\'t join, ask to join, be invited or comment here. They are not told about it. You can unblock them any time.'),
       _ => sure(context, 'Remove $name from the group?', 'Remove', text: 'They can ask to join again.'),
     };
     if (!ok || !mounted) return;
     setState(() => _busy.add(id));
     try {
-      what == 'block' ? await GkApi.post('/includes/ajax/modules/gk-group.php?do=block&id=${d.first['id']}&uid=$id', {'app': '1'}) : await GkApi.connect(what, d.first['id'] as int, uid: id);
+      const own = {'block', 'mod_add', 'mod_remove'};
+      own.contains(what) ? await GkApi.post('/includes/ajax/modules/gk-group.php?do=$what&id=${d.first['id']}&uid=$id', {'app': '1'}) : await GkApi.connect(what, d.first['id'] as int, uid: id);
       if (what == 'group-member-remove' || what == 'block') {
         d.items.remove(x);
         d.first['count'] = ((d.first['count'] as int? ?? 1) - 1).clamp(0, 1 << 31);
         if (d.more) await d.refresh(); // the next page moved up by one
+      } else if (what.startsWith('mod_')) {
+        x['mod'] = what == 'mod_add';
+        if (x['mod'] == true) x['muted'] = 0;
       } else {
         x['admin'] = what == 'group-admin-addation';
+        x['mod'] = false;
       }
       d.changed();
-      if (mounted) Native.say(context, switch (what) { 'group-admin-addation' => '$name is now an admin', 'group-admin-remove' => '$name is no longer an admin', 'block' => '$name was blocked', _ => '$name was removed' });
+      if (mounted) Native.say(context, switch (what) { 'group-admin-addation' => '$name is now an admin', 'group-admin-remove' => '$name is no longer an admin', 'mod_add' => '$name is now a moderator', 'mod_remove' => '$name is no longer a moderator', 'block' => '$name was blocked', _ => '$name was removed' });
     } catch (e) {
       if (mounted) Native.say(context, e);
     }
@@ -260,7 +268,7 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
     final c = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: c.surface,
-      appBar: AppBar(title: const Text('Members'), actions: [IconButton(tooltip: 'Blocked', icon: const Icon(Icons.block), onPressed: () async { await Native.push(GroupBlockedPage(widget.name)); if (mounted) _d.refresh(); })]),
+      appBar: AppBar(title: const Text('Members'), actions: [ListenableBuilder(listenable: _d, builder: (_, __) => _d.first['me'] == 'mod' ? const SizedBox() : IconButton(tooltip: 'Blocked', icon: const Icon(Icons.block), onPressed: () async { await Native.push(GroupBlockedPage(widget.name)); if (mounted) _d.refresh(); }))]),
       body: Column(children: [
         Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 4), child: TextField(onChanged: _type, textInputAction: TextInputAction.search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Find a member', isDense: true))),
         Expanded(
@@ -273,24 +281,25 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
               builder: (_, __) => _d.first['count'] is! int || _d.query.containsKey('q') ? const SizedBox() : Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: Text('${count(_d.first['count'] as int)} member${_d.first['count'] == 1 ? '' : 's'}', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: c.onSurfaceVariant))),
             ),
             item: (context, x, __) {
-              final own = x['owner'] == true, admin = x['admin'] == true, mute = x['muted'] as int? ?? 0;
+              final own = x['owner'] == true, admin = x['admin'] == true, mute = x['muted'] as int? ?? 0, mod = x['mod'] == true, boss = _d.first['me'] != 'mod';
               return ListTile(
                 key: ValueKey(x['id']),
                 leading: Avatar('${x['image']}', 22),
                 title: NameLine(x),
-                subtitle: Text(own ? 'Owner' : admin ? 'Admin · @${x['username']}' : mute > 0 ? 'Muted, ${ago(mute)} left · @${x['username']}' : '@${x['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: own || admin ? c.primary : c.onSurfaceVariant)),
+                subtitle: Text(own ? 'Owner' : admin ? 'Admin · @${x['username']}' : mod ? 'Moderator · @${x['username']}' : mute > 0 ? 'Muted, ${ago(mute)} left · @${x['username']}' : '@${x['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: own || admin || mod ? c.primary : c.onSurfaceVariant)),
                 onTap: () => Native.push(ProfilePage(id: x['id'] as int)),
-                trailing: own || x['id'] == _d.first['uid']
+                trailing: own || x['id'] == _d.first['uid'] || (!boss && (admin || mod))
                     ? null
                     : PopupMenuButton<String>(
                         tooltip: 'Manage member',
                         enabled: !_busy.contains(x['id']),
                         onSelected: (w) => _do(x, w),
                         itemBuilder: (_) => [
-                          PopupMenuItem(value: admin ? 'group-admin-remove' : 'group-admin-addation', child: Text(admin ? 'Remove as admin' : 'Make admin')),
-                          if (!admin) PopupMenuItem(value: mute > 0 ? 'unmute' : 'mute', child: Text(mute > 0 ? 'Unmute' : 'Mute')),
-                          PopupMenuItem(value: 'group-member-remove', child: Text('Remove from group', style: TextStyle(color: c.error))),
-                          if (!admin) PopupMenuItem(value: 'block', child: Text('Block from group', style: TextStyle(color: c.error))),
+                          if (boss) PopupMenuItem(value: admin ? 'group-admin-remove' : 'group-admin-addation', child: Text(admin ? 'Remove as admin' : 'Make admin')),
+                          if (boss && !admin) PopupMenuItem(value: mod ? 'mod_remove' : 'mod_add', child: Text(mod ? 'Remove as moderator' : 'Make moderator')),
+                          if (!admin && !mod) PopupMenuItem(value: mute > 0 ? 'unmute' : 'mute', child: Text(mute > 0 ? 'Unmute' : 'Mute')),
+                          if (boss) PopupMenuItem(value: 'group-member-remove', child: Text('Remove from group', style: TextStyle(color: c.error))),
+                          if (boss && !admin) PopupMenuItem(value: 'block', child: Text('Block from group', style: TextStyle(color: c.error))),
                         ],
                       ),
               );
@@ -363,7 +372,7 @@ class GroupHistoryPage extends StatefulWidget {
 }
 
 class _GroupHistoryPageState extends State<GroupHistoryPage> {
-  static const _icons = {'accept': Icons.check_circle_outline, 'decline': Icons.cancel_outlined, 'remove': Icons.person_remove_outlined, 'block': Icons.block, 'unblock': Icons.lock_open, 'admin_add': Icons.shield_outlined, 'admin_remove': Icons.remove_moderator_outlined, 'rules': Icons.rule, 'mute': Icons.volume_off_outlined, 'unmute': Icons.volume_up_outlined, 'post_approve': Icons.task_alt, 'post_decline': Icons.unpublished_outlined, 'post_delete': Icons.delete_outline, 'comment_delete': Icons.comments_disabled_outlined};
+  static const _icons = {'accept': Icons.check_circle_outline, 'decline': Icons.cancel_outlined, 'remove': Icons.person_remove_outlined, 'block': Icons.block, 'unblock': Icons.lock_open, 'admin_add': Icons.shield_outlined, 'admin_remove': Icons.remove_moderator_outlined, 'rules': Icons.rule, 'mod_add': Icons.verified_user_outlined, 'mod_remove': Icons.remove_moderator_outlined, 'appeal_yes': Icons.balance, 'mute': Icons.volume_off_outlined, 'unmute': Icons.volume_up_outlined, 'post_approve': Icons.task_alt, 'post_decline': Icons.unpublished_outlined, 'post_delete': Icons.delete_outline, 'comment_delete': Icons.comments_disabled_outlined};
   late final _d = Paged('group_history', query: {'u': widget.name})..start();
 
   @override
@@ -503,5 +512,153 @@ class _GroupRulesPageState extends State<GroupRulesPage> {
         for (final (i, r) in _list(g['site']).indexed) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${i + 1}. $r')),
       ]),
     ]);
+  }
+}
+
+/// Groups where this member was removed as admin: appeal to GoKonek within 30 days.
+class GroupAppealsPage extends StatefulWidget {
+  const GroupAppealsPage({super.key});
+  @override
+  State<GroupAppealsPage> createState() => _GroupAppealsPageState();
+}
+
+class _GroupAppealsPageState extends State<GroupAppealsPage> {
+  late final _d = Paged('group_appeals')..start();
+
+  @override
+  void dispose() {
+    _d.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: pageGrey(context),
+        appBar: AppBar(title: const Text('Appeals')),
+        body: PagedList(_d, empty: 'Nothing to appeal', item: (_, x, __) => Padding(key: ValueKey(x['id']), padding: const EdgeInsets.fromLTRB(10, 10, 10, 0), child: AppealCard(x, email: '${_d.first['email'] ?? ''}', done: _d.refresh))),
+      );
+}
+
+/// "You were removed as admin of ...", with a button to appeal while it is still possible.
+class AppealCard extends StatelessWidget {
+  final Json x;
+  final String? email;
+  final Future<void> Function() done;
+  const AppealCard(this.x, {this.email, required this.done, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme, open = x['open'] == true;
+    return Container(
+      decoration: Look.card(context),
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(open ? Icons.hourglass_top : Icons.balance, color: c.primary),
+          const SizedBox(width: 12),
+          Expanded(child: Text(open ? 'Your appeal about ${x['title']} is with GoKonek. You get a notification when it is answered.' : 'You were removed as admin of ${x['title']}. Not right? You have ${x['days'] == 1 ? '1 day' : '${x['days']} days'} left to appeal.')),
+        ]),
+        if (!open) Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton(onPressed: () async { if (await Native.push<bool>(AppealPage(x, email: email)) == true) await done(); }, child: const Text('Appeal to GoKonek'))),
+      ]),
+    );
+  }
+}
+
+/// The reason, and the proof: a code sent to the first email of the account, or a mobile number for a call.
+class AppealPage extends StatefulWidget {
+  final Json x;
+  final String? email;
+  const AppealPage(this.x, {this.email, super.key});
+  @override
+  State<AppealPage> createState() => _AppealPageState();
+}
+
+class _AppealPageState extends State<AppealPage> {
+  final _reason = TextEditingController(), _code = TextEditingController(), _phone = TextEditingController();
+  late String? _email = widget.email;
+  bool _busy = false, _sending = false, _byPhone = false;
+  String _sent = '', _error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (_email == null) _load();
+  }
+
+  @override
+  void dispose() {
+    for (final t in [_reason, _code, _phone]) { t.dispose(); }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await GkApi.get('group_appeals', {'id': '0'});
+      if (mounted) setState(() => _email = '${r['email'] ?? ''}');
+    } catch (_) {
+      if (mounted) setState(() => _email = '');
+    }
+  }
+
+  Future<void> _ask() async {
+    setState(() { _sending = true; _error = ''; });
+    try {
+      final r = await GkApi.post('/includes/ajax/modules/gk-group.php?do=appeal_code&id=${widget.x['id']}', {'app': '1'});
+      if (mounted) setState(() => _sent = '${r['message'] ?? 'We sent you a code'}');
+    } catch (e) {
+      if (mounted) setState(() => _error = e is GkError ? e.message : 'No connection. Please try again.');
+    }
+    if (mounted) setState(() => _sending = false);
+  }
+
+  Future<void> _send() async {
+    final phone = _byPhone || _email == '';
+    if (_reason.text.trim().length < 10) return setState(() => _error = 'Tell GoKonek why you should be the admin again.');
+    if (!phone && _code.text.trim().isEmpty) return setState(() => _error = 'Write the code from your email.');
+    if (phone && _phone.text.replaceAll(RegExp(r'\D'), '').length < 10) return setState(() => _error = 'Write your mobile number.');
+    setState(() { _busy = true; _error = ''; });
+    try {
+      await GkApi.post('/includes/ajax/modules/gk-group.php?do=appeal&id=${widget.x['id']}', {'app': '1', 'reason': _reason.text.trim(), if (phone) 'phone': _phone.text.trim() else 'code': _code.text.trim()});
+      if (!mounted) return;
+      Native.say(context, 'Your appeal was sent to GoKonek');
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) setState(() { _busy = false; _error = e is GkError ? e.message : 'No connection. Please try again.'; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme, phone = _byPhone || _email == '', small = TextStyle(fontSize: 13.5, color: c.onSurfaceVariant);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Appeal to GoKonek')),
+      body: _email == null
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(padding: const EdgeInsets.all(16), children: [
+              Text('${widget.x['title']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 14),
+              TextField(controller: _reason, enabled: !_busy, minLines: 4, maxLines: 8, maxLength: 1000, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Why should you be the admin again?', alignLabelWithHint: true, counterText: '')),
+              const SizedBox(height: 18),
+              const Text('Prove it is your account', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              if (phone) ...[
+                Text('GoKonek will call you and ask for proof.', style: small),
+                const SizedBox(height: 10),
+                TextField(controller: _phone, enabled: !_busy, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number')),
+              ] else ...[
+                Text(_sent.isEmpty ? 'We send a code to your first email here: $_email' : _sent, style: small),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(child: TextField(controller: _code, enabled: !_busy, keyboardType: TextInputType.number, maxLength: 6, autofillHints: const [AutofillHints.oneTimeCode], decoration: const InputDecoration(labelText: '6-digit code', counterText: ''))),
+                  const SizedBox(width: 10),
+                  OutlinedButton(onPressed: _sending || _busy ? null : _ask, child: Text(_sent.isEmpty ? 'Send code' : 'Send again')),
+                ]),
+              ],
+              if (_email != '') Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _busy ? null : () => setState(() { _byPhone = !_byPhone; _error = ''; }), child: Text(phone ? 'Use my email instead' : 'I can\'t open that email'))),
+              if (_error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_error, style: TextStyle(color: c.error))),
+              const SizedBox(height: 14),
+              FilledButton(onPressed: _busy ? null : _send, child: Text(_busy ? 'Sending…' : 'Send appeal')),
+            ]),
+    );
   }
 }

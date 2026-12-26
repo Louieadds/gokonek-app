@@ -211,7 +211,7 @@ class _SpacePageState extends State<SpacePage> {
           return Scaffold(
             backgroundColor: pageGrey(context),
             appBar: AppBar(title: Text('${s?['title'] ?? ''}'), actions: [
-              if (s != null && s['admin'] == true && widget.kind == 'group')
+              if (s != null && (s['admin'] == true || s['mod'] == true) && widget.kind == 'group')
                 PopupMenuButton<int>(
                   tooltip: 'Manage group',
                   icon: Badge(isLabelVisible: (s['asks'] as int? ?? 0) > 0, label: Text('${s['asks']}'), child: const Icon(Icons.settings_outlined)),
@@ -219,16 +219,18 @@ class _SpacePageState extends State<SpacePage> {
                   itemBuilder: (_) => [
                     if (s['privacy'] != 'public') PopupMenuItem(value: 0, child: Text((s['asks'] as int? ?? 0) > 0 ? 'Join requests (${s['asks']})' : 'Join requests')),
                     const PopupMenuItem(value: 3, child: Text('Members')),
-                    const PopupMenuItem(value: 1, child: Text('Rules and questions')),
-                    const PopupMenuItem(value: 4, child: Text('Blocked')),
-                    const PopupMenuItem(value: 5, child: Text('History')),
-                    const PopupMenuItem(value: 2, child: Text('All settings')),
+                    if (s['admin'] == true) ...const [
+                      PopupMenuItem(value: 1, child: Text('Rules and questions')),
+                      PopupMenuItem(value: 4, child: Text('Blocked')),
+                      PopupMenuItem(value: 5, child: Text('History')),
+                      PopupMenuItem(value: 2, child: Text('All settings')),
+                    ],
                   ],
                 )
               else if (s != null) IconButton(tooltip: s['admin'] == true ? 'Settings' : 'Open on the website', icon: Icon(s['admin'] == true ? Icons.settings_outlined : Icons.open_in_new), onPressed: () => s['admin'] == true ? Native.open('${s['url']}/settings') : Native.openWeb('${s['url']}')),
             ]),
             floatingActionButton: s?['post'] != true ? null : FloatingActionButton.extended(onPressed: () async { final ok = await Native.push<bool>(ComposePage(handle: widget.kind, id: s!['id'] as int, where: '${s['title']}')); if (ok == true) _d.refresh(); }, icon: const Icon(Icons.edit), label: const Text('Post')),
-            body: PagedList(_d, header: s == null ? null : _head(context, s), empty: s?['open'] == false ? 'Join this group to see its posts.' : s?['paid'] == true ? 'Subscribe on the website to see the posts.' : 'No posts yet', item: (_, p, __) => FeedItem(p, key: ObjectKey(p), changed: () {})),
+            body: PagedList(_d, header: s == null ? null : Column(children: [for (final a in s['appeal'] is List ? s['appeal'] as List : const []) if (a is Map) Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 0), child: AppealCard(a.cast<String, dynamic>(), done: _d.refresh)), _head(context, s)]), empty: s?['open'] == false ? 'Join this group to see its posts.' : s?['paid'] == true ? 'Subscribe on the website to see the posts.' : 'No posts yet', item: (_, p, __) => FeedItem(p, key: ObjectKey(p), changed: () {})),
           );
         },
       );

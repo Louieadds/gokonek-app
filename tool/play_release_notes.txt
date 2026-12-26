@@ -1,3 +1,4 @@
 New GoProperty inside the app: tap the map pin for the nearest homes, or the filter for price, bedrooms, For Sale and For Rent. See results as a grid or a list.
 My listings: publish one or all drafts, edit, mark as sold or unpublish.
 Messaging a seller for the first time now opens right away.
+Groups: admins can choose moderators, mute or block members and see the history. A removed admin can appeal.
