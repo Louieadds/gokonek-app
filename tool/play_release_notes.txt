@@ -1,2 +1,3 @@
 New: Import Many in the Marketplace. Add screenshots of your products, or paste one long text, and each product becomes a draft. Then add photos, check and publish them one by one.
 Also: Import Listing fills in the form from one post, and you now have 500 imports every month.
+Group admins can block people from a group and see the history of what the admins did.

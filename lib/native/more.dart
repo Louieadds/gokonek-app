@@ -197,8 +197,8 @@ class _SpacePageState extends State<SpacePage> {
 
   Future<void> _manage(int i) async {
     final name = '${_group['url']}'.split('/').last;
-    await Native.push(switch (i) { 0 => GroupRequestsPage(name), 1 => GroupRulesPage(name), _ => GroupMembersPage(name) });
-    if (i != 1 && mounted) await _d.refresh();
+    await Native.push(switch (i) { 0 => GroupRequestsPage(name), 1 => GroupRulesPage(name), 4 => GroupBlockedPage(name), 5 => GroupHistoryPage(name), _ => GroupMembersPage(name) });
+    if ((i == 0 || i == 3) && mounted) await _d.refresh();
   }
 
   Json get _group => _d.first['space'] as Json;
@@ -220,6 +220,8 @@ class _SpacePageState extends State<SpacePage> {
                     if (s['privacy'] != 'public') PopupMenuItem(value: 0, child: Text((s['asks'] as int? ?? 0) > 0 ? 'Join requests (${s['asks']})' : 'Join requests')),
                     const PopupMenuItem(value: 3, child: Text('Members')),
                     const PopupMenuItem(value: 1, child: Text('Rules and questions')),
+                    const PopupMenuItem(value: 4, child: Text('Blocked')),
+                    const PopupMenuItem(value: 5, child: Text('History')),
                     const PopupMenuItem(value: 2, child: Text('All settings')),
                   ],
                 )

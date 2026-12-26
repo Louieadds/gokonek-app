@@ -29,14 +29,14 @@ class _GroupRequestsPageState extends State<GroupRequestsPage> {
 
   Future<void> _answer(Json x, bool yes) async {
     final id = x['id'] as int, group = _d.first['id'] as int;
-    final why = yes ? '' : await showModalBottomSheet<String>(context: context, useRootNavigator: true, isScrollControlled: true, showDragHandle: true, useSafeArea: true, builder: (_) => DeclineSheet('${x['name']}', [for (final r in _d.first['reasons'] as List? ?? []) '$r']));
+    final why = yes ? ('', false) : await showModalBottomSheet<(String, bool)>(context: context, useRootNavigator: true, isScrollControlled: true, showDragHandle: true, useSafeArea: true, builder: (_) => DeclineSheet('${x['name']}', [for (final r in _d.first['reasons'] as List? ?? []) '$r']));
     if (why == null || !mounted) return;
     setState(() => _busy.add(id));
     try {
-      yes ? await GkApi.connect('group-accept', group, uid: id) : await GkApi.post('/includes/ajax/modules/gk-group.php?do=decline&id=$group&uid=$id', {'app': '1', 'reason': why});
+      yes ? await GkApi.connect('group-accept', group, uid: id) : await GkApi.post('/includes/ajax/modules/gk-group.php?do=decline&id=$group&uid=$id', {'app': '1', 'reason': why.$1, if (why.$2) 'block': '1'});
       _d.items.remove(x);
       _d.changed();
-      if (mounted) Native.say(context, yes ? '${x['name']} is now a member' : 'Request declined');
+      if (mounted) Native.say(context, yes ? '${x['name']} is now a member' : why.$2 ? '${x['name']} was declined and blocked' : 'Request declined');
       if (_d.items.isEmpty) await _d.refresh(); // the next ones moved up
     } catch (e) {
       if (mounted) Native.say(context, e);
@@ -107,7 +107,7 @@ class _GroupRequestsPageState extends State<GroupRequestsPage> {
   }
 }
 
-/// Declining a request, with a reason if the admin wants to give one. Answers the reason ('' for none), or null for Cancel.
+/// Declining a request, with a reason if the admin wants to give one. Answers the reason ('' for none) and whether to block them too, or null for Cancel.
 class DeclineSheet extends StatefulWidget {
   final String name;
   final List<String> reasons;
@@ -118,6 +118,7 @@ class DeclineSheet extends StatefulWidget {
 
 class _DeclineSheetState extends State<DeclineSheet> {
   final _t = TextEditingController();
+  bool _block = false;
 
   @override
   void dispose() {
@@ -151,6 +152,7 @@ class _DeclineSheetState extends State<DeclineSheet> {
                   ),
                 const SizedBox(height: 8),
                 TextField(controller: _t, onChanged: (_) => setState(() {}), minLines: 2, maxLines: 4, maxLength: 200, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'Reason (optional)')),
+                CheckboxListTile(value: _block, onChanged: (v) => setState(() => _block = v == true), controlAffinity: ListTileControlAffinity.leading, contentPadding: EdgeInsets.zero, dense: true, title: const Text('Also block them, so they can\'t ask again', style: TextStyle(fontSize: 14.5))),
               ]),
             ),
           ),
@@ -159,7 +161,7 @@ class _DeclineSheetState extends State<DeclineSheet> {
             child: Row(children: [
               Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))),
               const SizedBox(width: 10),
-              Expanded(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: c.error, foregroundColor: c.onError), onPressed: () => Navigator.pop(context, _t.text.trim()), child: Text(_t.text.trim().isEmpty ? 'Decline' : 'Decline and tell'))),
+              Expanded(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: c.error, foregroundColor: c.onError), onPressed: () => Navigator.pop(context, (_t.text.trim(), _block)), child: Text(_t.text.trim().isEmpty ? 'Decline' : 'Decline and tell'))),
             ]),
           ),
         ]),
@@ -205,13 +207,14 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
     final ok = await switch (what) {
       'group-admin-addation' => sure(context, 'Make $name an admin?', 'Make admin', text: 'Admins can approve requests, edit the rules, and remove members.'),
       'group-admin-remove' => sure(context, 'Remove $name as admin?', 'Remove as admin', text: 'They stay in the group as a member.'),
+      'block' => sure(context, 'Block $name from this group?', 'Block', text: 'They are removed and can\'t join, ask to join, be invited or comment here. They are not told about it. You can unblock them any time.'),
       _ => sure(context, 'Remove $name from the group?', 'Remove', text: 'They can ask to join again.'),
     };
     if (!ok || !mounted) return;
     setState(() => _busy.add(id));
     try {
-      await GkApi.connect(what, d.first['id'] as int, uid: id);
-      if (what == 'group-member-remove') {
+      what == 'block' ? await GkApi.post('/includes/ajax/modules/gk-group.php?do=block&id=${d.first['id']}&uid=$id', {'app': '1'}) : await GkApi.connect(what, d.first['id'] as int, uid: id);
+      if (what == 'group-member-remove' || what == 'block') {
         d.items.remove(x);
         d.first['count'] = ((d.first['count'] as int? ?? 1) - 1).clamp(0, 1 << 31);
         if (d.more) await d.refresh(); // the next page moved up by one
@@ -219,7 +222,7 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
         x['admin'] = what == 'group-admin-addation';
       }
       d.changed();
-      if (mounted) Native.say(context, switch (what) { 'group-admin-addation' => '$name is now an admin', 'group-admin-remove' => '$name is no longer an admin', _ => '$name was removed' });
+      if (mounted) Native.say(context, switch (what) { 'group-admin-addation' => '$name is now an admin', 'group-admin-remove' => '$name is no longer an admin', 'block' => '$name was blocked', _ => '$name was removed' });
     } catch (e) {
       if (mounted) Native.say(context, e);
     }
@@ -231,7 +234,7 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
     final c = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: c.surface,
-      appBar: AppBar(title: const Text('Members')),
+      appBar: AppBar(title: const Text('Members'), actions: [IconButton(tooltip: 'Blocked', icon: const Icon(Icons.block), onPressed: () async { await Native.push(GroupBlockedPage(widget.name)); if (mounted) _d.refresh(); })]),
       body: Column(children: [
         Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 4), child: TextField(onChanged: _type, textInputAction: TextInputAction.search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Find a member', isDense: true))),
         Expanded(
@@ -260,6 +263,7 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
                         itemBuilder: (_) => [
                           PopupMenuItem(value: admin ? 'group-admin-remove' : 'group-admin-addation', child: Text(admin ? 'Remove as admin' : 'Make admin')),
                           PopupMenuItem(value: 'group-member-remove', child: Text('Remove from group', style: TextStyle(color: c.error))),
+                          if (!admin) PopupMenuItem(value: 'block', child: Text('Block from group', style: TextStyle(color: c.error))),
                         ],
                       ),
               );
@@ -267,6 +271,95 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// Who is blocked from a group, with a button to unblock.
+class GroupBlockedPage extends StatefulWidget {
+  final String name;
+  const GroupBlockedPage(this.name, {super.key});
+  @override
+  State<GroupBlockedPage> createState() => _GroupBlockedPageState();
+}
+
+class _GroupBlockedPageState extends State<GroupBlockedPage> {
+  late final _d = Paged('group_blocked', query: {'u': widget.name})..start();
+  final _busy = <int>{};
+
+  @override
+  void dispose() {
+    _d.dispose();
+    super.dispose();
+  }
+
+  Future<void> _unblock(Json x) async {
+    final id = x['id'] as int;
+    if (!await sure(context, 'Unblock ${x['name']}?', 'Unblock', text: 'They can join or ask to join this group again.') || !mounted) return;
+    setState(() => _busy.add(id));
+    try {
+      await GkApi.post('/includes/ajax/modules/gk-group.php?do=unblock&id=${_d.first['id']}&uid=$id', {'app': '1'});
+      _d.items.remove(x);
+      _d.changed();
+      if (mounted) Native.say(context, '${x['name']} was unblocked');
+      if (_d.more) await _d.refresh();
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
+    if (mounted) setState(() => _busy.remove(id));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Blocked')),
+        body: PagedList(
+          _d,
+          empty: 'No one is blocked',
+          item: (context, x, __) => ListTile(
+            key: ValueKey(x['id']),
+            leading: Avatar('${x['image']}', 22),
+            title: NameLine(x),
+            subtitle: Text(['${x['by'] ?? ''}'.isEmpty ? '' : 'Blocked by ${x['by']}', ago(x['ago'])].where((s) => s.isNotEmpty).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
+            onTap: () => Native.push(ProfilePage(id: x['id'] as int)),
+            trailing: OutlinedButton(onPressed: _busy.contains(x['id']) ? null : () => _unblock(x), child: const Text('Unblock')),
+          ),
+        ),
+      );
+}
+
+/// What the admins of a group did: approvals, removals, blocks, new admins, rule changes.
+class GroupHistoryPage extends StatefulWidget {
+  final String name;
+  const GroupHistoryPage(this.name, {super.key});
+  @override
+  State<GroupHistoryPage> createState() => _GroupHistoryPageState();
+}
+
+class _GroupHistoryPageState extends State<GroupHistoryPage> {
+  static const _icons = {'accept': Icons.check_circle_outline, 'decline': Icons.cancel_outlined, 'remove': Icons.person_remove_outlined, 'block': Icons.block, 'unblock': Icons.lock_open, 'admin_add': Icons.shield_outlined, 'admin_remove': Icons.remove_moderator_outlined, 'rules': Icons.rule};
+  late final _d = Paged('group_history', query: {'u': widget.name})..start();
+
+  @override
+  void dispose() {
+    _d.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('History')),
+      body: PagedList(
+        _d,
+        empty: 'Nothing yet. Approvals, removals, blocks and rule changes will show here.',
+        item: (context, x, __) => ListTile(
+          key: ValueKey(x['id']),
+          leading: Icon(_icons[x['action']] ?? Icons.history, color: c.primary),
+          title: Text.rich(TextSpan(children: [TextSpan(text: '${x['name']} ', style: const TextStyle(fontWeight: FontWeight.w700)), TextSpan(text: '${x['text']}')]), style: const TextStyle(fontSize: 15)),
+          subtitle: Text(['${x['note'] ?? ''}'.isEmpty ? '' : '“${x['note']}”', ago(x['ago'])].where((s) => s.isNotEmpty).join('\n')),
+        ),
+      ),
     );
   }
 }

@@ -238,7 +238,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
         if (a == 'messages') w = ChatPage(chat: id);
       }
       if (a == 'people' && s.length == 2) w = PeoplePage(at: s[1] == 'sent_requests' ? 2 : 1);
-      if (a == 'groups' && s.length == 4 && s[2] == 'settings') w = switch (s[3]) { 'requests' => GroupRequestsPage(s[1]), 'rules' => GroupRulesPage(s[1]), 'members' => GroupMembersPage(s[1]), _ => null };
+      if (a == 'groups' && s.length == 4 && s[2] == 'settings') w = switch (s[3]) { 'requests' => GroupRequestsPage(s[1]), 'rules' => GroupRulesPage(s[1]), 'members' => GroupMembersPage(s[1]), 'blocked' => GroupBlockedPage(s[1]), 'history' => GroupHistoryPage(s[1]), _ => null };
       if ((a == 'groups' || a == 'pages') && s.length == 2) w = s[1] == 'joined' || s[1] == 'liked' || s[1] == 'manage' ? SpacesPage(a, at: s[1] == 'manage' ? 2 : 1) : s[1] == 'category' ? null : SpacePage(a == 'groups' ? 'group' : 'page', s[1]);
     }
     if (a == 'jobs' && !q.containsKey('page')) {
