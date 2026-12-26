@@ -104,13 +104,7 @@ class _ListingTileState extends State<ListingTile> {
               if (badge.isNotEmpty) Positioned(left: 8, top: 8, right: 48, child: Align(alignment: Alignment.centerLeft, child: Badge2(badge, widget.color))),
               Positioned(
                 right: 2, top: 2,
-                child: ListenableBuilder(
-                  listenable: Kept.hearts,
-                  builder: (_, __) {
-                    final on = Kept.hearts.has(x);
-                    return IconButton(tooltip: on ? 'Remove from saved' : 'Save', onPressed: () => Kept.hearts.put(_item, toggle: true), icon: Container(width: 32, height: 32, decoration: const BoxDecoration(color: Color(0xE6FFFFFF), shape: BoxShape.circle), child: Icon(on ? Icons.favorite : Icons.favorite_border, size: 18, color: on ? const Color(0xFFDC2626) : Look.ink)));
-                  },
-                ),
+                child: Heart(_item),
               ),
             ]),
             Padding(
@@ -130,6 +124,21 @@ class _ListingTileState extends State<ListingTile> {
       ),
     );
   }
+}
+
+/// Keeps a listing on this phone, or takes it away.
+class Heart extends StatelessWidget {
+  final Json x;
+  final bool plain;
+  const Heart(this.x, {super.key, this.plain = false});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Kept.hearts,
+        builder: (_, __) {
+          final on = Kept.hearts.has(x), icon = Icon(on ? Icons.favorite : Icons.favorite_border, size: plain ? 20 : 18, color: on ? const Color(0xFFDC2626) : plain ? Theme.of(context).colorScheme.onSurfaceVariant : Look.ink);
+          return IconButton(tooltip: on ? 'Remove from saved' : 'Save', padding: plain ? EdgeInsets.zero : null, onPressed: () => Kept.hearts.put(x, toggle: true), icon: plain ? icon : Container(width: 32, height: 32, decoration: const BoxDecoration(color: Color(0xE6FFFFFF), shape: BoxShape.circle), child: icon));
+        },
+      );
 }
 
 class MarketPage extends StatefulWidget {
@@ -236,7 +245,9 @@ const _about = <String, (String, String, String, String, List<(String, String)>)
   'goservices': ('Who can fix it, clean it or carry it near you?', 'Find a provider in your area, or post what you need and let them send you quotes.', 'Offer a service', '/offer', [('Post a request', '/post-request'), ('Service requests', '/requests'), ('Aircon', '/category/aircon-refrigeration'), ('Cleaning', '/category/home-cleaning-household-help'), ('Car repair', '/category/automotive-services'), ('Pet care', '/category/pet-services'), ('Plumbing', '/category/plumbing-water-services'), ('Lipat-bahay', '/category/moving-delivery'), ('Laptop repair', '/category/computer-technology'), ('Parties', '/category/events-creative-services'), ('My GoServices', '/dashboard')]),
 };
 
-/// Listings of GoAuto, GoProperty, GoBusiness, AgarwoodHub, GoServices and GoEvents.
+(String, String, String, String, List<(String, String)>) about(String id) => _about[id]!;
+
+/// Listings of GoAuto, GoBusiness, AgarwoodHub, GoServices and GoEvents.
 class ModulePage extends StatefulWidget {
   final String id;
   final Module module;

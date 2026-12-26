@@ -88,23 +88,46 @@ class Hero2 extends StatelessWidget {
           Text(text, style: const TextStyle(color: Colors.white, fontSize: 13.5, height: 1.4)),
           if (search != null) ...[
             const SizedBox(height: 14),
-            Row(children: [
-              Expanded(
-                child: TextField(
-                  controller: search,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => go?.call(),
-                  style: const TextStyle(color: Look.ink),
-                  decoration: InputDecoration(isDense: true, filled: true, fillColor: Colors.white, hintText: hint, hintStyle: const TextStyle(color: Color(0xFF5A6684)), prefixIcon: const Icon(Icons.search, color: Color(0xFF5A6684)), suffixIcon: ListenableBuilder(listenable: search!, builder: (_, __) => search!.text.isEmpty ? const SizedBox() : IconButton(tooltip: 'Clear search', icon: const Icon(Icons.close, size: 18, color: Color(0xFF5A6684)), onPressed: () { search!.clear(); go?.call(); })), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none)),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(tooltip: 'Search now', onPressed: go, style: IconButton.styleFrom(backgroundColor: Colors.white, foregroundColor: color, minimumSize: const Size(48, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))), icon: const Icon(Icons.arrow_forward)),
-            ]),
+            SearchBox(search: search!, go: go, color: color, hint: hint),
           ],
           ...below,
         ]),
       );
+}
+
+/// The white search box with its arrow. [inside]: small icons at the end of the white box; the x of a typed word is left of them.
+class SearchBox extends StatelessWidget {
+  final TextEditingController search;
+  final VoidCallback? go;
+  final Color color;
+  final String hint;
+  final List<Widget> inside;
+  const SearchBox({super.key, required this.search, required this.go, required this.color, this.hint = 'Search', this.inside = const []});
+  static const _grey = Color(0xFF5A6684);
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Expanded(
+          child: TextField(
+            controller: search,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => go?.call(),
+            style: const TextStyle(color: Look.ink),
+            decoration: InputDecoration(
+              isDense: true, filled: true, fillColor: Colors.white, hintText: hint, hintMaxLines: 1, hintStyle: const TextStyle(color: _grey),
+              prefixIcon: const Icon(Icons.search, color: _grey),
+              prefixIconConstraints: inside.isEmpty ? null : const BoxConstraints(minWidth: 40, minHeight: 48),
+              suffixIconConstraints: inside.isEmpty ? null : const BoxConstraints(minHeight: 48),
+              suffixIcon: ListenableBuilder(listenable: search, builder: (_, __) {
+                final x = search.text.isEmpty ? const SizedBox() : IconButton(tooltip: 'Clear search', padding: inside.isEmpty ? null : EdgeInsets.zero, constraints: inside.isEmpty ? null : const BoxConstraints.tightFor(width: 32, height: 44), icon: const Icon(Icons.close, size: 18, color: _grey), onPressed: () { search.clear(); go?.call(); });
+                return inside.isEmpty ? x : Row(mainAxisSize: MainAxisSize.min, children: [x, ...inside, const SizedBox(width: 4)]);
+              }),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton.filled(tooltip: 'Search now', onPressed: go, style: IconButton.styleFrom(backgroundColor: Colors.white, foregroundColor: color, minimumSize: const Size(48, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))), icon: const Icon(Icons.arrow_forward)),
+      ]);
 }
 
 /// A row of small round buttons that scrolls sideways.

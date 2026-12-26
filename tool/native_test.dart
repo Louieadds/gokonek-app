@@ -41,6 +41,7 @@ import 'package:gokonek_app/native/look.dart';
 import 'package:gokonek_app/native/lists.dart';
 import 'package:gokonek_app/native/post.dart';
 import 'package:gokonek_app/native/profile.dart';
+import 'package:gokonek_app/native/property.dart';
 import 'package:gokonek_app/native/widgets.dart';
 import 'package:gokonek_app/native/sign.dart';
 import 'package:gokonek_app/native/wallet.dart';
@@ -202,7 +203,7 @@ void main() {
     expect(find.text('Message seller'), findsOneWidget);
     // what stays on the website, and what opens in the app
     for (final u in ['/signout', '/admincp', '/gomatch/premium', '/chat?create=group', '/courses?verify=', '/?x=1', '/goproperty/admin', '/market/cart']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
-    for (final u in ['/wallet/send', '/wallet/add', '/settings/storage?free=1', '/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?view=centers', '/courses?center=1', '/courses?payments=803', '/courses?lessons=803', '/courses?lessons=803&lesson=2', '/courses?verify=7KQ2MXW9PA', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
+    for (final u in ['/goproperty', '/goproperty/search?obj%5B0%5D=for-sale', '/goproperty/find?gps=1', '/goproperty/dashboard', '/goproperty/dashboard/listings', '/messages?view=new&uid=9', '/wallet/send', '/wallet/add', '/settings/storage?free=1', '/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?view=centers', '/courses?center=1', '/courses?payments=803', '/courses?lessons=803', '/courses?lessons=803&lesson=2', '/courses?verify=7KQ2MXW9PA', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
@@ -1143,6 +1144,103 @@ void main() {
     expect(signAnswer('{}').ok, false);
   });
 
+  test('addresses of GoProperty', () {
+    PropFilter? of(String s) => PropFilter.of(Uri.parse('https://gokonek.com/goproperty/search$s'));
+    final f = of('?obj%5B0%5D=for-sale&obj%5B%5D=pre-selling&cat[]=residential&pmin=1,000,000&beds=2&sort=price_low&view=list&page=2&q=')!;
+    expect((f.obj.join(','), f.cat.join(), f.min, f.beds, f.sort, f.q, f.count), ('for-sale,pre-selling', 'residential', 1000000, 2, 'price_low', '', 5));
+    expect(f.query(null), {'m': 'goproperty', 'v': '2', 'obj[0]': 'for-sale', 'obj[1]': 'pre-selling', 'cat[0]': 'residential', 'pmin': '1000000', 'beds': '2', 'sort': 'price_low', 'near': '0'});
+    expect(f.query(const Place(14.1, 120.9, 'Tagaytay City, Cavite'))['km'], '0'); // far ones stay
+    expect(of('?user=5') == null && of('?fmin=50') == null && of('?bb=1,2,3,4') == null, true);
+    expect(of('?province=12')!.query(const Place(1, 2, 'x')).containsKey('lat'), false);
+    expect([shortPeso(1500000), shortPeso(20000), shortPeso(900), farAway(0.8), farAway(11.4), farAway(null), group3(1234567)], ['₱1.5M', '₱20K', '₱900', '800 m', '11 km', '', '1,234,567']);
+    const p = Place(14.1153, 120.9621, 'Tagaytay City, Cavite');
+    final back = Place.fromCookie(p.cookie)!;
+    expect((back.lat, back.lng, back.label), (p.lat, p.lng, p.label));
+    expect(jsonDecode(Uri.decodeComponent(p.cookie)), {'lat': 14.1153, 'lng': 120.9621, 'label': 'Tagaytay City, Cavite', 'km': 0, 'city_id': 0, 'nearest': true});
+    expect(Place.fromCookie(''), null);
+    expect(GkApi.gpSaid('<div class="gp-alert gp-flash gp-alert-s"><svg a="1"><path d="M1"/></svg><div>3 published.</div></div><div class="gp-alert gp-flash gp-alert-w"><svg></svg><div>1 still in drafts: Add &quot;photo&quot; (1)<b>x</b></div></div><div class="gp-alert gp-alert-i"><div>no</div></div>'), [('s', '3 published.'), ('w', '1 still in drafts: Add "photo" (1)')]);
+  });
+
+  testWidgets('GoProperty: place, filter, results', (t) async {
+    small(t);
+    extra = RoomSample((_) => '', (s) => s);
+    await Place.keep(null);
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const PropertyPage(home: true)));
+    await settle(t);
+    Map<String, String> last() => extra.property.asked.last;
+    Color? lit(String tip) => t.widget<Icon>(find.descendant(of: find.byTooltip(tip), matching: find.byType(Icon)).first).color;
+    expect((last()['v'], last()['near']), ('2', '0'));
+    expect(find.text('Filter'), findsNothing); // no tile, no extra button: only the two icons
+    // both inside the white box: the pin, then the filter, then the arrow
+    final box = t.getRect(find.byType(TextField)), pin = t.getRect(find.byTooltip('Near me or another place')), fil = t.getRect(find.byTooltip('Filter')), arrow = t.getRect(find.byTooltip('Search now'));
+    expect(box.contains(pin.center) && box.contains(fil.center) && pin.right <= fil.left + 1 && fil.right <= arrow.left, true);
+    expect(lit('Filter') == propOn, false);
+    await t.enterText(find.byType(TextField), 'condo');
+    await t.pump();
+    expect(t.getRect(find.byTooltip('Clear search')).right <= t.getRect(find.byTooltip('Near me or another place')).left + 1, true);
+    await t.tap(find.byTooltip('Clear search'));
+    await settle(t);
+    await t.tap(find.byTooltip('Near me or another place'));
+    await settle(t);
+    await t.enterText(find.byType(TextField).last, 'tagaytay');
+    await settle(t);
+    await t.tap(find.text('Tagaytay City, Cavite'));
+    await settle(t);
+    expect((last()['lat'], last()['km'], last()['place']), ('14.1153', '0', 'Tagaytay City, Cavite'));
+    expect(lit('Place: Tagaytay City'), propOn);
+    expect(find.textContaining('800 m'), findsWidgets);
+    expect(jsonDecode(Uri.decodeComponent(await GkApi.cookie('gp_loc')))['label'], 'Tagaytay City, Cavite');
+    await t.tap(find.byTooltip('Filter'));
+    await settle(t);
+    await t.tap(find.widgetWithText(ChoiceChip, '20 km'));
+    await t.ensureVisible(find.widgetWithText(FilterChip, 'For Sale'));
+    await t.tap(find.widgetWithText(FilterChip, 'For Sale'));
+    await t.tap(find.text('Show'));
+    await settle(t);
+    expect((last()['obj[0]'], last()['km']), ('for-sale', '20'));
+    expect(find.text('2 properties'), findsOneWidget);
+    expect(lit('Filter, 2 on'), propOn);
+    await t.tap(find.byTooltip('List'));
+    await settle(t);
+    expect(find.byType(PropRow), findsWidgets);
+    await t.tap(find.byTooltip('Grid'));
+    await settle(t);
+    await t.tap(find.byTooltip('Place: Tagaytay City'));
+    await settle(t);
+    await t.tap(find.text('Remove Tagaytay City'));
+    await settle(t);
+    expect((last()['near'], last()['obj[0]'], last().containsKey('km')), ('0', 'for-sale', false));
+    expect(await GkApi.cookie('gp_loc'), '');
+    expect(t.takeException(), isNull);
+    extra = RoomSample((_) => '', (_) => long);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('GoProperty: my listings', (t) async {
+    small(t);
+    extra = RoomSample((_) => '', (s) => s);
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const MyPropertiesPage()));
+    await settle(t);
+    Future<void> tap(Finder f) async { await t.ensureVisible(f.first); await settle(t); await t.tap(f.first); await settle(t); }
+    String st(int id) => '${extra.property.mine.firstWhere((x) => x['id'] == id)['status']}';
+    await tap(find.text('Sold'));
+    expect(st(21), 'active'); // asks first
+    await tap(find.text('Mark as sold'));
+    expect(st(21), 'sold');
+    await tap(find.text('Draft (2)'));
+    await tap(find.text('Publish all (2)'));
+    await tap(find.text('Publish all'));
+    expect((st(22), st(23)), ('active', 'draft'));
+    expect(find.textContaining('still in drafts'), findsOneWidget);
+    await tap(find.text('OK'));
+    expect(find.text('Publish all (1)'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    extra = RoomSample((_) => '', (_) => long);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   test('amounts and whole posts', () {
     expect([for (final s in ['250', '1,250.50', '₱ 20', '0', '-5', '5.555', 'abc', '10.', '']) readAmount(s)], [250, 1250.5, 20, 0, 0, 0, 0, 10, 0]);
     expect(wholePosts([{'act': 'post', 'post': 1}, {'act': 'photo', 'post': 2, 'n': 2}]), [1]);
@@ -1300,6 +1398,7 @@ void main() {
   }
 
   final pages = <String, Widget>{
+    'goproperty': const PropertyPage(home: true), 'property results': PropertyPage(filter: PropFilter(obj: ['for-sale', 'for-rent'], beds: 1, km: 50), place: const Place(14.1, 120.9, long)), 'my properties': const MyPropertiesPage(), 'where': const PlacePage(Place(14.1, 120.9, long)), 'point on the map': const PointPage(null),
     'send money': const SendMoneyPage(), 'add funds': const AddFundsPage(), 'choose a member': const PickMember(), 'free up space': const FreeSpacePage(),
     'sign in': SignPage(send: (_, __) async => '{}', ask: () async => extra.wallet.signUp, social: (_) {}, web: () {}, done: () {}),
     'ads': const AdsPage(), 'new ad': const AdFormPage(), 'edit an ad': const AdFormPage(id: 1), 'ad for a post': const AdFormPage(post: '101'), 'ad forms': const LeadsPage(2),

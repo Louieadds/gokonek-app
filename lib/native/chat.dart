@@ -105,6 +105,7 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   late int? _id = widget.chat;
+  late String _name = widget.name, _pic = widget.avatar; // of a first chat, before there is a conversation
   final _text = TextEditingController();
   final _scroll = ScrollController();
   List<Json> _m = [];
@@ -237,6 +238,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         _loaded = true;
         _error = null;
       });
+      if (c.isEmpty && _name.isEmpty && widget.to > 0) {
+        try { final p = (await GkApi.get('profile', {'id': '${widget.to}'}))['user']; if (mounted && p is Map) setState(() { _name = '${p['name']}'; _pic = '${p['avatar'] ?? ''}'; }); } catch (_) {/* next time */}
+      }
       if (fresh.isNotEmpty && _last != '${fresh.last['id']}${fresh.length}') { _last = '${fresh.last['id']}${fresh.length}'; Saved.page('chat_${_id ?? 'u${widget.to}'}', {'chat': c, 'messages': fresh}); }
     } catch (_) {
       if (mounted && !_loaded) setState(() => _error = 'No connection. Trying again…');
@@ -297,17 +301,17 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         title: InkWell(
           onTap: widget.to > 0 && !group ? () => Native.push(ProfilePage(id: widget.to)) : null,
           child: Row(children: [
-            Avatar('${_chat['avatar'] ?? widget.avatar}', 18),
+            Avatar('${_chat['avatar'] ?? _pic}', 18),
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${_chat['name'] ?? widget.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              Text('${_chat['name'] ?? _name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
               if (_typing.isNotEmpty || _chat['online'] == true) Text(_typing.isNotEmpty ? '$_typing is typing…' : 'Active now', style: TextStyle(fontSize: 12, color: c.onSurfaceVariant)),
             ])),
           ]),
         ),
         actions: [
-          if (_uid > 0 && !group) IconButton(tooltip: 'Call', icon: const Icon(Icons.call_outlined), onPressed: () => Native.call(_uid, '${_chat['name'] ?? widget.name}', '${_chat['avatar'] ?? widget.avatar}', false)),
-          if (_uid > 0 && !group) IconButton(tooltip: 'Video call', icon: const Icon(Icons.videocam_outlined), onPressed: () => Native.call(_uid, '${_chat['name'] ?? widget.name}', '${_chat['avatar'] ?? widget.avatar}', true)),
+          if (_uid > 0 && !group) IconButton(tooltip: 'Call', icon: const Icon(Icons.call_outlined), onPressed: () => Native.call(_uid, '${_chat['name'] ?? _name}', '${_chat['avatar'] ?? _pic}', false)),
+          if (_uid > 0 && !group) IconButton(tooltip: 'Video call', icon: const Icon(Icons.videocam_outlined), onPressed: () => Native.call(_uid, '${_chat['name'] ?? _name}', '${_chat['avatar'] ?? _pic}', true)),
           if (_id != null)
             PopupMenuButton<String>(tooltip: 'More', onSelected: _menu, itemBuilder: (_) => [
               if (group) const PopupMenuItem(value: 'name', child: Text('Rename group')),

@@ -26,6 +26,7 @@ import 'people.dart';
 import 'plan.dart';
 import 'post.dart';
 import 'profile.dart';
+import 'property.dart';
 import 'reels.dart';
 import 'rooms.dart';
 import 'site.dart';
@@ -233,7 +234,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
           case 'live-map': w = const LiveMapPage();
           case 'chat': w = const RoomsPage();
         }
-        for (final m in modules) { if (w == null && Uri.parse(m.url).pathSegments.first == a) w = ModulePage(a, m); }
+        for (final m in modules) { if (w == null && Uri.parse(m.url).pathSegments.first == a) w = a == 'goproperty' ? const PropertyPage(home: true) : ModulePage(a, m); }
       } else if (id != null && s.length == 2) {
         if (a == 'posts' || a == 'reels') w = PostPage(id: id, link: true);
         if (a == 'messages') w = ChatPage(chat: id);
@@ -274,6 +275,15 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
       if (s[1] == 'order' || s[1] == 'checkout') w = OrderPage(s[2]);
       if (s[1] == 'checkin' && int.tryParse(s[2]) != null) w = CheckInPage(int.parse(s[2]), code: q['code'] ?? '');
     }
+    if (a == 'goproperty' && s.length > 1) {
+      if (s.length == 2 && s[1] == 'search' && !u.queryParametersAll.keys.any((k) => k.startsWith('user'))) {
+        final f = PropFilter.of(u);
+        if (f != null) w = PropertyPage(filter: f, place: PropFilter.placeOf(u));
+      }
+      if (s.length == 2 && s[1] == 'find') w = PropertyPage(filter: PropFilter.of(u), open: q['gps'] == '1' ? 'near' : 'filter');
+      if (s[1] == 'dashboard' && (s.length == 2 || (s.length == 3 && s[2] == 'listings'))) w = const MyPropertiesPage();
+    }
+    if (a == 'messages' && one && (int.tryParse(q['uid'] ?? '') ?? 0) > 0) w = ChatPage(to: int.parse(q['uid']!));
     if (a == 'live' && one) w = GoLivePage(on: {for (final k in const ['page', 'group', 'event']) if (int.tryParse(q['${k}_id'] ?? '') != null) k: q['${k}_id']!});
     if (a == 'gomatch' && s.length > 1 && q.isEmpty) {
       final m = s[1] == 'chat' && s.length > 2 ? int.tryParse(s[2]) : null;

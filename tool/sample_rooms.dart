@@ -5,6 +5,7 @@ import 'package:gokonek_app/native/api.dart';
 
 import 'sample_ads.dart';
 import 'sample_jobs.dart';
+import 'sample_property.dart';
 import 'sample_wallet.dart';
 
 class RoomSample {
@@ -136,6 +137,7 @@ class RoomSample {
   late final _jobs = JobSample(pic, say);
   late final _ads = AdSample(pic, say);
   late final wallet = WalletSample(pic, say);
+  late final property = PropertySample(pic, say);
   // ---- live, tickets and calls ----
   final live = <int, List<Json>>{};
   Json _said(int by, String name, String face, String t) => {'id': _n++, 'name': say(name), 'avatar': pic(face), 'uid': by, 'profile': '', 'verified': false, 'text': say(t), 'image': '', 'voice': '', 'ago': 5, 'likes': 0, 'mine': '', 'replies': 0, 'list': []};
@@ -197,5 +199,5 @@ class RoomSample {
     return {'ok': true, if (q['do'] == 'generate') 'image': _made.first, 'images': [..._made], 'status': {'demo': true, 'free_left': 0, 'free_week': 0, 'credits': _credits, 'hd_credits': 4, 'wallet': 120.5, 'staff': false, 'packs': [{'id': 'starter', 'name': 'Starter', 'credits': 10, 'price': 30}, {'id': 'silver', 'name': 'Silver', 'credits': 30, 'price': 75}]}};
   }
 
-  Json? answer(String a, Map<String, String> q) => _ads.answer(a, q) ?? wallet.answer(a, q) ?? _jobs.answer(a, q) ?? switch (a) { 'ai_image' => aiImage(q), 'live' => livePage(q), 'tickets' => tickets(q), 'post' => liveSend(q), 'match' when '${q['do']}'.startsWith('call_') => _callOf(q), 'gomatch' => matchPage(q), 'match' => match(q), 'rooms' => rooms(), 'room' => room(q), 'livemap' => mapPage(), 'map' => map(q), 'notes' => plan(q), _ => null };
+  Json? answer(String a, Map<String, String> q) => _ads.answer(a, q) ?? wallet.answer(a, q) ?? property.answer(a, q) ?? _jobs.answer(a, q) ?? switch (a) { 'ai_image' => aiImage(q), 'live' => livePage(q), 'tickets' => tickets(q), 'post' => liveSend(q), 'match' when '${q['do']}'.startsWith('call_') => _callOf(q), 'gomatch' => matchPage(q), 'match' => match(q), 'rooms' => rooms(), 'room' => room(q), 'livemap' => mapPage(), 'map' => map(q), 'notes' => plan(q), _ => null };
 }

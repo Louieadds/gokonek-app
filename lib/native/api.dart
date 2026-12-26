@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart' show CookieManager, WebUri;
+import 'package:flutter_inappwebview/flutter_inappwebview.dart' show CookieManager, HTTPCookieSameSitePolicy, WebUri;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -68,6 +68,42 @@ class GkApi {
     if (sample != null) return sample!('read', {'path': path, ...q});
     return _answer(await _send(http.Request('GET', Uri.parse('${AppConfig.site}$path').replace(queryParameters: q))));
   }
+
+  static final _jar = <String, String>{}; // the cookies of the automatic tests
+  static Future<String> cookie(String name) async => sample != null ? _jar[name] ?? '' : '${(await CookieManager.instance().getCookie(url: WebUri(AppConfig.site), name: name))?.value ?? ''}';
+  /// Remembered by the website too, for a year. Empty: forgotten.
+  static Future<void> setCookie(String name, String value) async {
+    if (sample != null) { _jar[name] = value; return; }
+    await CookieManager.instance().setCookie(url: WebUri(AppConfig.site), name: name, value: value, path: '/', maxAge: value.isEmpty ? 0 : 31536000, isSecure: true, sameSite: HTTPCookieSameSitePolicy.LAX);
+  }
+
+  static String _gp = '';
+  static const _gpList = '/goproperty/dashboard/listings';
+  static Future<String> _gpPage() async {
+    final r = await _send(http.Request('GET', Uri.parse('${AppConfig.site}$_gpList')), seconds: 60, ajax: false), h = utf8.decode(r.bodyBytes, allowMalformed: true);
+    if (r.statusCode != 200) throw const GkError('This could not be done. Please try again.');
+    _gp = RegExp(r'window\.GP=\{[^\n]*?token:"([a-f0-9]{16,64})"').firstMatch(h)?.group(1) ?? _gp;
+    return h;
+  }
+
+  /// Something for the member's own GoProperty listings. Answers what the page says after it: (s|w|e, words).
+  static Future<List<(String, String)>> property(Map<String, String> body) async {
+    if (sample != null) { final j = await sample!('property', body); return [for (final x in j['say'] as List) ('${(x as List)[0]}', '${x[1]}')]; }
+    for (var again = false; ; again = true) {
+      if (_gp.isEmpty || again) await _gpPage();
+      final r = await _send(http.Request('POST', Uri.parse('${AppConfig.site}$_gpList'))..bodyFields = {'_token': _gp, ...body}, seconds: 190, ajax: false);
+      if (r.statusCode >= 400) throw const GkError('This could not be done. Please try again.');
+      final l = gpSaid(await _gpPage());
+      if (!again && l.any((x) => x.$1 == 'e' && x.$2.contains('session expired'))) continue; // the key of an older visit
+      return l;
+    }
+  }
+
+  /// The green, yellow and red lines on top of a page of GoProperty.
+  static List<(String, String)> gpSaid(String html) => [
+        for (final m in RegExp(r'<div class="gp-alert gp-flash gp-alert-(\w)">(?:<svg[\s\S]*?</svg>)?\s*<div>([^<]*)').allMatches(html))
+          (m[1]!, m[2]!.replaceAll('&quot;', '"').replaceAll('&#039;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&').trim()),
+      ];
 
   static Json _answer(http.Response r) {
     final j = _decode(r);
