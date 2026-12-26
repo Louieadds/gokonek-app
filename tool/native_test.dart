@@ -374,7 +374,7 @@ void main() {
   testWidgets('Joining a group: rules, questions, agree', (t) async {
     small(t);
     final sent = <Map<String, String>>[];
-    GkApi.sample = (a, q) { if (a == 'post') { sent.add(q); return <String, dynamic>{'ok': true, 'state': 'asked'}; } return sample(a, q); };
+    GkApi.sample = (a, q) async { if (a == 'post') { sent.add(q); return <String, dynamic>{'ok': true, 'state': 'asked'}; } return sample(a, q); };
     await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const SpacePage('group', 'x')));
     await settle(t);
     await t.tap(find.text('Join group').first);
