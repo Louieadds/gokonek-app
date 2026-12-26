@@ -546,9 +546,9 @@ const _sets = <_Set>[
   final p = path.split('?').first.replaceAll(RegExp(r'/+$'), '');
   for (final s in _sets) { if (s.path == p) return (title: s.title, sub: s.sub, icon: s.icon, color: Color(s.color)); }
   return switch (p) {
-    '/contacts' => (title: 'Help and contact', sub: 'Write to the GoKonek team. We answer by email.', icon: Icons.mail_outline, color: const Color(0xFF0369A1)),
+    '/contacts' => (title: 'Help and contact', sub: 'Write to the GoKonek team.', icon: Icons.mail_outline, color: const Color(0xFF0369A1)),
     '/static/privacy' => (title: 'Privacy policy', sub: 'What we keep, why, and what you can ask for.', icon: Icons.privacy_tip_outlined, color: const Color(0xFF0F766E)),
-    '/support/tickets/new' => (title: 'New ticket', sub: 'Tell us what happened. A picture helps a lot.', icon: Icons.support_agent, color: const Color(0xFF0369A1)),
+    '/support/tickets/new' => (title: 'New ticket', sub: 'Tell us what happened, step by step.', icon: Icons.support_agent, color: const Color(0xFF0369A1)),
     '/wallet/payments' => (title: 'Withdraw', sub: 'Ask for your money. The team sends it by hand.', icon: Icons.account_balance_outlined, color: const Color(0xFF15803D)),
     '/badge-store/checkout' => (title: 'Checkout', sub: 'Check your order, then pay from your wallet.', icon: Icons.shopping_cart_outlined, color: const Color(0xFF2563EB)),
     _ => null,

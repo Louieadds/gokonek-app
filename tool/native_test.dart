@@ -372,7 +372,9 @@ void main() {
     }
     await open(const SitePage('/support'));
     expect(find.text('I cannot add funds with GCash'), findsOneWidget);
-    await t.tap(find.text('Solved').first); await settle(t);
+    final solved = find.widgetWithText(ChoiceChip, 'Solved');
+    await t.ensureVisible(solved); await settle(t);
+    await t.tap(solved); await settle(t);
     expect(find.text('No tickets here'), findsOneWidget);
     expect(find.text('I cannot add funds with GCash'), findsNothing);
     Native.open = (_) {};

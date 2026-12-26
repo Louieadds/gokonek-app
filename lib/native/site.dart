@@ -101,7 +101,7 @@ class _SitePageState extends State<SitePage> {
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 40),
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
-                  if (head != null) Padding(padding: const EdgeInsets.only(bottom: 14), child: Row(children: [SoftIcon(head.icon, head.color, size: 46), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(head.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.25)), Text(head.sub, style: TextStyle(fontSize: 13.5, height: 1.35, color: Theme.of(context).colorScheme.onSurfaceVariant))]))])),
+                  if (head != null && !blocks.any((b) => b is Map && b['t'] == 'plan')) Padding(padding: const EdgeInsets.only(bottom: 14), child: Row(children: [SoftIcon(head.icon, head.color), const SizedBox(width: 12), Expanded(child: Text(head.sub, style: TextStyle(fontSize: 14.5, height: 1.35, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurfaceVariant)))])),
                   ...Blocks(blocks, reload: _load, web: () => Native.openWeb(_url), onPage: (j) => setState(() { if (j['at'] is String) _at = '${j['at']}'; _page = j; _answer = !_answer; })).build(context),
                 ],
               ),
