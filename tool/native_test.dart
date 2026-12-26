@@ -65,7 +65,7 @@ Json comment(int i, [List list = const []]) => {'id': i, 'name': 'Ana', 'avatar'
 Json event(int i, [Json more = const {}]) => {'id': i, 'title': '$long $i', 'price': 'Free or ₱1,250.00', 'free': false, 'when': 'Sat, Dec 27 · 9:00 AM', 'sub': '', 'place': long, 'online': false, 'month': 'Dec', 'day': '27', 'date': '2026-12-27', 'last': '2026-12-28', 'group': 'music', 'word': 'Music and arts', 'image': '', 'host': long, 'host_pic': '', 'host_url': 'https://gokonek.com/goevents/host/u1', 'host_ok': true, 'pro': true, 'going': '1,250 going', 'faces': ['', '', ''], 'saved': false, 'act': 'Get tickets', 'act_kind': '', 'soon': 'Tomorrow', 'km': '12 km', 'few': 3, 'badge': 'Sample', 'url': 'https://gokonek.com/goevents/event/$i-x', ...more};
 Json eventPage(int i) => event(i, {'about': long * 6, 'when_long': long, 'address': long, 'photos': ['', ''], 'lat': 14.1, 'lng': 120.9, 'join': 'https://example.com', 'notes': long, 'state': i == 2 ? 'going' : '', 'label': 'Live', 'cancelled': '', 'draft': false, 'ended': false, 'closed': '', 'left': 5, 'capacity': 50, 'guests': 1, 'guests_max': 3, 'approval': true, 'waitlist': true, 'register': true, 'wait': 0, 'invited': long,
       'ticketed': i == 3, 'types': [{'id': 1, 'name': long, 'price': '₱250', 'text': long, 'perks': [long], 'closed': '', 'max': 5, 'min': 1, 'donation': true, 'least': 50}, {'id': 2, 'name': 'VIP', 'price': '₱1', 'text': '', 'perks': [], 'closed': long, 'max': 0, 'min': 1, 'donation': false, 'least': 0}], 'pass': '', 'manage': 'https://gokonek.com/goevents/manage/1', 'edit': 'https://gokonek.com/goevents/edit/1', 'list': true, 'calendar': 'https://example.com', 'category': long, 'facts': [['House rules', long]]});
-const plus = {'key': 'k', 'can': {'viewers': true, 'reactions': true, 'replies': true, 'close': true, 'schedule': true, 'poll': true, 'question': true, 'mention': true, 'link': true}, 'faces': ['❤️', '😂', '😮', '😢', '👏', '🔥']};
+const plus = {'key': 'k', 'can': {'viewers': true, 'reactions': true, 'replies': true, 'close': true, 'schedule': true, 'poll': true, 'question': true, 'mention': true, 'link': true}, 'faces': ['❤️', '😂', '😮', '😢', '👏', '🔥'], 'quick': ['Happy for you! 🎉', long], 'quick18': ['Sexy! 🔥']};
 List<Json> days({bool mine = false}) => [{'id': 'user_1', 'name': long, 'avatar': '', 'mine': mine, 'items': [{'id': 1, 'type': 'photo', 'src': '', 'preview': '', 'text': long, 'ago': 5, 'secs': 60}, {'id': 2, 'type': 'photo', 'src': '', 'preview': '', 'text': '', 'ago': 5, 'secs': 60}],
   'extra': {'1': {'mine': mine, 'close': true, 'st': {'poll': {'q': long, 'a': long, 'b': 'No'}, 'question': {'q': long}, 'mention': [{'u': 'ana'}], 'link': {'url': 'https://example.com', 'label': long}}, 'song': {'title': long, 'artist': long, 'src': '', 'at': 0}}, '2': {'st': []}}}];
 const product = {'name': 'Laptop', 'price': '₱9,000', 'place': 'Tagaytay', 'category': 'Computers', 'status': 'new', 'sold': false};
@@ -117,8 +117,8 @@ Future<Json> sample(String a, Map<String, String> q) async {
   if (a == 'read') {
     if (q['import'] == '1') return {'on': true, 'left': 5};
     switch (q['do']) {
-      case 'p_viewers': return {'ok': true, 'count': 1, 'people': [{'name': long, 'url': '', 'pic': '', 'react': '❤️', 'replied': true, 'ago': '5m'}], 'poll': [3, 1], 'question': long, 'answers': [{'name': long, 'url': '', 'text': long, 'ago': '1h'}]};
-      case 'p_counts': return {'counts': {'1': 5}};
+      case 'p_viewers': return {'ok': true, 'count': 1, 'people': [{'name': long, 'url': '', 'pic': '', 'react': '❤️', 'replied': true, 'said': ['Sexy! 🔥', long], 'ago': '5m'}], 'poll': [3, 1], 'question': long, 'answers': [{'name': long, 'url': '', 'text': long, 'ago': '1h'}]};
+      case 'p_counts': return {'counts': {'1': 5}, 'faces': {'1': ['❤️', '🔥']}};
       case 'list': return {'tracks': [{'provider': 'itunes', 'id': '5', 'title': long, 'artist': long, 'cover': '', 'source': ''}]};
       case 'p_cf_list': return {'ok': true, 'list': [{'id': 1, 'name': long, 'pic': '', 'on': true}], 'friends': [{'id': 2, 'name': long, 'pic': '', 'on': false}]};
       case 'p_scheduled': return {'ok': true, 'items': [{'id': 1, 'at': 1800000000, 'close': true, 'photo': true, 'src': '', 'text': long}]};
@@ -152,7 +152,7 @@ Future<Json> sample(String a, Map<String, String> q) async {
     ];
     return {'ok': true, 'title': 'Page › $long', 'blocks': [...all, {'t': 'card', 'v': all}, {'t': 'note', 'v': all}, {'t': 'more', 'title': long, 'v': all}]};
   }
-  if (a == 'setup') return {'ok': true, 'name': long, 'avatar': '', 'privacy': ['public', 'friends', 'me'], 'privacy_now': 'friends', 'photos': true, 'video': true, 'reel': true, 'poll': true, 'place': true, 'story': true, 'day': {...plus, 'days': 7, 'song': true, 'highlights': true}, 'feelings': [['Feeling', 'Feeling', 'How are you feeling?']], 'moods': [['Happy', 'Happy']], 'colors': [{'id': 1, 'a': '#112233', 'b': '', 'image': '', 'ink': '#FFFFFF'}], 'anonymous': true, 'schedule': true, 'reel_max': 60, 'sell': true, 'fee': '', 'max_photos': 10, 'cats': [{'id': 1, 'up': 0, 'name': 'Computers'}, {'id': 2, 'up': 1, 'name': long}]};
+  if (a == 'setup') return {'ok': true, 'name': long, 'avatar': '', 'privacy': ['public', 'friends', 'me'], 'privacy_now': 'friends', 'photos': true, 'video': true, 'reel': true, 'poll': true, 'place': true, 'story': true, 'day': {...plus, 'days': 7, 'hours': [1, 6, 24, 168], 'song': true, 'highlights': true}, 'feelings': [['Feeling', 'Feeling', 'How are you feeling?']], 'moods': [['Happy', 'Happy']], 'colors': [{'id': 1, 'a': '#112233', 'b': '', 'image': '', 'ink': '#FFFFFF'}], 'anonymous': true, 'schedule': true, 'reel_max': 60, 'sell': true, 'fee': '', 'max_photos': 10, 'cats': [{'id': 1, 'up': 0, 'name': 'Computers'}, {'id': 2, 'up': 1, 'name': long}]};
   if (a == 'guide') return {'ok': true, 'name': 'Laptop', 'cond': true, 'note': '', 'write': '', 'photos': long, 'fields': [{'k': 'brand', 'label': 'Brand', 'type': 'suggest', 'req': true, 'opts': ['Acer'], 'unit': '', 'hint': long}, {'k': 'd', 'label': 'Delivery', 'type': 'multi', 'req': false, 'opts': ['Pick up', long], 'unit': '', 'hint': ''}]};
   if (a == 'posts' || a == 'space') return {'ok': true, 'space': {'id': 1, 'kind': 'group', 'title': long, 'about': long, 'cover': '', 'avatar': '', 'count': 5, 'state': '', 'privacy': 'closed', 'asks': 2, 'admin': true, 'open': true, 'paid': false, 'verified': false, 'post': true, 'url': 'https://gokonek.com/groups/x'}, 'posts': [post(40)], 'more': false};
   if (a == 'group_blocked') return {'ok': true, 'uid': 3, 'id': 4, 'privacy': 'closed', 'more': false, 'items': [{'id': 31, 'name': long, 'username': 'x', 'image': '', 'verified': true, 'by': long, 'ago': 4000}]};
@@ -214,6 +214,11 @@ void main() {
     small(t);
     await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: StoryPage(days(), 0, plus: plus)));
     await settle(t);
+    expect(find.text('Sexy! 🔥'), findsNothing); // not known to be adults
+    await t.tap(find.text('Happy for you! 🎉'));
+    for (var i = 0; i < 3; i++) { await t.pump(const Duration(milliseconds: 300)); }
+    expect(find.text('Reply sent to Messages'), findsOneWidget);
+    for (var i = 0; i < 8; i++) { await t.pump(const Duration(milliseconds: 300)); }
     await t.tap(find.byTooltip('React 🔥'));
     await settle(t);
     await t.tap(find.widgetWithText(FilledButton, 'No'));
@@ -232,11 +237,37 @@ void main() {
     expect(t.takeException(), isNull);
     await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: StoryPage(days(mine: true), 0, plus: plus, key: const ValueKey('mine'))));
     await settle(t);
-    await t.tap(find.text('5 viewers'));
+    await t.tap(find.text('5 viewers  ❤️🔥'));
     await settle(t);
+    expect(find.text('Sexy! 🔥'), findsOneWidget); // the owner reads the reply itself
     await t.drag(find.byType(ListView).last, const Offset(0, -900));
     await settle(t);
     expect(find.text('Only you can see this list.'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('My Day: how long it stays up', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    GkApi.sample = (a, q) async { if (a == 'post' && '${q['path']}'.endsWith('/posts/story.php')) sent.add(q); return sample(a, q); };
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const StoryCompose()));
+    await settle(t);
+    await t.tap(find.text('Text'));
+    await settle(t);
+    await t.enterText(find.byType(TextField).first, 'Hello');
+    await settle(t);
+    await t.scrollUntilVisible(find.text('7 days'), 200, scrollable: find.byType(Scrollable).first);
+    await settle(t);
+    for (final w in ['1 hour', '6 hours', '24 hours', '7 days']) { expect(find.text(w), findsOneWidget); }
+    await t.ensureVisible(find.text('7 days'));
+    await settle(t);
+    await t.tap(find.text('7 days'));
+    await settle(t);
+    await t.tap(find.text('Share'));
+    await settle(t);
+    expect((jsonDecode(sent.single['gostory_opts']!) as Map)['hours'], 168);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));

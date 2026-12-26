@@ -42,6 +42,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
   final _focus = FocusNode();
   VideoPlayerController? _v, _song;
   final _seen = <int, int>{}; // viewers of my own ones
+  final _faces = <int, String>{}; // what they reacted with
   int _run = 0, _holds = 0;
   String _flying = '';
   static bool _quiet = false;
@@ -84,8 +85,8 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
     final ids = [for (final s in widget.stories) if (s['mine'] == true) for (final m in s['items'] as List) '${(m as Map)['id']}'];
     if (ids.isEmpty) return;
     try {
-      final c = _map((await GkApi.storyRead('p_counts', {'ids': ids.take(50).join(',')}))['counts']);
-      if (mounted) setState(() { for (final i in ids) { _seen[int.parse(i)] = int.tryParse('${c[i] ?? 0}') ?? 0; } });
+      final j = await GkApi.storyRead('p_counts', {'ids': ids.take(50).join(',')}), c = _map(j['counts']), f = _map(j['faces']);
+      if (mounted) setState(() { for (final i in ids) { _seen[int.parse(i)] = int.tryParse('${c[i] ?? 0}') ?? 0; _faces[int.parse(i)] = (f[i] as List? ?? []).join(); } });
     } catch (_) {/* the list itself still opens */}
   }
 
@@ -189,6 +190,17 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
     setState(() { _flying = e; _keep('react', e); });
     _fly.forward(from: 0);
     if (!await _do('p_react', {'emoji': e}, '') && mounted) setState(() => _keep('react', was));
+  }
+
+  /// One-tap replies, as the site gives them. The bolder ones only between adults.
+  List<String> get _quick => [if (_x['adult'] == true) for (final t in (widget.plus['quick18'] as List? ?? [])) '$t', for (final t in (widget.plus['quick'] as List? ?? [])) '$t'];
+
+  bool _sending = false;
+  Future<void> _sendQuick(String t) async {
+    if (_sending) return;
+    _sending = true;
+    await _do('p_reply', {'text': t}, 'Reply sent to Messages');
+    _sending = false;
   }
 
   Future<void> _sendReply() async {
@@ -309,7 +321,15 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
           if (_mine && _can('viewers'))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child: TextButton.icon(onPressed: _viewers, style: TextButton.styleFrom(foregroundColor: Colors.white), icon: const Icon(Icons.visibility_outlined), label: Text(_seen[_m['id']] == null ? 'Viewers' : '${_seen[_m['id']]} viewer${_seen[_m['id']] == 1 ? '' : 's'}')),
+              child: TextButton.icon(onPressed: _viewers, style: TextButton.styleFrom(foregroundColor: Colors.white), icon: const Icon(Icons.visibility_outlined), label: Text(_seen[_m['id']] == null ? 'Viewers' : '${_seen[_m['id']]} viewer${_seen[_m['id']] == 1 ? '' : 's'}${'${_faces[_m['id']] ?? ''}'.isEmpty ? '' : '  ${_faces[_m['id']]}'}')),
+            ),
+          if (reply && !_focus.hasFocus && _quick.isNotEmpty)
+            SizedBox(
+              key: const ValueKey('quick'),
+              height: 48,
+              child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 6, 12, 0), children: [
+                for (final t in _quick) Padding(padding: const EdgeInsets.only(right: 8), child: OutlinedButton(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54), shape: const StadiumBorder(), padding: const EdgeInsets.symmetric(horizontal: 14)), onPressed: () => _sendQuick(t), child: Text(t))),
+              ]),
             ),
           if (react && !_focus.hasFocus)
             Padding(
@@ -434,8 +454,12 @@ class _ViewersSheetState extends State<ViewersSheet> {
                 ListTile(
                   leading: Avatar('${p['pic']}', 21),
                   title: Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text('${p['ago']}${p['replied'] == true ? ' · replied in Messages' : ''}'),
-                  trailing: '${p['react'] ?? ''}'.isEmpty ? null : Text('${p['react']}', style: const TextStyle(fontSize: 24)),
+                  subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${p['ago']}${p['replied'] == true ? ' · replied in Messages' : ''}'),
+                    for (final t in (p['said'] as List? ?? []))
+                      Container(margin: const EdgeInsets.only(top: 4), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(14)), child: Text('$t', style: TextStyle(fontSize: 15, color: Theme.of(context).colorScheme.onSurface))),
+                  ]),
+                  trailing: '${p['react'] ?? ''}'.isEmpty ? null : Text('${p['react']}', style: const TextStyle(fontSize: 28)),
                   onTap: () => go(p),
                 ),
               const Padding(padding: EdgeInsets.all(16), child: Text('Only you can see this list.', textAlign: TextAlign.center)),
@@ -621,6 +645,9 @@ class _ScheduledDayPageState extends State<ScheduledDayPage> {
 
 const _papers = [[Color(0xFFE02424), Color(0xFF7A1FA2)], [Color(0xFF1565C0), Color(0xFF00ACC1)], [Color(0xFF2E7D32), Color(0xFF9CCC65)], [Color(0xFFEF6C00), Color(0xFFD81B60)], [Color(0xFF212121), Color(0xFF546E7A)], [Color(0xFF6A1B9A), Color(0xFFEC407A)]];
 
+/// 1 hour, 6 hours, 24 hours, 7 days.
+String stayWord(int h) => h == 1 ? '1 hour' : h < 48 ? '$h hours' : '${h ~/ 24} days';
+
 /// Make a My Day: photos, a video or words on a colour, with music, stickers, who sees it and when.
 class StoryCompose extends StatefulWidget {
   const StoryCompose({super.key});
@@ -634,7 +661,7 @@ class _StoryComposeState extends State<StoryCompose> {
   List<String> _photos = [];
   String? _video;
   bool _words = false, _busy = false, _close = false;
-  int _colour = 0;
+  int _colour = 0, _hours = 24;
   double _done = 0;
   Json? _song;
   DateTime? _at;
@@ -652,6 +679,9 @@ class _StoryComposeState extends State<StoryCompose> {
     _text.dispose();
     super.dispose();
   }
+
+  /// How long it may stay up, as the site allows; empty = always 24 hours.
+  List<int> get _stays => [for (final h in (_day['hours'] as List? ?? [])) if (h is int) h];
 
   bool _can(String k) => _map(_day['can'])[k] == true;
 
@@ -702,8 +732,8 @@ class _StoryComposeState extends State<StoryCompose> {
         _ => e.value,
       },
     };
-    if (!_close && _at == null && s.isEmpty) return null;
-    return {'audience': _close ? 'close' : 'all', 'publish_ts': _at == null ? 0 : _at!.millisecondsSinceEpoch ~/ 1000, 'stickers': s};
+    if (!_close && _at == null && s.isEmpty && _hours == 24) return null;
+    return {'audience': _close ? 'close' : 'all', 'publish_ts': _at == null ? 0 : _at!.millisecondsSinceEpoch ~/ 1000, 'hours': _hours, 'stickers': s};
   }
 
   Future<String> _drawWords() async {
@@ -795,6 +825,10 @@ class _StoryComposeState extends State<StoryCompose> {
               const Padding(padding: EdgeInsets.only(top: 14, bottom: 6), child: Text('Who can see this', style: TextStyle(fontWeight: FontWeight.w700))),
               SegmentedButton<bool>(segments: const [ButtonSegment(value: false, icon: Icon(Icons.public), label: Text('Everyone')), ButtonSegment(value: true, icon: Icon(Icons.star), label: Text('Close friends'))], selected: {_close}, onSelectionChanged: (v) => setState(() => _close = v.first)),
               if (_close) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => Native.push(const CloseFriendsPage()), child: const Text('Edit my close friends'))),
+            ],
+            if (_stays.length > 1) ...[
+              const Padding(padding: EdgeInsets.only(top: 14, bottom: 6), child: Text('How long it stays up', style: TextStyle(fontWeight: FontWeight.w700))),
+              Wrap(spacing: 8, children: [for (final h in _stays) ChoiceChip(selected: h == _hours, label: Text(stayWord(h)), onSelected: (_) => setState(() => _hours = h))]),
             ],
             if (_can('schedule')) ...[
               const SizedBox(height: 6),
@@ -919,7 +953,7 @@ class _MyDayPageState extends State<MyDayPage> {
                 Padding(padding: const EdgeInsets.all(16), child: Row(children: [
                   Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(width: 3, color: now > 0 ? c.primary : c.outlineVariant)), child: Avatar('${me['avatar'] ?? ''}', 32)),
                   const SizedBox(width: 14),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(now > 0 ? '$now stor${now == 1 ? 'y' : 'ies'} up now' : 'Nothing up right now', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)), Text('A story stays for 24 hours. A highlight stays on your profile.', style: TextStyle(fontSize: 13, color: c.onSurfaceVariant))])),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(now > 0 ? '$now stor${now == 1 ? 'y' : 'ies'} up now' : 'Nothing up right now', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)), Text('You choose how long a story stays, from 1 hour to 7 days. A highlight stays on your profile.', style: TextStyle(fontSize: 13, color: c.onSurfaceVariant))])),
                 ])),
                 Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Row(children: [
                   Expanded(child: FilledButton.icon(onPressed: add, icon: const Icon(Icons.add), label: const Text('Add story'))),

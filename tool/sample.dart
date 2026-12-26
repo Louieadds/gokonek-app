@@ -140,7 +140,7 @@ Future<Json> sample(String a, Map<String, String> q) async {
   await Future.delayed(const Duration(milliseconds: 180));
   final page = int.tryParse(q['page'] ?? '') ?? 0, id = int.tryParse(q['id'] ?? '') ?? 0;
   switch (a) {
-    case 'home': return {'ok': true, 'uid': 1, 'me': {'avatar': pic('f_you'), 'name': 'You'}, 'counts': {'messages': 2, 'notifs': 4}, 'more': false, 'story': {'key': 'k', 'can': _can, 'faces': _faces}, 'stories': _days, 'posts': _posts};
+    case 'home': return {'ok': true, 'uid': 1, 'me': {'avatar': pic('f_you'), 'name': 'You'}, 'counts': {'messages': 2, 'notifs': 4}, 'more': false, 'story': {'key': 'k', 'can': _can, 'faces': _faces, 'quick': ['Ang ganda! 😍', 'Happy for you! 🎉', 'Haha! 😂']}, 'stories': _days, 'posts': _posts};
     case 'reels': return {'ok': true, 'more': false, 'items': [_post(120, 7, 9000, 'Road trip sa Tagaytay! 🚗', {'video': {'thumb': pic('car1'), 'src': clip('reel1.mp4'), 'kind': 'reel', 'vid': 0}}), _post(121, 6, 20000, 'Noche Buena prep, isang minuto lang.', {'video': {'thumb': pic('food'), 'src': clip('reel2.mp4'), 'kind': 'reel', 'vid': 0}})]};
     case 'comments':
       final p = _posts.firstWhere((x) => x['id'] == id, orElse: () => _post(id, 2, 5000, 'Sample post', {'photos': [pic('party')]}));
@@ -197,7 +197,7 @@ Future<Json> sample(String a, Map<String, String> q) async {
       if (q['t'] == 'users') return {'ok': true, 'more': false, 'items': [for (final p in _people) if (p.name.toLowerCase().contains(s)) _row(p, 'friends')]};
       return {'ok': true, 'more': false, 'items': const []};
     case 'setup': return {'ok': true, 'name': 'You', 'avatar': pic('f_you'), 'privacy': ['public', 'friends', 'me'], 'privacy_now': 'public', 'photos': true, 'video': true, 'reel': true, 'poll': true, 'place': true, 'story': true, 'reel_max': 60, 'sell': true, 'fee': '', 'max_photos': 10,
-        'day': {'key': 'k', 'can': _can, 'days': 7, 'song': true, 'highlights': true}, 'anonymous': true, 'schedule': true,
+        'day': {'key': 'k', 'can': _can, 'days': 7, 'hours': [1, 6, 24, 168], 'song': true, 'highlights': true}, 'anonymous': true, 'schedule': true,
         'feelings': [['Feeling', 'Feeling', 'How are you feeling?'], ['Watching', 'Watching', 'What are you watching?'], ['Eating', 'Eating', 'What are you eating?'], ['Celebrating', 'Celebrating', 'What are you celebrating?'], ['Traveling To', 'Traveling To', 'Where are you going?']], 'moods': [for (final m in ['Happy', 'Loved', 'Strong', 'Sad', 'Tired', 'Sleepy']) [m, m]],
         'colors': [for (final (i, c) in [['#8E1230', '#E0762B'], ['#1D4F91', '#24B3C8'], ['#0E7A43', '#A5C93B'], ['#22252B', '#5C6673']].indexed) {'id': i + 1, 'a': c[0], 'b': c[1], 'image': '', 'ink': '#FFFFFF'}],
         'cats': [{'id': 1, 'up': 0, 'name': 'Computers'}, {'id': 2, 'up': 1, 'name': 'Laptops'}, {'id': 3, 'up': 0, 'name': 'Pets'}]};
@@ -217,8 +217,8 @@ Json _read(Map<String, String> q) {
   if (q['import'] == '1') return {'on': true, 'left': 500};
   if (q['drafts'] == '1') return {'list': [{'name': 'Epson L3210 Printer', 'price': 5500, 'status': 'old', 'quantity': 0, 'location': 'Tagaytay City', 'text': 'Walang sira, 8 months used.', 'several': false, 'cat': 0, 'cat_name': 'Printers & Scanners', 'specs': <String, String>{}, 'else': null, 'photos': <String>[], 'id': 1}, {'name': 'Toyota Vios 2015', 'price': 380000, 'status': '', 'quantity': 0, 'location': '', 'text': '', 'several': false, 'cat': 0, 'cat_name': '', 'specs': <String, String>{}, 'else': {'n': 'GoAuto', 'u': 'https://gokonek.com/goauto', 't': 'Vehicles and parts'}, 'photos': <String>[], 'id': 2}]};
   switch (q['do']) {
-    case 'p_viewers': return {'ok': true, 'count': 6, 'poll': q['media_id'] == '11' ? [7, 3] : null, 'question': q['media_id'] == '11' ? 'Ano pa ang itatanim ko?' : null, 'answers': q['media_id'] == '11' ? [{'name': 'Aira Lim', 'url': '$_site/aira.lim', 'text': 'Calamansi! 🍋', 'ago': '20m'}] : [], 'people': [for (final (i, p) in _people.indexed) {'name': p.name, 'url': '$_site/${p.user}', 'pic': pic(p.face), 'react': i < 3 ? _faces[i] : null, 'replied': i == 1, 'ago': '${i * 6 + 2}m'}]};
-    case 'p_counts': return {'counts': {'11': 6, '12': 6}};
+    case 'p_viewers': return {'ok': true, 'count': 6, 'poll': q['media_id'] == '11' ? [7, 3] : null, 'question': q['media_id'] == '11' ? 'Ano pa ang itatanim ko?' : null, 'answers': q['media_id'] == '11' ? [{'name': 'Aira Lim', 'url': '$_site/aira.lim', 'text': 'Calamansi! 🍋', 'ago': '20m'}] : [], 'people': [for (final (i, p) in _people.indexed) {'name': p.name, 'url': '$_site/${p.user}', 'pic': pic(p.face), 'react': i < 3 ? _faces[i] : null, 'replied': i == 1, 'said': i == 1 ? ['Happy for you! 🎉'] : [], 'ago': '${i * 6 + 2}m'}]};
+    case 'p_counts': return {'counts': {'11': 6, '12': 6}, 'faces': {'11': ['❤️', '😂', '😮']}};
     case 'list': return {'tracks': [for (final (i, t) in ['Pasko sa Tagaytay', 'Kape sa Umaga', 'Road Trip', 'Tahanan'].indexed) if (t.toLowerCase().contains((q['query'] ?? '').toLowerCase())) {'provider': 'library', 'id': '$i', 'title': t, 'artist': 'Sample song', 'cover': pic(['music', 'food', 'car1', 'home1'][i]), 'source': clip('song.mp3')}]};
     case 'p_cf_list': return {'ok': true, 'list': [for (final p in _people) if (_close.contains(p.id)) f(p)], 'friends': [for (final p in _people) if (p.name.toLowerCase().contains(s)) f(p)]};
     case 'p_scheduled': return {'ok': true, 'items': [{'id': 77, 'at': DateTime.now().add(const Duration(days: 1)).millisecondsSinceEpoch ~/ 1000, 'close': false, 'photo': true, 'src': pic('party'), 'text': 'See you tomorrow!'}]};
