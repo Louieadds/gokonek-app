@@ -1,0 +1,78 @@
+name: Courses check
+# Branch native-feed only. Its own app id, so it installs next to GoKonek and the beta. Never goes to the Play Store.
+
+on:
+  push:
+    branches: [native-courses]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: native-courses
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Keep the same test signing key between builds, so a new APK installs as an update over the old one
+      - name: Reuse the test signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: gokonek-beta-signing-key-v1
+
+      - name: Create the Android project files
+        run: |
+          flutter --version
+          flutter create --org com.gokonek --project-name gokonek_app --platforms android .
+          rm -rf test
+          python3 tool/patch_android.py com.gokonek.nativetest "GoKonek Native"
+
+      - name: App icon from gokonek.com
+        run: |
+          curl -fsSL -o assets/icon.png "https://gokonek-media.b-cdn.net/uploads/photos/2026/10/sngine_dd9f3d15c3cdb5d85f01d52835654f92.png" || cp tool/icon-fallback.png assets/icon.png
+          file assets/icon.png
+          pip install --quiet pillow || pip install --quiet --break-system-packages pillow
+          python3 tool/make_icons.py
+
+      - name: Packages, icon and splash
+        run: |
+          flutter pub get
+          # older plugins still ask for the retired 'proguard-android.txt'; newer Android build tools refuse it
+          find ~/.pub-cache/hosted -path '*/android/build.gradle*' -exec sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" {} +
+          # the Agora plugin still compiles against an old Android SDK, which newer androidx libraries refuse
+          find ~/.pub-cache/hosted -path '*/android/build.gradle*' -exec sed -i -E -e "s/safeExtGet\('compileSdkVersion', *[0-9]+\)/36/" -e "s/(compileSdk(Version)?[ =]+)(2[0-9]|3[0-3])\b/\136/" {} +
+          grep -rn "compileSdk" ~/.pub-cache/hosted/*/agora_rtc_engine*/android/build.gradle* ~/.pub-cache/hosted/*/iris_method_channel*/android/build.gradle* || true
+          dart run flutter_launcher_icons
+          dart run flutter_native_splash:create
+
+      - name: Check the code
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib > analyze.txt; r=$?
+          head -c 9000 analyze.txt
+          exit $r
+
+      - name: Open every native screen with sample data
+        shell: bash
+        run: |
+          set +e
+          flutter test tool/native_test.dart > t.txt 2>&1; r=$?
+          tr '\r' '\n' < t.txt | grep -vE '^[0-9:]+ \+[0-9]+( -[0-9]+)?: ' | head -c 14000
+          exit $r
+
