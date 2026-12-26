@@ -146,7 +146,7 @@ class _PostPageState extends State<PostPage> {
         Row(children: [
           if (p['own'] != true && uid > 0) Expanded(child: FilledButton.icon(onPressed: () => Native.push(ChatPage(to: uid, name: '${p['name']}', avatar: '${p['avatar']}')), icon: const Icon(Icons.chat_bubble_outline), label: const Text('Message seller'))),
           if (p['own'] != true && uid > 0) const SizedBox(width: 8),
-          Expanded(child: OutlinedButton(onPressed: () => Native.openWeb('${p['url']}'), child: const Text('Buy on the website'))),
+          if (x['buy'] == true) Expanded(child: OutlinedButton(onPressed: () => Native.openWeb('${p['url']}'), child: const Text('Buy'))), // the shopping cart is turned off on the site for now
         ]),
       ]),
     );

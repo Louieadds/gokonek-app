@@ -83,9 +83,8 @@ class _AiImagePageState extends State<AiImagePage> {
           : ListView(padding: const EdgeInsets.all(14), children: [
               TextField(controller: _t, minLines: 3, maxLines: 6, maxLength: 1000, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(border: OutlineInputBorder(), hintText: 'Ilarawan ang image. Halimbawa: Laptop repair shop sa Tagaytay, maaraw, watercolor', counterText: '')),
               const SizedBox(height: 10),
-              Row(children: [
+              Wrap(spacing: 8, children: [
                 ChoiceChip(label: const Text('Standard'), selected: !_hd, onSelected: (_) => setState(() => _hd = false)),
-                const SizedBox(width: 8),
                 ChoiceChip(label: Text('HD (${s['hd_credits']} credits)'), selected: _hd, onSelected: (_) => setState(() => _hd = true)),
               ]),
               const SizedBox(height: 10),
