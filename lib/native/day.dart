@@ -296,6 +296,14 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
                       : CachedNetworkImage(imageUrl: src, fit: BoxFit.contain, placeholder: (_, __) => const Center(child: CircularProgressIndicator(color: Colors.white)), errorWidget: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white))),
                 ),
                 Positioned(
+                  left: 16, right: 16, bottom: 14,
+                  child: Column(children: [
+                    ..._stickers(x),
+                    if (text.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(text, textAlign: TextAlign.center, maxLines: 8, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 17, shadows: shade))),
+                  ]),
+                ),
+                // last, so a long text never covers the name and the buttons
+                Positioned(
                   left: 10, right: 4, top: 8,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
@@ -318,13 +326,6 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
                       IconButton(tooltip: 'Close', icon: const Icon(Icons.close, color: Colors.white), onPressed: () => Navigator.of(context).maybePop()),
                     ]),
                     if (x['close'] == true) const Padding(padding: EdgeInsets.only(top: 6), child: Chip(visualDensity: VisualDensity.compact, avatar: Icon(Icons.star, size: 16, color: Color(0xFF1E8E3E)), label: Text('Close friends'))),
-                  ]),
-                ),
-                Positioned(
-                  left: 16, right: 16, bottom: 14,
-                  child: Column(children: [
-                    ..._stickers(x),
-                    if (text.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(text, textAlign: TextAlign.center, maxLines: 8, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 17, shadows: shade))),
                   ]),
                 ),
                 if (_said.isNotEmpty) Center(child: Container(margin: const EdgeInsets.all(30), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12), decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(24)), child: Text(_said, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)))),
