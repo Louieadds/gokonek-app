@@ -29,10 +29,12 @@ import 'native/compose.dart';
 import 'native/day.dart';
 import 'native/explore.dart';
 import 'native/look.dart';
+import 'native/many.dart';
 import 'native/form.dart';
 import 'native/layer.dart';
 import 'native/menu.dart';
 import 'native/rtc.dart';
+import 'native/share_in.dart';
 import 'native/sign.dart';
 import 'native/talk.dart';
 import 'store_rules.dart';
@@ -118,8 +120,10 @@ class _ShellState extends State<Shell> {
   String? _pushUser;
   String? _pushToken;
   String? _pendingPush;
-  static const _shareChannel = MethodChannel('gokonek/share');
-  List<Map> _shared = [];           // pictures shared from the phone's gallery, waiting for the post window
+  List<Map> _shared = [];           // pictures shared from the phone's gallery, waiting for the member's choice or the post window
+  String _sharedText = '';
+  bool _askingShare = false;
+  bool _shareWeb = false;           // no native screens for this member: the website's own post window takes the pictures
   bool _sharing = false;
   bool _shareTriedHome = false;
   bool _pageReady = false;
@@ -190,7 +194,8 @@ class _ShellState extends State<Shell> {
     _links.getInitialLink().then((u) { if (u != null) _onDeepLink(u); });
     // Pictures shared to GoKonek from the gallery or another app (Android)
     if (Platform.isAndroid) {
-      _shareChannel.setMethodCallHandler((call) async { if (call.method == 'shared') _takeShare(); });
+      Native.shots = ShareIn.shots;
+      ShareIn.channel.setMethodCallHandler((call) async { if (call.method == 'shared') _takeShare(); });
       _takeShare();
     }
     _refresh = PullToRefreshController(
@@ -243,21 +248,57 @@ class _ShellState extends State<Shell> {
     }
   }
 
-  /// Collects the shared pictures from Android, then opens the post window with them.
+  /// Collects what was shared from Android, then asks: sell it or post it. Without the native screens it goes to the website's post window.
   Future<void> _takeShare() async {
     try {
-      final r = await _shareChannel.invokeMapMethod<String, dynamic>('take');
-      final files = (r?['files'] as List? ?? []).whereType<Map>().toList();
-      if ((r?['skipped'] as int? ?? 0) > 0) _say('Some pictures could not be added (up to 10 pictures, 30 MB each).');
-      if (files.isEmpty) return;
+      final r = await ShareIn.take(), files = r.files;
+      if (r.skipped > 0) _say('Some pictures could not be added (up to 10 pictures, 30 MB each).');
+      if (files.isEmpty && r.text.isEmpty) return;
       if (!_sharing) _dropShared(); // while sending, the old ones are still being read
       _shared = files;
+      _sharedText = r.text;
       _shareTriedHome = false;
+      _shareWeb = false;
+      // just opened: it takes a moment to know who is signed in
+      for (var i = 0; i < 16 && !_nativeOk && !_signedOut && mounted; i++) { await Future.delayed(const Duration(milliseconds: 500)); }
+      if (!mounted) return;
+      if (_nativeOk) return _askShare();
+      if (_signedOut) return _say('Sign in to GoKonek first. What you shared is waiting for you.'); // asked again after signing in
+      _shareWeb = true;
+      if (files.isEmpty) { _sharedText = ''; return; }
       await _deliverShare();
     } catch (_) {/* nothing was shared */}
   }
 
+  /// Sell it (Import Many) or post it. Asked once for each share.
+  Future<void> _askShare() async {
+    if ((_shared.isEmpty && _sharedText.isEmpty) || _askingShare || _sharing || !mounted) return;
+    if (_blockedByCall()) { _dropShared(); return; }
+    _askingShare = true;
+    final link = _shared.isEmpty && ShareIn.isLink(_sharedText); // only a link: nothing to read in it, so it is a post
+    final pick = link ? 'post' : await ShareIn.ask(context, photos: _shared.length);
+    _askingShare = false;
+    if (!mounted) return;
+    final paths = [for (final f in _shared) '${f['path']}'], text = _sharedText;
+    if (pick == null) { _dropShared(); return; }
+    _shared = [];
+    _sharedText = '';
+    _webEntry = null;
+    _quietPage();
+    setState(() => _native = true);
+    if (pick == 'sell') {
+      final shots = await ShareIn.shots(paths);
+      if (paths.isNotEmpty && shots.isEmpty && text.isEmpty) _say('The pictures could not be opened. Please try again.');
+      await Native.push(ManyPage(shots: shots, text: text));
+      for (final p in shots.expand((l) => l)) { File(p).delete().ignore(); }
+    } else if (await Native.push(ComposePage(photos: paths, text: text)) == true) {
+      _layerKey.currentState?.refreshHome();
+    }
+    for (final p in paths) { File(p).delete().ignore(); }
+  }
+
   void _dropShared() {
+    _sharedText = '';
     for (final f in _shared) { File('${f['path']}').delete().ignore(); }
     _shared = [];
   }
@@ -265,7 +306,7 @@ class _ShellState extends State<Shell> {
   /// Hands the pictures to gokonek.com's own post window. Needs a signed-in gokonek.com page; otherwise they wait for one.
   Future<void> _deliverShare() async {
     final web = _web;
-    if (_shared.isEmpty || _sharing || web == null || !_pageReady) return; // onLoadStop tries again
+    if (!_shareWeb || _shared.isEmpty || _sharing || web == null || !_pageReady) return; // onLoadStop tries again
     if (_blockedByCall()) return;
     _sharing = true;
     var goHome = false;
@@ -1043,7 +1084,7 @@ class _ShellState extends State<Shell> {
                   key: _layerKey,
                   visible: _showNative,
                   tab: _nativeTab,
-                  onAvailable: (on) { if (mounted && on != _nativeOk) setState(() { _nativeOk = on; if (on) { _native = _tab == 0; } }); },
+                  onAvailable: (on) { if (mounted && on != _nativeOk) setState(() { _nativeOk = on; if (on) { _native = _tab == 0; } }); if (on && mounted) WidgetsBinding.instance.addPostFrameCallback((_) => _askShare()); },
                 ),
               ),
             ),

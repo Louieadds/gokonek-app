@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../config.dart';
 import 'api.dart';
 import 'compose.dart' show SellPage;
 import 'extras.dart';
@@ -8,25 +9,28 @@ import 'extras.dart';
 /// Import Many: screenshots or one long text become drafts, one for each product. The seller opens a draft, adds photos and publishes.
 /// The website reads them and keeps the drafts (content/plugins/gk-market/many.php), so they are the same in the browser.
 class ManyPage extends StatefulWidget {
-  const ManyPage({super.key});
+  /// Shared from another app: screenshots (a long one in parts) and text.
+  final List<List<String>> shots;
+  final String text;
+  const ManyPage({super.key, this.shots = const [], this.text = ''});
   @override
   State<ManyPage> createState() => _ManyPageState();
 }
 
 class _ManyPageState extends State<ManyPage> {
-  static const _max = 10;
+  static const _max = 10, _parts = 20;
   static const _guide = {
     'en': ['Add screenshots of your products from Facebook, Carousell or anywhere, or paste their text. A long listing can have more than one screenshot.', 'Tap Find my products. Each product becomes a draft below.', 'Open a draft, add your photos, check everything, then publish.'],
     'tl': ['Maglagay ng mga screenshot ng produkto mo mula sa Facebook, Carousell o kahit saan, o i-paste ang text. Puwedeng ilang screenshot para sa isang mahabang listing.', 'Pindutin ang Find my products. Magiging draft sa ibaba ang bawat produkto.', 'Buksan ang draft, ilagay ang mga picture, i-check ang lahat, saka i-publish.'],
   };
-  final _t = TextEditingController();
-  final List<String> _shots = [];
+  late final _t = TextEditingController(text: widget.text);
+  late final List<List<String>> _shots = [...widget.shots.take(_max)];
   List<Json> _drafts = [];
   List<String> _fails = []; // texts of products that could not be read
   int _left = -1; // -1 = still asking
   String _lang = 'en', _say = '';
   String? _off;
-  bool _mine = false, _busy = false, _good = false;
+  bool _busy = false, _good = false, _verify = false;
 
   @override
   void initState() {
@@ -41,10 +45,10 @@ class _ManyPageState extends State<ManyPage> {
   }
 
   Future<void> _load() async {
-    setState(() => _off = null);
+    setState(() { _off = null; _verify = false; });
     try {
       final i = await GkApi.importInfo();
-      if (i['on'] != true) { if (mounted) setState(() => _off = 'Only verified sellers can use this.'); return; }
+      if (i['on'] != true) { if (mounted) setState(() { _off = 'Get the Verified Seller badge first, then you can import your products.'; _verify = true; }); return; }
       final l = await GkApi.drafts();
       if (mounted) setState(() { _left = i['left'] as int? ?? 0; _drafts = l; });
     } catch (_) {
@@ -55,21 +59,26 @@ class _ManyPageState extends State<ManyPage> {
   void _tell(String text, {bool good = false}) { if (mounted) setState(() { _say = text; _good = good; }); }
 
   Future<void> _addShots() async {
-    final l = await ImagePicker().pickMultiImage(maxWidth: 1568, maxHeight: 1568, imageQuality: 90);
-    if (!mounted || l.isEmpty) return;
-    _tell(_shots.length + l.length > _max ? 'You can add up to $_max screenshots at a time. The extra ones were left out.' : '');
-    setState(() => _shots.addAll(l.map((x) => x.path).take(_max - _shots.length)));
+    final small = Native.shots, pick = ImagePicker();
+    final got = small == null ? await pick.pickMultiImage(maxWidth: 1568, maxHeight: 1568, imageQuality: 90) : await pick.pickMultiImage();
+    if (!mounted || got.isEmpty) return;
+    final room = _max - _shots.length, paths = [for (final x in got) x.path];
+    final l = small == null ? [for (final p in paths) [p]] : await small(paths.take(room).toList());
+    if (!mounted) return;
+    _tell(paths.length > room ? 'You can add up to $_max screenshots at a time. The extra ones were left out.' : '');
+    setState(() => _shots.addAll(l.take(room)));
   }
 
   Future<void> _go() async {
     final text = _t.text.trim();
     if (text.isEmpty && _shots.isEmpty) return _tell('Add screenshots, or paste the text of your products.');
-    if (!_mine) return _tell('Please confirm that the products and the photos are yours.');
+    final all = [for (final s in _shots) ...s];
+    if (all.length > _parts) return _tell('These screenshots are very long. Please remove some and add them after.');
     FocusScope.of(context).unfocus();
     setState(() => _busy = true);
     _tell('Looking for your products. This can take a minute.', good: true);
     try {
-      final a = await GkApi.importSplit(text, _shots);
+      final a = await GkApi.importSplit(text, all);
       if (a['left'] is int) _left = a['left'] as int;
       if (a['ok'] != 1) throw GkError('${a['message'] ?? 'It did not work this time. Please try again.'}');
       if (mounted) setState(() { _shots.clear(); _t.clear(); });
@@ -154,7 +163,21 @@ class _ManyPageState extends State<ManyPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Import Many')),
       body: _left < 0
-          ? Center(child: _off == null ? const CircularProgressIndicator() : TextButton(onPressed: _load, child: Text(_off!)))
+          ? Center(
+              child: _off == null
+                  ? const CircularProgressIndicator()
+                  : _verify
+                      ? Padding(
+                          padding: const EdgeInsets.all(28),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.verified_outlined, size: 48, color: c.primary),
+                            const SizedBox(height: 12),
+                            Text(_off!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
+                            const SizedBox(height: 16),
+                            FilledButton(onPressed: () => Native.open('${AppConfig.site}/settings/verification'), child: const Text('Get verified')),
+                          ]),
+                        )
+                      : TextButton(onPressed: _load, child: Text(_off!)))
           : ListView(padding: const EdgeInsets.all(16), children: [
               AbsorbPointer(
                 absorbing: _busy,
@@ -177,7 +200,7 @@ class _ManyPageState extends State<ManyPage> {
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final (i, p) in _shots.indexed)
                       Stack(children: [
-                        ClipRRect(borderRadius: BorderRadius.circular(12), child: localPic(p, width: 84, height: 112)),
+                        ClipRRect(borderRadius: BorderRadius.circular(12), child: localPic(p.first, width: 84, height: 112)),
                         Positioned(right: 0, top: 0, child: IconButton.filled(tooltip: 'Remove screenshot', visualDensity: VisualDensity.compact, iconSize: 16, style: IconButton.styleFrom(backgroundColor: Colors.black54, foregroundColor: Colors.white), onPressed: () => setState(() => _shots.removeAt(i)), icon: const Icon(Icons.close))),
                       ]),
                     if (_shots.length < _max) OutlinedButton.icon(onPressed: _addShots, icon: const Icon(Icons.add_photo_alternate_outlined), label: const Text('Add screenshots')),
@@ -186,12 +209,14 @@ class _ManyPageState extends State<ManyPage> {
                   Text('Up to $_max at a time. Screenshots are only read, not posted.', style: soft),
                   const SizedBox(height: 14),
                   TextField(controller: _t, minLines: 3, maxLines: 8, maxLength: 12000, buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null, decoration: const InputDecoration(labelText: 'Or paste the text of your products', alignLabelWithHint: true, border: OutlineInputBorder())),
-                  CheckboxListTile(contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading, title: const Text('These products and their photos are mine.'), value: _mine, onChanged: (v) => setState(() => _mine = v == true)),
+                  const SizedBox(height: 14),
                   FilledButton(
                     onPressed: _busy || _left < 1 ? null : _go,
                     child: Padding(padding: const EdgeInsets.all(12), child: _busy ? const Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4)), SizedBox(width: 12), Text('Reading...')]) : const Text('Find my products')),
                   ),
                   const SizedBox(height: 8),
+                  Text('By continuing, you confirm that these products and their photos are yours.', textAlign: TextAlign.center, style: soft),
+                  const SizedBox(height: 4),
                   Text(_left < 1 ? 'No imports left this month' : '$_left ${_left == 1 ? 'import' : 'imports'} left this month', textAlign: TextAlign.center, style: soft),
                   if (_say.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Semantics(liveRegion: true, child: Text(_say, style: TextStyle(color: _good ? c.primary : c.error, fontWeight: FontWeight.w600)))),
                   if (_fails.isNotEmpty && !_busy) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _again, child: const Text('Try again'))),

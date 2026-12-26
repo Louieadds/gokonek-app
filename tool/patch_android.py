@@ -108,13 +108,18 @@ link = '''
 if 'gokonekapp' not in s:
     i = s.find('</activity>')
     s = s[:i] + link + '        ' + s[i:]
-# the phone's Share list: pictures from the gallery or another app
+# the phone's Share list: pictures from the gallery or another app, and text
 share = '''
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <action android:name="android.intent.action.SEND_MULTIPLE"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="image/*"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
             </intent-filter>
 '''
 if 'android.intent.action.SEND_MULTIPLE' not in s:

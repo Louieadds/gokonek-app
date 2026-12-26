@@ -1,6 +1,7 @@
 import android.content.ContentResolver
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
@@ -9,24 +10,33 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
 
-/** Receives pictures from the phone's Share list and hands copies of them to lib/main.dart (channel gokonek/share). */
+/** Receives pictures and text from the phone's Share list and hands them to lib/native/share_in.dart (channel gokonek/share). */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var pending: List<Uri> = emptyList()
+    private var words: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // reopened from the recent apps list: the old share was already handled
         val old = savedInstanceState != null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
-        if (!old) pending = shared(intent)
+        if (!old) {
+            pending = shared(intent)
+            words = text(intent)
+        }
         super.onCreate(savedInstanceState)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val list = shared(intent)
-        if (list.isEmpty()) return
+        val said = text(intent)
+        if (list.isEmpty() && said.isEmpty()) return
         pending = list
+        words = said
         channel?.invokeMethod("shared", null)
     }
 
@@ -35,14 +45,22 @@ class MainActivity : FlutterActivity() {
         val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gokonek/share")
         channel = ch
         ch.setMethodCallHandler { call, result ->
-            if (call.method != "take") {
+            if (call.method == "shots") {
+                val path = call.argument<String>("path") ?: ""
+                Thread {
+                    val parts = parts(path)
+                    runOnUiThread { result.success(parts) }
+                }.start()
+            } else if (call.method != "take") {
                 result.notImplemented()
             } else {
                 val list = pending
+                val said = words
                 pending = emptyList()
+                words = ""
                 Thread {
                     val files = list.take(MAX_FILES).mapNotNull { copy(it) }
-                    val answer = mapOf("files" to files, "skipped" to (list.size - files.size))
+                    val answer = mapOf("files" to files, "skipped" to (list.size - files.size), "text" to said)
                     runOnUiThread { result.success(answer) }
                 }.start()
             }
@@ -62,6 +80,43 @@ class MainActivity : FlutterActivity() {
         }
         // only pictures another app offers; never a path into this app's own files
         return found.filterNotNull().filter { it.scheme == ContentResolver.SCHEME_CONTENT && it.authority?.startsWith(packageName) != true }
+    }
+
+    private fun text(intent: Intent): String = try {
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) (intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: "").trim().take(MAX_TEXT) else ""
+    } catch (e: Exception) {
+        ""
+    }
+
+    /** A screenshot as one or more JPEG files of at most 1568 pixels; a long scrolling screenshot is cut, with a little overlap. */
+    private fun parts(path: String): List<String> {
+        val made = mutableListOf<File>()
+        try {
+            val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, size)
+            if (size.outWidth <= 0 || size.outHeight <= 0) return emptyList()
+            var less = 1
+            while (size.outWidth / (less * 2) >= 1080 || size.outWidth.toLong() / less * (size.outHeight / less) > 24_000_000L) less *= 2
+            val whole = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = less; inPreferredConfig = Bitmap.Config.RGB_565 }) ?: return emptyList()
+            val n = min(6, max(1, ceil(whole.height / (whole.width * 2.4)).toInt()))
+            val each = ceil(whole.height / n.toDouble()).toInt()
+            val dir = File(cacheDir, "shared").apply { mkdirs() }
+            for (k in 0 until n) {
+                val top = max(0, k * each - (if (k > 0) (whole.width * 0.15).toInt() else 0))
+                val bottom = min(whole.height, (k + 1) * each)
+                if (bottom - top < 2) continue
+                val cut = Bitmap.createBitmap(whole, 0, top, whole.width, bottom - top)
+                val scale = min(1.0, 1568.0 / max(cut.width, cut.height))
+                val small = if (scale < 1.0) Bitmap.createScaledBitmap(cut, max(1, (cut.width * scale).toInt()), max(1, (cut.height * scale).toInt()), true) else cut
+                val out = File.createTempFile("shot", ".jpg", dir)
+                made.add(out)
+                out.outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            }
+            return made.map { it.path }
+        } catch (e: Throwable) {
+            made.forEach { it.delete() }
+            return emptyList()
+        }
     }
 
     private fun copy(uri: Uri): Map<String, String>? {
@@ -102,6 +157,7 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val MAX_FILES = 10
+        private const val MAX_TEXT = 12000
         private const val MAX_BYTES = 30L * 1024 * 1024
         private val KEEP = setOf("image/jpeg", "image/png", "image/gif", "image/webp")
     }
