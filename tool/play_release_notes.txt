@@ -1,5 +1,5 @@
 New: sign in, sign up, Send Money, Add Funds and Free up space now open right away inside the app.
 Tickets: the QR reader works from the first scan, also with a weak signal.
-Courses: online lessons with videos and files. Continue where you stopped.
+Courses: online lessons with videos, files and a quiz with a passing score.
 Marketplace: Import Many, 500 imports every month.
 Group admins can mute or block members and see the history of what was done.
