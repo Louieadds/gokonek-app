@@ -135,6 +135,7 @@ Future<Json> sample(String a, Map<String, String> q) async {
   if (a == 'setup') return {'ok': true, 'name': long, 'avatar': '', 'privacy': ['public', 'friends', 'me'], 'privacy_now': 'friends', 'photos': true, 'video': true, 'reel': true, 'poll': true, 'place': true, 'story': true, 'day': {...plus, 'days': 7, 'song': true, 'highlights': true}, 'feelings': [['Feeling', 'Feeling', 'How are you feeling?']], 'moods': [['Happy', 'Happy']], 'colors': [{'id': 1, 'a': '#112233', 'b': '', 'image': '', 'ink': '#FFFFFF'}], 'anonymous': true, 'schedule': true, 'reel_max': 60, 'sell': true, 'fee': '', 'max_photos': 10, 'cats': [{'id': 1, 'up': 0, 'name': 'Computers'}, {'id': 2, 'up': 1, 'name': long}]};
   if (a == 'guide') return {'ok': true, 'name': 'Laptop', 'cond': true, 'note': '', 'write': '', 'photos': long, 'fields': [{'k': 'brand', 'label': 'Brand', 'type': 'suggest', 'req': true, 'opts': ['Acer'], 'unit': '', 'hint': long}, {'k': 'd', 'label': 'Delivery', 'type': 'multi', 'req': false, 'opts': ['Pick up', long], 'unit': '', 'hint': ''}]};
   if (a == 'posts' || a == 'space') return {'ok': true, 'space': {'id': 1, 'kind': 'group', 'title': long, 'about': long, 'cover': '', 'avatar': '', 'count': 5, 'state': '', 'privacy': 'closed', 'admin': true, 'open': true, 'paid': false, 'verified': false, 'post': true, 'url': 'https://gokonek.com/groups/x'}, 'posts': [post(40)], 'more': false};
+  if (a == 'group_rules') return {'ok': true, 'title': long, 'privacy': 'closed', 'join': true, 'rules': [for (var i = 0; i < 8; i++) long], 'questions': [long, 'Where are you from?']};
   if (a == 'photos') return {'ok': true, 'items': [{'id': 1, 'src': ''}], 'more': false};
   if (a == 'search' && q['t'] == 'posts') return {'ok': true, 'items': [post(41)], 'more': false};
   if (['people', 'groups', 'pages', 'search'].contains(a)) return {'ok': true, 'more': false, 'items': [for (final (i, st) in ['none', 'asked', 'asked_me', 'friends', 'follow', 'following'].indexed) {'id': i + 1, 'kind': a == 'groups' ? 'group' : 'user', 'title': long, 'sub': long, 'image': '', 'verified': true, 'state': a == 'groups' ? '' : st, 'url': 'https://gokonek.com/x$i'}]};
@@ -500,6 +501,34 @@ void main() {
 
   test('Addresses of live, tickets and check-in open native screens', () {
     for (final p in const ['/live', '/live?group_id=4', '/goevents/my/tickets', '/goevents/ticket/r12', '/goevents/order/K7M2', '/goevents/checkin/5?code=AB12']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$p')), isTrue, reason: p); }
+  testWidgets('Joining a group: rules, questions, agree', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    GkApi.sample = (a, q) async { if (a == 'post') { sent.add(q); return <String, dynamic>{'ok': true, 'state': 'asked'}; } return sample(a, q); };
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const SpacePage('group', 'x')));
+    await settle(t);
+    await t.tap(find.text('Join group').first);
+    await settle(t);
+    expect(find.text('Please read the group rules first'), findsOneWidget);
+    FilledButton send() => t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Send request'));
+    expect(send().onPressed, isNull); // not before agreeing
+    await t.tap(find.byType(Checkbox));
+    await t.pump();
+    await t.tap(find.text('Send request'));
+    await settle(t);
+    expect(find.text('Please answer all the questions.'), findsOneWidget);
+    expect(sent, isEmpty);
+    for (final i in [0, 1]) { await t.ensureVisible(find.byType(TextField).at(i)); await t.enterText(find.byType(TextField).at(i), 'Sagot $i'); }
+    await t.pump();
+    await t.tap(find.text('Send request'));
+    await settle(t);
+    expect(sent.single['answers[1]'], 'Sagot 1');
+    expect(sent.single['agree'], '1');
+    expect(sent.single['path'], contains('gk-group.php?do=agree&id=1'));
+    expect(find.text('Please read the group rules first'), findsNothing);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
   });
 
   final pages = <String, Widget>{

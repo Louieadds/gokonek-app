@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../config.dart';
 import 'api.dart';
 import 'form.dart';
+import 'join.dart';
 import 'look.dart';
 import 'more.dart';
 import 'place.dart';
@@ -25,8 +26,12 @@ class _SocialCardState extends State<SocialCard> {
   Future<void> _do(String action, String next) async {
     setState(() => _busy = true);
     try {
-      await GkApi.connect(action, widget.x['id'] as int);
-      widget.x['state'] = next;
+      if (action == 'group-join') {
+        widget.x['state'] = await joinGroup(context, widget.x['id'] as int) ?? widget.x['state'];
+      } else {
+        await GkApi.connect(action, widget.x['id'] as int);
+        widget.x['state'] = next;
+      }
     } catch (e) {
       if (mounted) Native.say(context, e);
     }

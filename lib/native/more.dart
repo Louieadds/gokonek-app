@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import 'api.dart';
 import 'compose.dart';
+import 'join.dart';
 import 'lists.dart';
 import 'look.dart';
 import 'widgets.dart';
@@ -37,8 +38,12 @@ class _PersonRowState extends State<PersonRow> {
   Future<void> _do(String action, String next) async {
     setState(() => _busy = true);
     try {
-      await GkApi.connect(action, widget.x['id'] as int);
-      widget.x['state'] = next;
+      if (action == 'group-join') {
+        widget.x['state'] = await joinGroup(context, widget.x['id'] as int) ?? widget.x['state'];
+      } else {
+        await GkApi.connect(action, widget.x['id'] as int);
+        widget.x['state'] = next;
+      }
     } catch (e) {
       if (mounted) Native.say(context, e);
     }
@@ -176,7 +181,12 @@ class _SpacePageState extends State<SpacePage> {
     final group = widget.kind == 'group', out = '${s['state']}'.isNotEmpty;
     setState(() => _busy = true);
     try {
-      await GkApi.connect(group ? (out ? 'group-leave' : 'group-join') : (out ? 'page-unlike' : 'page-like'), s['id'] as int);
+      if (group && !out) {
+        if (await joinGroup(context, s['id'] as int) != null) await _d.refresh();
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
+      await GkApi.connect(group ? 'group-leave' : (out ? 'page-unlike' : 'page-like'), s['id'] as int);
       await _d.refresh();
     } catch (e) {
       if (mounted) Native.say(context, e);
