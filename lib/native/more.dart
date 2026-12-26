@@ -197,8 +197,8 @@ class _SpacePageState extends State<SpacePage> {
 
   Future<void> _manage(int i) async {
     final name = '${_group['url']}'.split('/').last;
-    await Native.push(switch (i) { 0 => GroupRequestsPage(name), 1 => GroupRulesPage(name), 4 => GroupBlockedPage(name), 5 => GroupHistoryPage(name), _ => GroupMembersPage(name) });
-    if ((i == 0 || i == 3) && mounted) await _d.refresh();
+    await Native.push(switch (i) { 0 => GroupRequestsPage(name), 1 => GroupRulesPage(name), 4 => GroupBlockedPage(name), 5 => GroupHistoryPage(name), 6 => GroupPendingPage(name), _ => GroupMembersPage(name) });
+    if ((i == 0 || i == 3 || i == 6) && mounted) await _d.refresh();
   }
 
   Json get _group => _d.first['space'] as Json;
@@ -214,10 +214,11 @@ class _SpacePageState extends State<SpacePage> {
               if (s != null && (s['admin'] == true || s['mod'] == true) && widget.kind == 'group')
                 PopupMenuButton<int>(
                   tooltip: 'Manage group',
-                  icon: Badge(isLabelVisible: (s['asks'] as int? ?? 0) > 0, label: Text('${s['asks']}'), child: const Icon(Icons.settings_outlined)),
+                  icon: Badge(isLabelVisible: (s['asks'] as int? ?? 0) + (s['waits'] as int? ?? 0) > 0, label: Text('${(s['asks'] as int? ?? 0) + (s['waits'] as int? ?? 0)}'), child: const Icon(Icons.settings_outlined)),
                   onSelected: (i) => i == 2 ? Native.open('${s['url']}/settings') : _manage(i),
                   itemBuilder: (_) => [
                     if (s['privacy'] != 'public') PopupMenuItem(value: 0, child: Text((s['asks'] as int? ?? 0) > 0 ? 'Join requests (${s['asks']})' : 'Join requests')),
+                    if ((s['waits'] as int? ?? 0) > 0) PopupMenuItem(value: 6, child: Text('Posts to approve (${s['waits']})')),
                     const PopupMenuItem(value: 3, child: Text('Members')),
                     if (s['admin'] == true) ...const [
                       PopupMenuItem(value: 1, child: Text('Rules and questions')),
@@ -253,6 +254,7 @@ class _SpacePageState extends State<SpacePage> {
             ]),
             if ('${s['about']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('${s['about']}', maxLines: 6, overflow: TextOverflow.ellipsis)),
             if ((s['asks'] as int? ?? 0) > 0) Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton.icon(onPressed: () => _manage(0), icon: const Icon(Icons.group_add_outlined, size: 19), label: Text(s['asks'] == 1 ? '1 person wants to join' : '${s['asks']} people want to join'))),
+            if ((s['waits'] as int? ?? 0) > 0) Padding(padding: const EdgeInsets.only(top: 8), child: FilledButton.tonalIcon(onPressed: () => _manage(6), icon: const Icon(Icons.fact_check_outlined, size: 19), label: Text(s['waits'] == 1 ? '1 post waits for approval' : '${s['waits']} posts wait for approval'))),
             const SizedBox(height: 12),
             Row(children: [
               Expanded(child: st.isEmpty ? FilledButton(onPressed: _busy ? null : () => _do(s), child: Text(group ? 'Join group' : 'Like')) : OutlinedButton(onPressed: _busy ? null : () => _do(s), child: Text(st == 'asked' ? 'Cancel request' : group ? 'Leave group' : 'Unlike'))),

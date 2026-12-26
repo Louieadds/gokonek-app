@@ -154,11 +154,12 @@ Future<Json> sample(String a, Map<String, String> q) async {
   }
   if (a == 'setup') return {'ok': true, 'name': long, 'avatar': '', 'privacy': ['public', 'friends', 'me'], 'privacy_now': 'friends', 'photos': true, 'video': true, 'reel': true, 'poll': true, 'place': true, 'story': true, 'day': {...plus, 'days': 7, 'hours': [1, 6, 24, 168], 'song': true, 'highlights': true}, 'feelings': [['Feeling', 'Feeling', 'How are you feeling?']], 'moods': [['Happy', 'Happy']], 'colors': [{'id': 1, 'a': '#112233', 'b': '', 'image': '', 'ink': '#FFFFFF'}], 'anonymous': true, 'schedule': true, 'reel_max': 60, 'sell': true, 'fee': '', 'max_photos': 10, 'cats': [{'id': 1, 'up': 0, 'name': 'Computers'}, {'id': 2, 'up': 1, 'name': long}]};
   if (a == 'guide') return {'ok': true, 'name': 'Laptop', 'cond': true, 'note': '', 'write': '', 'photos': long, 'fields': [{'k': 'brand', 'label': 'Brand', 'type': 'suggest', 'req': true, 'opts': ['Acer'], 'unit': '', 'hint': long}, {'k': 'd', 'label': 'Delivery', 'type': 'multi', 'req': false, 'opts': ['Pick up', long], 'unit': '', 'hint': ''}]};
-  if (a == 'posts' || a == 'space') return {'ok': true, 'space': {'id': 1, 'kind': 'group', 'title': long, 'about': long, 'cover': '', 'avatar': '', 'count': 5, 'state': '', 'privacy': 'closed', 'asks': 2, 'admin': true, 'open': true, 'paid': false, 'verified': false, 'post': true, 'url': 'https://gokonek.com/groups/x'}, 'posts': [post(40)], 'more': false};
+  if (a == 'posts' || a == 'space') return {'ok': true, 'space': {'id': 1, 'kind': 'group', 'title': long, 'about': long, 'cover': '', 'avatar': '', 'count': 5, 'state': '', 'privacy': 'closed', 'asks': 2, 'waits': 2, 'admin': true, 'open': true, 'paid': false, 'verified': false, 'post': true, 'url': 'https://gokonek.com/groups/x'}, 'posts': [post(40)], 'more': false};
   if (a == 'group_blocked') return {'ok': true, 'uid': 3, 'id': 4, 'privacy': 'closed', 'more': false, 'items': [{'id': 31, 'name': long, 'username': 'x', 'image': '', 'verified': true, 'by': long, 'ago': 4000}]};
   if (a == 'group_history') return {'ok': true, 'uid': 3, 'id': 4, 'privacy': 'closed', 'more': false, 'items': [{'id': 2, 'action': 'decline', 'name': long, 'image': '', 'text': 'declined the request of Ben Cruz', 'note': long, 'ago': 400}, {'id': 1, 'action': 'rules', 'name': long, 'image': '', 'text': 'changed the rules and questions', 'note': '', 'ago': 90000}]};
   if (a == 'group_appeals') return {'ok': true, 'uid': 3, 'more': false, 'email': 'be*****@g****.com', 'items': [{'id': 7, 'open': false, 'title': long, 'name': 'x', 'image': '', 'days': 30}, {'id': 8, 'open': true, 'title': 'Two', 'name': 'y', 'image': '', 'days': 2}]};
   if (a == 'group_members') return {'ok': true, 'uid': 3, 'id': 4, 'title': long, 'privacy': 'closed', 'count': 1200, 'more': false, 'items': [for (final (i, n) in ['owner', 'admin', 'member'].indexed) {'id': 20 + i, 'name': i == 2 ? 'Ben Cruz' : long, 'username': n, 'image': '', 'verified': true, 'owner': i == 0, 'admin': i < 2}]};
+  if (a == 'group_pending') return {'ok': true, 'id': 4, 'title': long, 'me': 'mod', 'more': false, 'items': [post(71), post(72)]};
   if (a == 'group_requests') return {'ok': true, 'id': 4, 'title': long, 'privacy': 'closed', 'reasons': [long, 'We are full right now.'], 'more': false, 'items': [{'id': 9, 'name': long, 'username': 'ana', 'image': '', 'verified': true, 'agreed': true, 'answers': [[long, long]]}, {'id': 10, 'name': long, 'username': 'ben', 'image': '', 'verified': false, 'agreed': false, 'answers': []}]};
   if (a == 'group_settings') return {'ok': true, 'id': 4, 'title': long, 'privacy': 'closed', 'rules': ['Be kind', long], 'questions': [long], 'site': [long, long], 'sets': [{'name': 'Community', 'rules': ['Be kind', 'Help others']}]};
   if (a == 'group_rules') return {'ok': true, 'title': long, 'privacy': 'closed', 'join': true, 'rules': [for (var i = 0; i < 8; i++) long], 'questions': [long, 'Where are you from?']};
@@ -845,6 +846,36 @@ void main() {
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Posts to approve in a group', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    GkApi.sample = (a, q) async { if (a == 'post') { sent.add(q); return {'ok': true}; } final r = await sample(a, q); if (a == 'group_pending' && sent.length > 1) r['items'] = <Json>[]; return r; };
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const GroupPendingPage('x')));
+    await settle(t);
+    expect(find.text('Approve'), findsWidgets);
+    final yes = find.widgetWithText(FilledButton, 'Approve').first;
+    await t.ensureVisible(yes);
+    await settle(t);
+    await t.tap(yes);
+    await settle(t);
+    expect(sent.single['do'], 'approve_post');
+    expect(sent.single['id'], '71');
+    final no = find.widgetWithText(OutlinedButton, 'Decline').first;
+    await t.ensureVisible(no);
+    await settle(t);
+    await t.tap(no);
+    await settle(t);
+    expect(sent.length, 1); // asks first
+    await t.tap(find.widgetWithText(FilledButton, 'Decline').last);
+    await settle(t);
+    expect(sent.last['do'], 'delete_post');
+    expect(sent.last['id'], '72');
+    expect(find.text('No posts are waiting'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+    GkApi.sample = sample;
   });
 
   testWidgets('Group moderators', (t) async {

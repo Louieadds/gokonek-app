@@ -1,5 +1,5 @@
 New GoProperty: tap the map pin for the nearest homes, or filter by price, bedrooms, For Sale and For Rent. My listings: publish, edit, mark as sold.
 My Day: choose 1 hour, 6 hours, 24 hours or 7 days, and reply in one tap.
 Sign in, Send Money, Add Funds and Free up space are faster.
-Groups: moderators, mute, block, history and appeals.
+Groups: approve posts in the app; moderators, mute, block, history and appeals.
 Courses: online lessons with a quiz.
