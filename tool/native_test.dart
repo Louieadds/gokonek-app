@@ -266,6 +266,7 @@ void main() {
     final sent = <Map<String, String>>[];
     GkApi.sample = (a, q) async { if (q['do'] == 'p_reply') sent.add(q); return sample(a, q); };
     for (final adult in [false, true]) {
+      dayWatched.clear(); // or the second one opens at the next part
       final l = [{...days().first, 'extra': {'1': {'adult': adult, 'st': []}, '2': {'st': []}}}];
       await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: StoryPage(l, 0, plus: plus, key: ValueKey(adult))));
       await settle(t);
