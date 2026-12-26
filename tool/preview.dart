@@ -6,6 +6,7 @@ import 'dart:js_interop';
 import 'package:flutter/material.dart';
 
 import 'package:gokonek_app/config.dart';
+import 'package:gokonek_app/native/ai_image.dart';
 import 'package:gokonek_app/native/api.dart';
 import 'package:gokonek_app/native/compose.dart';
 import 'package:gokonek_app/native/day.dart';
@@ -90,6 +91,7 @@ class _ShellState extends State<_Shell> {
     if (s == 'newpost') { Native.push(const ComposePage()); return; }
     if (s == 'sell') { Native.push(const SellPage()); return; }
     if (s == 'menu') { _menu(); return; }
+    if (s == 'aiimage') { Native.push(const AiImagePage()); return; }
     if (s == 'watchlive') { Native.push(const LivePage(5)); return; }
     if (s == 'ringing') { RoomSample.ringing = true; Talk.now.check().then((_) => Future.delayed(const Duration(seconds: 1), () => RoomSample.ringing = Talk.now.kind == 'ring')); return; }
     if (s == 'videoroom') { Talk.now.joinRoom(Native.nav.currentContext!, 61, 'Tagaytay Riders', '', true); return; }
