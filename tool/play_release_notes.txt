@@ -1,6 +1,7 @@
-New GoProperty: tap the map pin for the nearest homes, or filter by price, bedrooms, For Sale and For Rent. My listings: publish, edit, mark as sold.
-My Day: choose 1 hour, 6 hours, 24 hours or 7 days, and reply in one tap.
-Chat: Like button, quick emoji, files up to 5 MB, share location; hold a message to react.
+New: share a screenshot or text from any app to GoKonek, then sell it or post it.
+Chat: Like button, quick emoji, share location; hold a message to react.
+GoProperty: tap the map pin for the nearest homes, or filter by price and bedrooms.
+My Day: choose 1 hour to 7 days, and reply in one tap.
+Groups: all settings and approving posts in the app.
+Courses: online lessons with a quiz; copy a course.
 Faster sign in, Send Money and Add Funds.
-Groups: all settings and approving posts in the app; moderators, mute, block and appeals.
-Courses: online lessons with a quiz.
