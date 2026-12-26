@@ -1,1 +1,5 @@
+<<<<<<< HEAD
 New: a faster GoKonek. Home, Reels, Messages, My Day, People, Groups, Pages, Marketplace, GoEvents, Group Chat, Live Map, GoCalendar, GoBudget, GoResume, Jobs, Courses, Live, event tickets and group voice and video rooms now open right inside the app, with a fresh new look in light and dark.
+=======
+New: a faster GoKonek. Home, Reels, Messages, My Day, People, Groups, Pages, Marketplace, GoEvents, Group Chat, Live Map, GoCalendar, GoBudget, GoResume and Courses now open right inside the app, with a fresh new look in light and dark. Groups: read the rules before you join. Group admins can now approve requests, see the answers, and edit the rules and questions in the app.
+>>>>>>> 57adfd3 (Group admins in the app: join requests with answers, rules and questions)
