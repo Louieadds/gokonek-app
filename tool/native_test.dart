@@ -373,10 +373,87 @@ void main() {
     await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: const ProfilePage(id: 9)));
     await settle(t);
     await t.scrollUntilVisible(find.text('Trip'), 100, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.text('Trip'));
+    await settle(t);
     await t.tap(find.text('Trip'));
     await settle(t);
     expect(find.text('Hello highlight'), findsOneWidget);
     expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('My profile: My Day, about, friends, highlights, photos and reels', (t) async {
+    small(t);
+    GkApi.sample = (a, q) async {
+      if (a != 'profile') return sample(a, q);
+      if (q['f'] == 'reel') return {'ok': true, 'more': false, 'posts': [post(20, {'video': {'thumb': '', 'src': '', 'kind': 'reel', 'vid': 1}})]};
+      final j = await sample(a, q);
+      return {...j, 'user': <String, dynamic>{...(j['user'] as Map), 'rel': 'me', 'about': [['work', 'Owner at', long], ['city', 'Lives in', 'Tagaytay City'], ['date', 'Joined', 'October 2026']], 'people': [for (var i = 1; i < 6; i++) {'id': i, 'title': long, 'image': ''}], 'day': {...days(mine: true).first, 'uid': 9}, 'story': plus}};
+    };
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(true), home: const ProfilePage(id: 9)));
+    await settle(t);
+    expect(t.takeException(), isNull);
+    for (final x in ['Change cover', 'Change photo']) { expect(find.byTooltip(x), findsOneWidget); }
+    await t.tap(find.byKey(const ValueKey('face')));
+    await settle(t);
+    await t.tap(find.text('See My Day'));
+    await settle(t);
+    expect(find.byType(StoryPage), findsOneWidget);
+    await t.tap(find.byTooltip('Close'));
+    await settle(t);
+    final all = find.byType(Scrollable).first;
+    for (final x in ['About', 'Friends', 'Highlights', "What's on your mind?"]) { await t.scrollUntilVisible(find.text(x), 80, scrollable: all); }
+    await t.drag(all, const Offset(0, 3000));
+    await settle(t);
+    await t.ensureVisible(find.text('Reels'));
+    await t.tap(find.text('Reels'));
+    await settle(t);
+    await t.scrollUntilVisible(find.byIcon(Icons.play_circle_fill), 80, scrollable: find.byType(Scrollable).first);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await settle(t);
+    await t.ensureVisible(find.text('Photos'));
+    await t.tap(find.text('Photos'));
+    await settle(t);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Menu: one Settings', (t) async {
+    small(t);
+    late BuildContext at;
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Builder(builder: (c) { at = c; return const Scaffold(); })));
+    showAppMenu(at, links: const [MenuLink('Settings', Icons.settings, 'https://gokonek.com/settings/')], open: (_) {}, dark: ValueNotifier(false), onDark: () {});
+    await settle(t);
+    await t.scrollUntilVisible(find.text('Settings'), 120, scrollable: find.byType(Scrollable).last);
+    expect(find.text('Settings'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Share a post to other apps', (t) async {
+    small(t);
+    GkApi.sample = sample;
+    final went = <String>[];
+    Native.launch = (u) async { went.add(u); return !u.startsWith('viber'); };
+    Native.shareText = (x) async { went.add('all: ${x.split('\n').last}'); return true; };
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const PostPage(id: 2)));
+    await settle(t);
+    Future<void> to(String app) async { await t.tap(find.byTooltip('Share')); await settle(t); await t.ensureVisible(find.text(app)); await settle(t); await t.tap(find.text(app)); await settle(t); }
+    for (final app in ['Facebook', 'Messenger', 'WhatsApp', 'More apps', 'Viber']) { await to(app); }
+    expect(find.textContaining('Viber is not on this phone'), findsOneWidget);
+    expect(went.first, 'https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fgokonek.com%2Fposts%2F2');
+    expect(went[1], startsWith('fb-messenger://share/?link=https%3A'));
+    expect(went[3], 'all: https://gokonek.com/posts/2');
+    expect(went.length, 5);
+    expect(canShare('https://gokonek.com/blogs/12/title'), isTrue);
+    expect(canShare('https://gokonek.com/goauto/listing/5'), isTrue);
+    expect(canShare('https://gokonek.com/goproperty/dashboard'), isFalse);
+    expect(canShare('https://gokonek.com/settings/profile'), isFalse);
+    expect(t.takeException(), isNull);
+    Native.launch = (_) async => true;
+    Native.shareText = (_) async => true;
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
   });

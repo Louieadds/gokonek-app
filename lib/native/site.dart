@@ -11,6 +11,7 @@ import 'keep.dart';
 import 'look.dart';
 import 'video.dart';
 import 'widgets.dart';
+import 'share_out.dart';
 
 /// Any page of gokonek.com, drawn by the app: listings, settings, wallet, blogs, forums, dashboards...
 /// The last copy is kept on the phone, so a page opened before shows at once and is then refreshed.
@@ -85,7 +86,7 @@ class _SitePageState extends State<SitePage> {
       backgroundColor: pageGrey(context),
       appBar: AppBar(
         title: Text('${_page?['title'] ?? widget.title}'.split(' › ').last, maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [IconButton(tooltip: 'Open on the website', icon: const Icon(Icons.open_in_new), onPressed: () => Native.openWeb(_url))],
+        actions: [if (_page != null && canShare(_url)) IconButton(tooltip: 'Share', icon: const Icon(Icons.ios_share), onPressed: () => shareLink(context, _url, title: '${_page?['title'] ?? widget.title}'.split(' › ').last)), IconButton(tooltip: 'Open on the website', icon: const Icon(Icons.open_in_new), onPressed: () => Native.openWeb(_url))],
         bottom: _busy && _page != null ? const PreferredSize(preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2)) : null,
       ),
       body: _page == null
@@ -103,6 +104,12 @@ class _SitePageState extends State<SitePage> {
   }
 }
 
+/// Pages anyone may open: a blog, a listing, a page, a group... not somebody's own dashboard or form.
+bool canShare(String url) {
+  final p = Uri.tryParse(url)?.path ?? '';
+  return RegExp(r'^/(blogs|goproperty|goauto|gobusiness|agarwoodhub|agarwood-hub|goservices|goevents|gostay|hotels|pages|groups|courses|jobs|market|forums)/.+').hasMatch(p) && !RegExp(r'/(dashboard|my[a-z-]*|mine|new|add|create|edit[a-z_]*|post|sell|import|settings|messages|saved|admin)(/|$)').hasMatch(p);
+}
+
 /// Draws the blocks of a page.
 class Blocks {
   final List l;
@@ -113,11 +120,13 @@ class Blocks {
 
   static Json _m(dynamic x) => Map<String, dynamic>.from(x as Map);
 
+  Future<void> _copy(BuildContext c, String t) async { await Clipboard.setData(ClipboardData(text: t)); if (c.mounted) Native.say(c, 'Copied'); }
+
   Future<void> _tap(BuildContext c, Json b) async {
     if (b['web'] == true) return web();
     if (b['form'] is Map) { final ok = await Native.push(FormPage(form: _m(b['form']), title: '${b['v']}')); if (ok == true) reload(); return; }
     if (b['modal'] is String) { final ok = await Native.push(FormPage(modal: '${b['modal']}', title: '${b['v']}')); if (ok == true) reload(); return; }
-    if (b['copy'] is String) { await Clipboard.setData(ClipboardData(text: '${b['copy']}')); if (c.mounted) Native.say(c, 'Link copied'); return; }
+    if (b['copy'] is String) return '${b['copy']}'.startsWith('http') ? shareLink(c, '${b['copy']}') : _copy(c, '${b['copy']}');
     if (b['post'] is String) {
       String? word;
       if (b['pass'] is String) {

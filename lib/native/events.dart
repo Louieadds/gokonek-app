@@ -8,6 +8,7 @@ import 'people.dart';
 import 'place.dart';
 import 'site.dart';
 import 'widgets.dart';
+import 'share_out.dart';
 
 const _violet = Color(0xFF6D28D9), _site = AppConfig.site;
 Json _map(dynamic x) => x is Map ? Map<String, dynamic>.from(x) : {};
@@ -529,6 +530,7 @@ class _EventPageState extends State<EventPage> {
     return Scaffold(
       backgroundColor: pageGrey(context),
       appBar: AppBar(title: Text('${e['title']}', maxLines: 1, overflow: TextOverflow.ellipsis), actions: [
+        IconButton(tooltip: 'Share', icon: const Icon(Icons.ios_share), onPressed: () => shareLink(context, '${e['url']}', title: '${e['title']}')),
         IconButton(tooltip: e['saved'] == true ? 'Remove from saved' : 'Save event', icon: Icon(e['saved'] == true ? Icons.bookmark : Icons.bookmark_border), onPressed: _token.isEmpty ? null : () => _save(context, e, _token, () { if (mounted) setState(() {}); })),
         PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => v == 'updates' ? Native.push(SitePage(Uri.parse('${e['url']}').path, title: '${e['title']}')) : Native.open('${e['url']}/$v'), itemBuilder: (_) => [const PopupMenuItem(value: 'updates', child: Text('Updates and all details')), if (e['list'] == true) const PopupMenuItem(value: 'people', child: Text('Who is going')), const PopupMenuItem(value: 'report', child: Text('Report event'))]),
       ]),

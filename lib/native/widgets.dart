@@ -14,6 +14,7 @@ import 'jobs.dart';
 import 'post.dart';
 import 'profile.dart';
 import 'save.dart';
+import 'share_out.dart';
 import 'site.dart';
 import 'video.dart';
 
@@ -746,14 +747,26 @@ class _PhotoListState extends State<PhotoList> {
       );
 }
 
+String _shareTitle(Json p) {
+  final t = '${(p['product'] as Map?)?['name'] ?? (p['card'] as Map?)?['title'] ?? p['text'] ?? ''}'.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return t.length > 90 ? '${t.characters.take(88)}…' : t;
+}
+
 /// Shares a post: on my timeline, as a link, or to a page, group or event (the website's own form).
 Future<void> sharePost(BuildContext context, Json p, VoidCallback changed) async {
   final open = p['privacy'] == 'public' || '${p['group']}'.isNotEmpty;
-  final pick = await showModalBottomSheet<String>(context: context, useRootNavigator: true, showDragHandle: true, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+  final pick = await showModalBottomSheet<String>(context: context, useRootNavigator: true, showDragHandle: true, isScrollControlled: true, builder: (ctx) => SafeArea(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
     if (open) ListTile(leading: const Icon(Icons.reply, textDirection: TextDirection.rtl), title: const Text('Share on my timeline'), onTap: () => Navigator.pop(ctx, 'time')),
     if (open) ListTile(leading: const Icon(Icons.groups_outlined), title: const Text('To a page, group or event'), onTap: () => Navigator.pop(ctx, 'to')),
-    ListTile(leading: const Icon(Icons.link), title: const Text('Copy link'), onTap: () => Navigator.pop(ctx, 'link')),
-  ])));
+    // other apps only show what everyone may see
+    if (open) ...[
+      const Divider(),
+      const Padding(padding: EdgeInsets.fromLTRB(18, 4, 18, 8), child: Align(alignment: Alignment.centerLeft, child: Text('Share to other apps', style: TextStyle(fontWeight: FontWeight.w800)))),
+      ShareTiles('${p['url']}', title: _shareTitle(p), done: () => Navigator.pop(ctx)),
+      const SizedBox(height: 12),
+    ] else
+      ListTile(leading: const Icon(Icons.link), title: const Text('Copy link'), subtitle: const Text('Only those who can see this post can open it'), onTap: () => Navigator.pop(ctx, 'link')),
+  ]))));
   if (!context.mounted || pick == null) return;
   if (pick == 'link') { await Clipboard.setData(ClipboardData(text: '${p['url']}')); if (context.mounted) Native.say(context, 'Link copied'); return; }
   if (pick == 'to') { final ok = await Native.push(FormPage(modal: 'posts/share.php?do=create&post_id=${p['id']}', title: 'Share')); if (ok == true) { p['shares'] = (p['shares'] as int? ?? 0) + 1; changed(); } return; }

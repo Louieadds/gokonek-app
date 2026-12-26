@@ -897,6 +897,11 @@ class _HighlightsState extends State<Highlights> {
     }
   }
 
+  Future<void> _new() async {
+    final ids = await Native.push<List<int>>(const ArchivePage());
+    if (ids != null && ids.isNotEmpty && mounted) { await _create(context, ids); _load(); }
+  }
+
   Future<void> _edit(Json h) async {
     final pick = await showModalBottomSheet<String>(context: context, useRootNavigator: true, showDragHandle: true, builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
       ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Rename'), onTap: () => Navigator.pop(c, 'name')),
@@ -931,15 +936,27 @@ class _HighlightsState extends State<Highlights> {
     final row = SizedBox(
       height: 98,
       child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [
-        if (widget.mine) one(Icon(Icons.add, color: c.primary), 'New', () async {
-          final ids = await Native.push<List<int>>(const ArchivePage());
-          if (ids != null && ids.isNotEmpty && context.mounted) { await _create(context, ids); _load(); }
-        }),
+        if (widget.mine) one(Icon(Icons.add, color: c.primary), 'New', _new),
         for (final h in _l) one(Pic('${h['cover']}', height: 56, parts: 6), '${h['title']}', () => _open(h), widget.mine ? () => _edit(h) : null),
       ]),
     );
     if (!widget.title) return row;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 6), child: Text('Highlights', style: TextStyle(fontWeight: FontWeight.w700))), row]);
+    // on a profile: tall cards
+    Widget tall(Widget pic, String t, VoidCallback f, [VoidCallback? hold]) => Padding(padding: const EdgeInsets.only(right: 8), child: GestureDetector(onTap: f, onLongPress: hold, child: ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox(width: 118, child: Stack(fit: StackFit.expand, children: [
+          pic,
+          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black87]))),
+          Positioned(left: 9, right: 9, bottom: 9, child: Text(t, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700))),
+        ])))));
+    return Container(
+      width: double.infinity, color: c.surface, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.fromLTRB(0, 14, 0, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 10), child: Text('Highlights', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+        SizedBox(height: 186, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.only(left: 16, right: 8), children: [
+          if (widget.mine) tall(ColoredBox(color: Look.blue.withValues(alpha: .85), child: const Center(child: Icon(Icons.add_circle_outline, size: 40, color: Colors.white))), 'New', _new),
+          for (final h in _l) tall(Pic('${h['cover']}', height: 186, parts: 3), '${h['title']}', () => _open(h), widget.mine ? () => _edit(h) : null),
+        ])),
+      ]),
+    );
   }
 }
 

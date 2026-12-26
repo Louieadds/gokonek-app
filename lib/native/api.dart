@@ -532,6 +532,10 @@ class Native {
 
   /// Opens a gokonek.com page (native when there is a screen for it), or another website in the browser.
   static void Function(String url) open = (_) {};
+  /// Opens a link in another app (Facebook, Viber...). False when no app takes it.
+  static Future<bool> Function(String url) launch = (_) async => true;
+  /// The phone's own Share list. False where there is none.
+  static Future<bool> Function(String text) shareText = (_) async => true;
   /// Puts a picture file into the phone's gallery (the app fills it).
   static Future<void> Function(String path) keepPhoto = (_) async {};
   /// Opens a file in the phone's browser, which downloads it.
