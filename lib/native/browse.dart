@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../config.dart';
 import 'api.dart';
+import 'compose.dart';
 import 'form.dart';
 import 'look.dart';
 import 'people.dart';
@@ -9,7 +10,7 @@ import 'widgets.dart';
 
 /// What each page says on top: title, line, colour, icon, words when empty, the site's form to add one.
 const _kinds = <String, (String, String, Color, IconData, String, String, String)>{
-  'watch': ('Watch', 'Explore the latest videos', Color(0xFFB91C1C), Icons.ondemand_video_outlined, 'No videos yet', '', ''),
+  'watch': ('Watch', 'Explore the latest videos', Color(0xFFB91C1C), Icons.ondemand_video_outlined, 'No videos yet', 'Upload video', 'video'),
   'blogs': ('Blogs', 'Explore the latest blogs', Color(0xFF6B4F2A), Icons.article_outlined, 'No blogs yet', 'Write a blog', 'web:/blogs/new'),
   'courses': ('Courses', 'Discover new courses', Color(0xFF7C3AED), Icons.school_outlined, 'No courses yet', 'Post a course', 'posts/course.php?do=create'),
   'offers': ('Offers', 'Discover new offers', Color(0xFFB45309), Icons.local_offer_outlined, 'No offers yet', 'Post an offer', 'posts/offer.php?do=create'),
@@ -51,6 +52,7 @@ class _BrowsePageState extends State<BrowsePage> {
   }
 
   Future<void> _add(String to) async {
+    if (to == 'video') { if (await Native.push<bool>(const ComposePage(video: true)) == true) _again(); return; }
     if (to.startsWith('web:')) return Native.open('${AppConfig.site}${to.substring(4)}');
     if (await Native.push<bool>(FormPage(modal: to)) == true) _again();
   }

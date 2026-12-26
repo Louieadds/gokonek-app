@@ -369,6 +369,20 @@ void main() {
     await t.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('Watch: upload a video', (t) async {
+    small(t);
+    GkApi.sample = sample;
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(false), home: const BrowsePage('watch')));
+    await settle(t);
+    await t.tap(find.text('Upload video').last); await settle(t);
+    expect(find.byType(ComposePage), findsOneWidget);
+    expect(find.text('Choose a video'), findsOneWidget);
+    expect(find.text('Record a video'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('Chat: hold a picture to download it', (t) async {
     small(t);
     GkApi.sample = (a, q) async => a == 'chat' ? {...await sample(a, q), 'messages': [message(1, {'text': 'With a picture', 'image': 'https://gokonek.com/x.jpg'}), message(2)]} : sample(a, q);

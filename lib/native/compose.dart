@@ -38,7 +38,8 @@ class ComposePage extends StatefulWidget {
   final List<String> photos;
   final String text;
   final bool pick; // opens the photos at once
-  const ComposePage({super.key, this.pick = false, this.handle = 'me', this.id = 0, this.where = '', this.photos = const [], this.text = ''});
+  final bool video; // asks for a video at once (Watch)
+  const ComposePage({super.key, this.pick = false, this.video = false, this.handle = 'me', this.id = 0, this.where = '', this.photos = const [], this.text = ''});
   @override
   State<ComposePage> createState() => _ComposePageState();
 }
@@ -69,6 +70,7 @@ class _ComposePageState extends State<ComposePage> {
       if (!mounted) return;
       final p = [for (final x in (s['privacy'] as List? ?? ['public'])) '$x'];
       setState(() { _s = s; _privacy = p.contains(s['privacy_now']) ? '${s['privacy_now']}' : p.first; });
+      if (widget.video) _askVideo();
     }).catchError((_) {});
   }
 
@@ -87,8 +89,20 @@ class _ComposePageState extends State<ComposePage> {
     if (mounted) setState(() { _photos.addAll([for (final x in l) if (x != null) x.path]); if (_photos.length > 30) _photos.length = 30; if (_photos.isNotEmpty) { _video = null; _poll = null; } });
   }
 
-  Future<void> _addVideo(bool reel) async {
-    final x = await ImagePicker().pickVideo(source: ImageSource.gallery, maxDuration: reel && (_s['reel_max'] as int? ?? 0) > 0 ? Duration(seconds: _s['reel_max'] as int) : null);
+  /// From Watch: a video from the phone, a new one, or a Reel.
+  Future<void> _askVideo() async {
+    if (_s['video'] != true && _s['reel'] != true) return Native.say(context, 'Your account cannot upload videos yet.');
+    final v = await showModalBottomSheet<String>(context: context, useRootNavigator: true, showDragHandle: true, builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      if (_s['video'] == true) ListTile(leading: const Icon(Icons.video_library_outlined), title: const Text('Choose a video'), onTap: () => Navigator.pop(c, 'file')),
+      if (_s['video'] == true) ListTile(leading: const Icon(Icons.videocam_outlined), title: const Text('Record a video'), onTap: () => Navigator.pop(c, 'new')),
+      if (_s['reel'] == true) ListTile(leading: const Icon(Icons.slow_motion_video), title: const Text('Upload a Reel'), onTap: () => Navigator.pop(c, 'reel')),
+      const SizedBox(height: 10),
+    ])));
+    if (v != null && mounted) await _addVideo(v == 'reel', camera: v == 'new');
+  }
+
+  Future<void> _addVideo(bool reel, {bool camera = false}) async {
+    final x = await ImagePicker().pickVideo(source: camera ? ImageSource.camera : ImageSource.gallery, maxDuration: reel && (_s['reel_max'] as int? ?? 0) > 0 ? Duration(seconds: _s['reel_max'] as int) : null);
     if (x != null && mounted) setState(() { _video = x.path; _reel = reel; _photos.clear(); _poll = null; });
   }
 
