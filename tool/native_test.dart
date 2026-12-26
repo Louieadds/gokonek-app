@@ -1054,9 +1054,41 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pumpWidget(page(const LessonPage(2)));
     await settle(t);
-    await tap(find.text('Mark as finished'));
-    expect(sent.single['done'], '1');
+    // this lesson ends with a quiz: a wrong answer stays on it, the right ones finish the lesson
+    await tap(find.text('Take the quiz'));
+    await tap(find.text('Patayin ang laptop'));
+    await tap(find.text('Send my answers'));
+    expect(sent, isEmpty); // one is not answered
+    await tap(find.text('Lagare'));
+    await tap(find.text('Send my answers'));
+    expect(sent.single['answers'], '[0,2]');
+    expect(sent.single['v'], 'abc');
+    expect(find.text('Not yet'), findsOneWidget);
+    await tap(find.text('OK'));
+    expect(find.text('Wrong answer'), findsOneWidget);
+    await tap(find.text('Screwdriver'));
+    await tap(find.text('Send my answers'));
+    expect(sent.last['answers'], '[0,1]');
+    await tap(find.text('See the answers'));
+    await tap(find.text('Continue'));
     expect(find.text('Finished'), findsOneWidget);
+    sent.clear();
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(page(const LessonFormPage(post: 803)));
+    await settle(t);
+    await type('Title', 'May quiz');
+    await tap(find.text('Add a question'));
+    await type('Question', '2 + 2?');
+    await type('Choice 1', '3');
+    await type('Choice 3', '4');
+    await tap(find.text('Done'));
+    expect(find.byType(QuestionPage), findsOneWidget); // no right answer yet
+    await tap(find.byTooltip('Choice 3 is right'));
+    await tap(find.text('Done'));
+    expect(find.text('Answer: 4'), findsOneWidget);
+    await tap(find.text('Save'));
+    expect(jsonDecode(sent.single['quiz']!), [{'q': '2 + 2?', 'a': ['3', '4'], 'ok': 1}]);
+    expect(sent.single['quiz_pass'], '70');
     expect(t.takeException(), isNull);
     lessons = CourseSample((_) => long);
     await t.pumpWidget(const SizedBox());
@@ -1304,7 +1336,7 @@ void main() {
     'sign in': SignPage(send: (_, __) async => '{}', ask: () async => extra.wallet.signUp, social: (_) {}, web: () {}, done: () {}),
     'ads': const AdsPage(), 'new ad': const AdFormPage(), 'edit an ad': const AdFormPage(id: 1), 'ad for a post': const AdFormPage(post: '101'), 'ad forms': const LeadsPage(2),
     'ai image': const AiImagePage(), 'my tickets': const TicketsPage(), 'entry pass': const PassPage('r1'), 'order': const OrderPage('K7M2'), 'check-in': const CheckInPage(1), 'live': const LivePage(5), 'live ended': const LivePage(9), 'go live': const GoLivePage(),
-    'courses': const CoursesPage(), 'training centers': const CoursesPage(at: 1), 'my enrollments': const CoursesPage(at: 2), 'my courses': const CoursesPage(at: 3), 'course, finished': const CoursePage(804), 'reviews': const ReviewsPage(800), 'leave a review': const ReviewsPage(804), 'training center': const CenterPage(1), 'training center form': const CenterFormPage(id: 1), 'course alerts': const CourseAlertsPage(), 'pay a course': const CoursePayPage(1), 'check a payment': const CoursePayPage(2), 'course payments': const CoursePaymentsPage(803), 'certificate': const CertificatePage('7KQ2MXW9PA'), 'cancelled certificate': const CertificatePage('OLD'), 'give a certificate': const CertFormPage(2), 'lessons': const LessonsPage(802), 'lessons, teacher': const LessonsPage(803), 'lessons, locked': const LessonsPage(800), 'no lessons': const LessonsPage(801), 'lesson, video': const LessonPage(1), 'lesson': const LessonPage(2), 'lesson, being prepared': const LessonPage(3), 'add a lesson': const LessonFormPage(post: 803), 'edit a lesson': const LessonFormPage(id: 1), 'courses near me': const CoursesPage(filters: {'tab': 'nearby'}), 'course': const CoursePage(800), 'course, enrolled': const CoursePage(802), 'course, mine': const CoursePage(803), 'enroll': const EnrollPage(800), 'post a course': const CourseFormPage(), 'edit a course': const CourseFormPage(id: 803), 'enrollees': const EnrolleesPage(803),
+    'courses': const CoursesPage(), 'training centers': const CoursesPage(at: 1), 'my enrollments': const CoursesPage(at: 2), 'my courses': const CoursesPage(at: 3), 'course, finished': const CoursePage(804), 'reviews': const ReviewsPage(800), 'leave a review': const ReviewsPage(804), 'training center': const CenterPage(1), 'training center form': const CenterFormPage(id: 1), 'course alerts': const CourseAlertsPage(), 'pay a course': const CoursePayPage(1), 'check a payment': const CoursePayPage(2), 'course payments': const CoursePaymentsPage(803), 'certificate': const CertificatePage('7KQ2MXW9PA'), 'cancelled certificate': const CertificatePage('OLD'), 'give a certificate': const CertFormPage(2), 'lessons': const LessonsPage(802), 'lessons, teacher': const LessonsPage(803), 'lessons, locked': const LessonsPage(800), 'no lessons': const LessonsPage(801), 'lesson, video': const LessonPage(1), 'lesson': const LessonPage(2), 'lesson, being prepared': const LessonPage(3), 'add a lesson': const LessonFormPage(post: 803), 'quiz': QuizPage(2, long, lessons.quiz()), 'quiz, teacher': QuizPage(3, long, lessons.quiz(teacher: true)), 'quiz question': const QuestionPage({'q': 'Ano?', 'a': ['Oo', 'Hindi'], 'ok': 1}), 'edit a lesson': const LessonFormPage(id: 1), 'courses near me': const CoursesPage(filters: {'tab': 'nearby'}), 'course': const CoursePage(800), 'course, enrolled': const CoursePage(802), 'course, mine': const CoursePage(803), 'enroll': const EnrollPage(800), 'post a course': const CourseFormPage(), 'edit a course': const CourseFormPage(id: 803), 'enrollees': const EnrolleesPage(803),
     'gomatch': const MatchPage(), 'gomatch likes': const MatchPage(at: 1), 'gomatch matches': const MatchPage(at: 2), 'gomatch messages': const MatchPage(at: 3), 'gomatch chat': const MatchChatPage(7), 'gomatch profile': const MatchProfilePage(), 'gomatch safety': const MatchSafetyPage(), 'gomatch person': PersonPage(RoomSample((_) => '', (_) => long).people.first, reasons: const {'x': 'y'}),
     'calendar plan': const CalendarPage(), 'budget': const BudgetPage(), 'resume': const ResumePage(), 'portfolio': const ResumePage(at: 1),
     'rooms': const RoomsPage(), 'room': const RoomPage(61), 'channel': const RoomPage(63), 'room info': RoomInfoPage(61, RoomSample((_) => '', (_) => long).room({'do': 'get_chat'})), 'live map': const LiveMapPage(),
