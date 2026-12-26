@@ -218,13 +218,21 @@ class GkApi {
   static Future<Json> importInfo() => read(_market, {'import': '1'});
 
   /// A post from somewhere else as answers for the Marketplace form. The screenshots are only read, not kept.
-  static Future<Json> importListing(String text, List<String> shots) async {
-    if (sample != null) return sample!('post', {'path': _market, 'do': 'import', 'text': text});
+  static Future<Json> importListing(String text, List<String> shots) => _marketPost({'do': 'import', 'mine': '1', 'text': text}, shots);
+
+  /// Import Many: which products are in these screenshots or this text, one of them read into a draft, the seller's drafts, and one draft deleted.
+  static Future<Json> importSplit(String text, List<String> shots) => _marketPost({'do': 'many_split', 'mine': '1', 'text': text}, shots);
+  static Future<Json> importDraft(String text) => _marketPost({'do': 'import', 'draft': '1', 'mine': '1', 'text': text});
+  static Future<List<Json>> drafts() async => [for (final x in ((await read(_market, {'drafts': '1'}))['list'] as List? ?? []).whereType<Map>()) Map<String, dynamic>.from(x)];
+  static Future<void> draftOff(int id) async => _marketPost({'do': 'draft_off', 'id': '$id'});
+
+  static Future<Json> _marketPost(Map<String, String> fields, [List<String> shots = const []]) async {
+    if (sample != null) return sample!('post', {'path': _market, ...fields});
     final r = http.MultipartRequest('POST', Uri.parse('${AppConfig.site}$_market'))
       ..headers['X-GKM'] = '1'
-      ..fields.addAll({'do': 'import', 'mine': '1', 'text': text});
+      ..fields.addAll(fields);
     for (final p in shots) { r.files.add(await http.MultipartFile.fromPath('shots[]', p, filename: 'shot.jpg')); }
-    final a = await _send(r, seconds: 100), j = _decode(a);
+    final a = await _send(r, seconds: 130), j = _decode(a);
     if (j is! Map) throw const GkError('It did not work this time. Please try again.');
     return Map<String, dynamic>.from(j);
   }

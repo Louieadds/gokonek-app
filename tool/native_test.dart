@@ -29,6 +29,7 @@ import 'package:gokonek_app/native/explore.dart';
 import 'package:gokonek_app/native/extras.dart';
 import 'package:gokonek_app/native/form.dart';
 import 'package:gokonek_app/native/import.dart';
+import 'package:gokonek_app/native/many.dart';
 import 'package:gokonek_app/native/more.dart';
 import 'package:gokonek_app/native/site.dart';
 import 'package:gokonek_app/native/keep.dart';
@@ -426,7 +427,7 @@ void main() {
     await tap(find.text('Fill in my form'));
     await look(find.text('Your form is filled in.'));
     expect(find.textContaining('please fill in: Price'), findsOneWidget);
-    expect(find.textContaining('Import the others'), findsOneWidget);
+    expect(find.textContaining('use Import Many'), findsOneWidget);
     expect(t.takeException(), isNull);
     Finder field(String label) => find.ancestor(of: find.textContaining(label), matching: find.byType(TextField));
     await look(field('Price'));
@@ -437,6 +438,61 @@ void main() {
     expect([p['name'], p['price'], p['status'], p['quantity'], p['category']], ['Acer Aspire 5', '18500', 'old', '1', '2']);
     expect(p['custom_fields_json'], contains('Pick up; Bus'));
     expect(p['message'], allOf(startsWith('Makinis pa'), contains('#Acer'), contains('#Tagaytay'), contains('#ForSalePH')));
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Marketplace: Import Many, from text to drafts to a published product', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    var tries = 0;
+    Json draft(int id, String name, {Object? price}) => {'id': id, 'name': name, 'price': price, 'status': 'old', 'quantity': 0, 'location': 'Silang', 'text': 'Walang sira', 'cat': 2, 'cat_name': 'Laptops', 'specs': {'Brand': 'Acer', 'Delivery': 'Pick up'}, 'else': null, 'photos': []};
+    GkApi.sample = (a, q) async {
+      if (a == 'read' && q['drafts'] == '1') return {'list': [{'id': 9, 'name': 'Toyota Vios', 'price': 380000, 'cat': 0, 'cat_name': '', 'location': '', 'text': '', 'else': {'n': 'GoAuto', 'u': 'https://gokonek.com/goauto', 't': 'Vehicles and parts'}}]};
+      if (a != 'post') return sample(a, q);
+      sent.add(q);
+      if (q['do'] == 'many_split') return {'ok': 1, 'left': 2, 'cut': 1, 'items': [{'title': 'A', 'text': 'Acer 18,500'}, {'title': 'B', 'text': 'Broken'}]};
+      if (q['do'] == 'import') return q['text'] == 'Broken' && tries++ == 0 ? {'message': 'no'} : {'ok': 1, 'left': 1, 'draft': q['text'] == 'Broken' ? draft(11, 'Drill') : draft(10, 'Acer Aspire 5', price: 18500)};
+      if (q['do'] == 'draft_off') return {'ok': 1};
+      return sample(a, q);
+    };
+    Future<void> look(Finder f) async {
+      final l = find.byType(ListView).last;
+      if (f.evaluate().isEmpty) { await t.drag(l, const Offset(0, 4000)); await settle(t); }
+      for (var i = 0; i < 30 && f.evaluate().isEmpty; i++) { await t.drag(l, const Offset(0, -200)); await settle(t); }
+      await t.ensureVisible(f.first);
+      await settle(t);
+    }
+    Future<void> tap(Finder f) async { await look(f); await t.tap(f.first); await settle(t); }
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Navigator(key: Native.nav, onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => const ManyPage()))));
+    await settle(t);
+    await tap(find.text('Tagalog'));
+    expect(find.textContaining('Maglagay ng mga screenshot'), findsOneWidget);
+    await tap(find.text('Find my products'));
+    await look(find.textContaining('Add screenshots, or paste'));
+    await look(find.byType(TextField));
+    await t.enterText(find.byType(TextField), 'Acer 18,500 at Broken');
+    await tap(find.byType(Checkbox));
+    await tap(find.text('Find my products'));
+    await look(find.textContaining('1 draft is ready below'));
+    expect(find.textContaining('1 more was left out'), findsOneWidget);
+    await tap(find.text('Try again'));
+    await look(find.text('My drafts (3)'));
+    await look(find.text('Drill'));
+    expect(find.textContaining('No price yet'), findsOneWidget);
+    await look(find.text('Open GoAuto'));
+    await look(find.text('Acer Aspire 5'));
+    expect(find.textContaining('₱18,500'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    final card = find.ancestor(of: find.text('Acer Aspire 5'), matching: find.byType(Card)).first;
+    await tap(find.descendant(of: card, matching: find.text('Add photos and publish')));
+    await look(find.text('Your form is filled in.'));
+    sent.clear();
+    await tap(find.text('Publish'));
+    final p = jsonDecode(sent.first['product']!) as Map;
+    expect([p['name'], p['price'], p['category']], ['Acer Aspire 5', '18500', '2']);
+    expect(sent.any((q) => q['do'] == 'draft_off' && q['id'] == '10'), isTrue);
+    await look(find.text('My drafts (2)')); // back to the other drafts
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
   });
@@ -978,7 +1034,7 @@ void main() {
     'calendar plan': const CalendarPage(), 'budget': const BudgetPage(), 'resume': const ResumePage(), 'portfolio': const ResumePage(at: 1),
     'rooms': const RoomsPage(), 'room': const RoomPage(61), 'channel': const RoomPage(63), 'room info': RoomInfoPage(61, RoomSample((_) => '', (_) => long).room({'do': 'get_chat'})), 'live map': const LiveMapPage(),
     'post': const PostPage(id: 1), 'product': const PostPage(id: 7), 'profile': const ProfilePage(id: 9), 'chat': const ChatPage(chat: 1, to: 9, name: 'Ana'),
-    'site page': const SitePage('/goauto/listing/1'), 'pop-up form': const FormPage(modal: 'modules/add.php?type=group'), 'write a post': const ComposePage(), 'my day': const StoryCompose(), 'sell': const SellPage(), 'import a listing': const ImportPage(left: 5), 'no imports left': const ImportPage(left: 0),
+    'site page': const SitePage('/goauto/listing/1'), 'pop-up form': const FormPage(modal: 'modules/add.php?type=group'), 'write a post': const ComposePage(), 'my day': const StoryCompose(), 'sell': const SellPage(), 'import many': const ManyPage(), 'import a listing': const ImportPage(left: 5), 'no imports left': const ImportPage(left: 0),
     'saved': postsPage('saved'), 'people': const PeoplePage(), 'requests': const PeoplePage(at: 1), 'pages': const SpacesPage('pages'), 'joined': const SpacesPage('groups', at: 1), 'events': const EventsPage(), 'calendar': const EventsPage(at: 1), 'my events': const EventsPage(at: 2), 'event': const EventPage(1), 'going': const EventPage(2), 'tickets': const EventPage(3), 'watch': const BrowsePage('watch'), 'jobs': const JobsPage(), 'companies': const JobsPage(at: 1), 'my applications': const JobsPage(at: 2), 'my job posts': const JobsPage(at: 3), 'job': const JobPage(700), 'job, applied': const JobPage(702), 'job, mine': const JobPage(703), 'apply': const ApplyPage(700), 'post a job': const JobFormPage(), 'edit a job': const JobFormPage(id: 703), 'applicants': const ApplicantsPage(703), 'company': const CompanyPage(1), 'company form': const CompanyFormPage(id: 1), 'job alerts': const JobAlertsPage(), 'blogs': const BrowsePage('blogs'), 'games': const GamesPage(), 'ai': const AiPage(), 'notes': const NotesPage(), 'tasks': const NotesPage(at: 1), 'reminders': const NotesPage(at: 2), 'note': const NotePage(1), 'rich note': const NotePage(2), 'my day hub': MyDayPage(Paged('home')..start()), 'friends': friendsPage(9, long), 'groups': const SpacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'group requests': const GroupRequestsPage('x'), 'group rules': const GroupRulesPage('x'), 'group members': const GroupMembersPage('x'), 'decline': const Scaffold(body: DeclineSheet(long, [long, long])), 'photos': const PhotosPage(9),
     'my day viewer': StoryPage(days(), 0, plus: plus), 'music': const MusicPage(), 'close friends': const CloseFriendsPage(), 'scheduled': const ScheduledDayPage(), 'archive': const ArchivePage(), 'who': const WhoPage('post', 1), 'pick people': const PickPeople(title: long, button: 'Next'),
     'notifications': const NotifsPage(), 'market': const MarketPage(), 'explore': const ExplorePage(), 'hearts': HeartsPage(Kept.hearts, long), 'module': ModulePage('goauto', modules.first),

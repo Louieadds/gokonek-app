@@ -204,7 +204,7 @@ class _MarketPageState extends State<MarketPage> {
         backgroundColor: pageGrey(context),
         appBar: AppBar(title: const Text('Marketplace'), actions: [
           IconButton(tooltip: 'Saved listings', icon: const Icon(Icons.favorite_border), onPressed: () => Native.push(HeartsPage(Kept.hearts, 'Saved listings'))),
-          PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => Native.open('${AppConfig.site}$v'), itemBuilder: (_) => const [PopupMenuItem(value: '/market?mine=1', child: Text('Seller Dashboard')), PopupMenuItem(value: '/my/products', child: Text('My products'))]),
+          PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => Native.open('${AppConfig.site}$v'), itemBuilder: (_) => const [PopupMenuItem(value: '/market?mine=1', child: Text('Seller Dashboard')), PopupMenuItem(value: '/market?many=1', child: Text('Import Many')), PopupMenuItem(value: '/my/products', child: Text('My products'))]),
         ]),
         floatingActionButton: FloatingActionButton.extended(onPressed: () => Native.push(const SellPage()), icon: const Icon(Icons.add), label: const Text('Sell')),
         body: PagedList(

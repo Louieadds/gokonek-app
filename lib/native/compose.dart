@@ -9,6 +9,7 @@ import 'day.dart' show dayTime, pickTime;
 import 'extras.dart';
 import 'form.dart';
 import 'import.dart';
+import 'many.dart';
 import 'post.dart';
 import 'widgets.dart';
 
@@ -229,7 +230,8 @@ class _ComposePageState extends State<ComposePage> {
 
 /// Sell something in the Marketplace. The category decides which details are asked, like on the website.
 class SellPage extends StatefulWidget {
-  const SellPage({super.key});
+  final Json? draft; // from Import Many
+  const SellPage({super.key, this.draft});
   @override
   State<SellPage> createState() => _SellPageState();
 }
@@ -273,15 +275,20 @@ class _SellPageState extends State<SellPage> {
       final i = await GkApi.importInfo();
       if (mounted && i['on'] == true) setState(() => _left = i['left'] as int? ?? 0);
     } catch (_) {} // the form works without it
+    if (widget.draft != null && _cat == 0 && _note == null && mounted) await _fill(widget.draft!);
   }
 
   Future<void> _import() async {
     final d = await Native.push<Json>(ImportPage(left: _left));
     if (d == null || !mounted) return;
+    if (_left > 0) _left--;
+    await _fill(d);
+  }
+
+  Future<void> _fill(Json d) async {
     String v(String k) => '${d[k] ?? ''}'.trim();
     final set = {'name': v('name'), 'price': v('price'), 'quantity': d['quantity'] is int && (d['quantity'] as int) > 0 ? v('quantity') : '1', 'status': v('status'), 'location': v('location'), 'message': v('text')};
     setState(() {
-      if (_left > 0) _left--;
       for (final f in _main) { f['v'] = set[f['n']]; f.remove('bad'); }
       _cat = 0; _guide = {}; _specs = []; _note = null; _round++;
     });
@@ -294,7 +301,7 @@ class _SellPageState extends State<SellPage> {
     setState(() {
       if (tags.isNotEmpty) m['v'] = '${m['v']}\n\n$tags'.trim();
       _note = [
-        if (d['several'] == true) 'This post has several products. Only the first one was filled in. Import the others one by one.',
+        if (d['several'] == true) 'This post has several products. Only the first one was filled in. For the others, use Import Many.',
         if (need.isNotEmpty) 'Not in your post, please fill in: ${need.join(', ')}.',
         if (urls.isEmpty && _photos.isEmpty) 'Add your photos.',
         'Check everything before you publish.',
@@ -375,6 +382,7 @@ class _SellPageState extends State<SellPage> {
       Native.say(context, 'Your product is posted');
       final id = int.tryParse(RegExp(r'/posts/(\d+)').firstMatch('${a['go'] ?? ''}')?.group(1) ?? '');
       Navigator.of(context).pop(true);
+      if (widget.draft?['id'] is int) { GkApi.draftOff(widget.draft!['id'] as int).catchError((_) {}); return; } // back to the other drafts
       if (id != null) Native.push(PostPage(id: id));
       return;
     } catch (e) {
@@ -400,6 +408,7 @@ class _SellPageState extends State<SellPage> {
                     clipBehavior: Clip.antiAlias,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       ListTile(leading: Icon(Icons.auto_fix_high, color: c.primary), title: const Text('Import Listing', style: TextStyle(fontWeight: FontWeight.w700)), subtitle: const Text('Already posted it on Facebook, Carousell or your website? Copy it here.'), trailing: const Icon(Icons.chevron_right), onTap: _import),
+                      if (widget.draft == null) ListTile(leading: Icon(Icons.library_add_outlined, color: c.primary), title: const Text('Import Many', style: TextStyle(fontWeight: FontWeight.w700)), subtitle: const Text('Turn screenshots or a long text into many drafts.'), trailing: const Icon(Icons.chevron_right), onTap: () => Native.push(const ManyPage())),
                       if (_note != null)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),

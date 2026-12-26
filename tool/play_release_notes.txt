@@ -1,1 +1,2 @@
-New: a faster GoKonek. Home, Reels, Messages, My Day, Groups, Pages, Marketplace, GoEvents, Group Chat, Live Map, GoCalendar, GoBudget, Jobs, Courses, Live, tickets and group voice and video rooms open right inside the app. Create and manage your ads in the app. Import a listing from a link, text or screenshots. New, tidier Menu. Group admins can approve requests, manage members and edit rules. Courses have alerts, reviews, payment receipts and certificates.
+New: Import Many in the Marketplace. Add screenshots of your products, or paste one long text, and each product becomes a draft. Then add photos, check and publish them one by one.
+Also: Import Listing fills in the form from one post, and you now have 500 imports every month.

@@ -16,6 +16,7 @@ import 'home.dart';
 import 'jobs.dart';
 import 'keep.dart';
 import 'lists.dart';
+import 'many.dart';
 import 'live.dart';
 import 'livemap.dart';
 import 'match.dart';
@@ -252,6 +253,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
       if (one && !q.containsKey('report') && !q.containsKey('leads')) w = AdsPage(at: q['status'] ?? '');
     }
     if (a == 'market' && s.length == 2 && s[1] == 'new') w = const SellPage();
+    if (a == 'market' && one && q['many'] == '1') w = const ManyPage();
     if (a == 'games' && s.length > 1 && (s[1] == 'played' || s[1] == 'genre')) w = const GamesPage();
     if (a == 'my' && s.length == 2 && s[1] == 'jobs') w = const JobsPage(at: 3);
     if (a == 'goevents' && s.length >= 2) {

@@ -126,7 +126,7 @@ class _ImportPageState extends State<ImportPage> {
             child: Padding(padding: const EdgeInsets.all(12), child: _busy ? const Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4)), SizedBox(width: 12), Flexible(child: Text('Reading your post...'))]) : const Text('Fill in my form')),
           ),
           const SizedBox(height: 8),
-          Text(_left < 1 ? 'No imports left today' : '$_left ${_left == 1 ? 'import' : 'imports'} left today', textAlign: TextAlign.center, style: soft),
+          Text(_left < 1 ? 'No imports left this month' : '$_left ${_left == 1 ? 'import' : 'imports'} left this month', textAlign: TextAlign.center, style: soft),
         ]),
       ),
     );
