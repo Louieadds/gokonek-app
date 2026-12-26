@@ -8,6 +8,7 @@ import 'api.dart';
 import 'day.dart' show dayTime, pickTime;
 import 'extras.dart';
 import 'form.dart';
+import 'import.dart';
 import 'post.dart';
 import 'widgets.dart';
 
@@ -240,7 +241,8 @@ class _SellPageState extends State<SellPage> {
   bool _busy = false;
   final List<String> _photos = [];
   List<Json> _specs = [];
-  int _round = 0;
+  int _round = 0, _left = -1; // imports left today, -1 = no import for this member
+  List<String>? _note; // what to do after an import
   late final List<Json> _main = [
     {'n': 'name', 'type': 'text', 'label': 'What are you selling?', 'req': true, 'max': 120, 'v': ''},
     {'n': 'price', 'type': 'number', 'label': 'Price (₱)', 'req': true, 'v': ''},
@@ -265,7 +267,58 @@ class _SellPageState extends State<SellPage> {
       setState(() => _s = s);
     } catch (_) {
       if (mounted) setState(() => _error = 'No connection. Tap to try again');
+      return;
     }
+    try {
+      final i = await GkApi.importInfo();
+      if (mounted && i['on'] == true) setState(() => _left = i['left'] as int? ?? 0);
+    } catch (_) {} // the form works without it
+  }
+
+  Future<void> _import() async {
+    final d = await Native.push<Json>(ImportPage(left: _left));
+    if (d == null || !mounted) return;
+    String v(String k) => '${d[k] ?? ''}'.trim();
+    final set = {'name': v('name'), 'price': v('price'), 'quantity': d['quantity'] is int && (d['quantity'] as int) > 0 ? v('quantity') : '1', 'status': v('status'), 'location': v('location'), 'message': v('text')};
+    setState(() {
+      if (_left > 0) _left--;
+      for (final f in _main) { f['v'] = set[f['n']]; f.remove('bad'); }
+      _cat = 0; _guide = {}; _specs = []; _note = null; _round++;
+    });
+    final cat = d['cat'] is int ? d['cat'] as int : 0, specs = d['specs'] is Map ? d['specs'] as Map : const {};
+    if (cat > 0) await _setCat(cat, specs);
+    if (!mounted) return;
+    final tags = _tags(specs), m = _main.firstWhere((f) => f['n'] == 'message');
+    final need = [if (_cat == 0) 'Category', for (final f in [..._main, ..._specs]) if (f['req'] == true && (f['n'] != 'status' || _guide['cond'] != false) && (f['v'] is List ? (f['v'] as List).isEmpty : '${f['v']}'.trim().isEmpty)) '${f['label']}'];
+    final urls = [for (final u in (d['photos'] as List? ?? [])) '$u'];
+    setState(() {
+      if (tags.isNotEmpty) m['v'] = '${m['v']}\n\n$tags'.trim();
+      _note = [
+        if (d['several'] == true) 'This post has several products. Only the first one was filled in. Import the others one by one.',
+        if (need.isNotEmpty) 'Not in your post, please fill in: ${need.join(', ')}.',
+        if (urls.isEmpty && _photos.isEmpty) 'Add your photos.',
+        'Check everything before you publish.',
+      ];
+      _round++;
+    });
+    var got = 0;
+    for (final u in urls) {
+      final p = await GkApi.importPhoto(u);
+      if (!mounted) return;
+      if (p != null && _photos.length < (_s['max_photos'] as int? ?? 10)) { got++; setState(() => _photos.add(p)); }
+    }
+    if (urls.isNotEmpty && got == 0) setState(() => _note = ['The photos could not be copied from the link. Please add them yourself.', ...?_note]);
+  }
+
+  /// A few hashtags so buyers can find it, like the website's own form: the product, its category, the town.
+  String _tags(Map specs) {
+    final o = <String>[];
+    void add(String s) { final t = s.replaceAll(RegExp(r'\(.*?\)'), ' ').split(RegExp(r'[^A-Za-z0-9]+')).where((w) => w.isNotEmpty).take(3).map((w) => w[0].toUpperCase() + w.substring(1)).join(); if (t.length > 2 && t.length <= 28 && !RegExp(r'^\d+$').hasMatch(t) && !o.any((x) => x.toLowerCase() == t.toLowerCase())) o.add(t); }
+    for (final e in specs.entries) { if (o.length < 3 && RegExp(r'item|brand|species|variety|plant name|animal|product|crop|food name|tool|machine', caseSensitive: false).hasMatch('${e.key}') && !RegExp('^(no brand|none|other)', caseSensitive: false).hasMatch('${e.value}')) add('${e.value}'); }
+    if (_cat > 0) add('${_cats.where((x) => x['id'] == _cat).firstOrNull?['name'] ?? ''}'.split(RegExp(r' & |, ')).first);
+    add('${_main.firstWhere((f) => f['n'] == 'location')['v']}'.split(',').first.replaceAll(RegExp(r'\b(city|municipality|of)\b', caseSensitive: false), ' '));
+    add('ForSalePH');
+    return o.map((t) => '#$t').join(' ');
   }
 
   List<Json> get _cats => [for (final x in (_s['cats'] as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -274,6 +327,11 @@ class _SellPageState extends State<SellPage> {
   Future<void> _pickCat() async {
     final id = await Native.push<int>(_CategoryPage(_cats));
     if (id == null || !mounted) return;
+    await _setCat(id);
+  }
+
+  /// The category decides the questions. [answers] (label: answer) come from an import.
+  Future<void> _setCat(int id, [Map answers = const {}]) async {
     setState(() { _cat = id; _guide = {}; _specs = []; });
     try {
       final g = await GkApi.get('guide', {'cat': '$id'});
@@ -281,6 +339,17 @@ class _SellPageState extends State<SellPage> {
       setState(() {
         _guide = g;
         _specs = [for (final f in (g['fields'] as List? ?? []).whereType<Map>()) {'n': f['k'], 'label': f['label'], 'req': f['req'], 'unit': '${f['unit']}'.isEmpty ? null : f['unit'], 'help': '${f['hint']}'.isEmpty ? null : f['hint'], 'type': switch (f['type']) { 'select' || 'suggest' => 'suggest', 'multi' => 'many', 'number' => 'number', _ => 'text' }, 'v': f['type'] == 'multi' ? <dynamic>[] : '', 'opts': [for (final o in (f['opts'] as List? ?? [])) ['$o', '$o']]}];
+        for (final f in _specs) {
+          final a = '${answers[f['label']] ?? ''}'.trim();
+          if (a.isEmpty) continue;
+          if (f['type'] == 'many') {
+            final l = a.split('; ');
+            f['v'] = <dynamic>[...l];
+            for (final x in l) { if (!(f['opts'] as List).any((o) => (o as List)[0] == x)) (f['opts'] as List).add([x, x]); }
+          } else {
+            f['v'] = f['type'] == 'number' ? a.replaceAll(RegExp(r'[^0-9.]'), '') : a;
+          }
+        }
       });
     } catch (e) {
       if (mounted) Native.say(context, e);
@@ -325,6 +394,22 @@ class _SellPageState extends State<SellPage> {
               absorbing: _busy,
               child: ListView(padding: const EdgeInsets.all(16), children: [
                 if ('${_s['fee'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Posting a product costs ₱${_s['fee']} from your wallet.', style: TextStyle(color: c.error, fontWeight: FontWeight.w600))),
+                if (_left >= 0)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      ListTile(leading: Icon(Icons.auto_fix_high, color: c.primary), title: const Text('Import Listing', style: TextStyle(fontWeight: FontWeight.w700)), subtitle: const Text('Already posted it on Facebook, Carousell or your website? Copy it here.'), trailing: const Icon(Icons.chevron_right), onTap: _import),
+                      if (_note != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Row(children: [Icon(Icons.check_circle, size: 18, color: c.primary), const SizedBox(width: 8), const Expanded(child: Text('Your form is filled in.', style: TextStyle(fontWeight: FontWeight.w700)))]),
+                            for (final n in _note!) Padding(padding: const EdgeInsets.only(top: 4), child: Text(n)),
+                          ]),
+                        ),
+                    ]),
+                  ),
                 SizedBox(
                   height: 104,
                   child: ListView(scrollDirection: Axis.horizontal, children: [

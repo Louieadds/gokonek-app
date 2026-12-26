@@ -211,6 +211,38 @@ class GkApi {
     return Map<String, dynamic>.from(j);
   }
 
+  static const _market = '/content/plugins/gk-market/ajax.php';
+
+  /// Whether this member may import a listing, and how many are left today.
+  static Future<Json> importInfo() => read(_market, {'import': '1'});
+
+  /// A post from somewhere else as answers for the Marketplace form. The screenshots are only read, not kept.
+  static Future<Json> importListing(String text, List<String> shots) async {
+    if (sample != null) return sample!('post', {'path': _market, 'do': 'import', 'text': text});
+    final r = http.MultipartRequest('POST', Uri.parse('${AppConfig.site}$_market'))
+      ..headers['X-GKM'] = '1'
+      ..fields.addAll({'do': 'import', 'mine': '1', 'text': text});
+    for (final p in shots) { r.files.add(await http.MultipartFile.fromPath('shots[]', p, filename: 'shot.jpg')); }
+    final a = await _send(r, seconds: 100), j = _decode(a);
+    if (j is! Map) throw const GkError('It did not work this time. Please try again.');
+    return Map<String, dynamic>.from(j);
+  }
+
+  /// A photo of an imported link, saved on the phone until the product is posted. Null when it cannot be copied.
+  static Future<String?> importPhoto(String url) async {
+    final u = Uri.tryParse(url);
+    if (sample != null || u == null || u.scheme != 'https' || u.host != Uri.parse(AppConfig.site).host || u.path != _market) return null;
+    try {
+      final a = await _send(http.Request('GET', u), seconds: 40), type = a.headers['content-type'] ?? '';
+      if (a.statusCode != 200 || !type.startsWith('image/')) return null;
+      final f = File('${Directory.systemTemp.path}/import_${DateTime.now().microsecondsSinceEpoch}.${type.contains('png') ? 'png' : type.contains('webp') ? 'webp' : 'jpg'}');
+      await f.writeAsBytes(a.bodyBytes);
+      return f.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Sent with pictures that only signed-in members may open (GoMatch). They are never kept on the phone.
   static Map<String, String> pass = {};
   static Future<void> passes() async {
