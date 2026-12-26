@@ -296,11 +296,11 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
                       : CachedNetworkImage(imageUrl: src, fit: BoxFit.contain, placeholder: (_, __) => const Center(child: CircularProgressIndicator(color: Colors.white)), errorWidget: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white))),
                 ),
                 Positioned(
-                  left: 16, right: 16, bottom: 14,
-                  child: Column(children: [
+                  left: 16, right: 16, top: 66, bottom: 14, // below the name; more than fits scrolls
+                  child: Align(alignment: Alignment.bottomCenter, child: SingleChildScrollView(reverse: true, child: SizedBox(width: double.infinity, child: Column(mainAxisSize: MainAxisSize.min, children: [
                     ..._stickers(x),
                     if (text.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(text, textAlign: TextAlign.center, maxLines: 8, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 17, shadows: shade))),
-                  ]),
+                  ])))),
                 ),
                 // last, so a long text never covers the name and the buttons
                 Positioned(

@@ -221,9 +221,13 @@ void main() {
     await settle(t);
     await t.tap(find.byTooltip('React 🔥'));
     await settle(t);
+    await t.ensureVisible(find.widgetWithText(FilledButton, 'No'));
+    await settle(t);
     await t.tap(find.widgetWithText(FilledButton, 'No'));
     await settle(t);
     expect(find.text('60%'), findsOneWidget);
+    await t.ensureVisible(find.text('Type your answer…'));
+    await settle(t);
     await t.tap(find.text('Type your answer…'));
     await settle(t);
     await t.enterText(find.byType(TextField).last, 'Yes');
