@@ -176,7 +176,5 @@ for name in ('build.gradle.kts', 'build.gradle'):
         f.write_text(f.read_text() + '\nsubprojects {\n    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }\n}\n')
         print('patched', f)
 
-# The ticket scanner takes its reader from Google Play services, so the download stays small.
-gp = root.parent / 'gradle.properties'
-if gp.exists() and 'mobile_scanner' not in gp.read_text():
-    gp.write_text(gp.read_text().rstrip('\n') + '\ndev.steenbakker.mobile_scanner.useUnbundled=true\n')
+# The ticket scanner keeps its reader inside the app (about 2 MB): with the one from Google Play services the first scan
+# has to wait for a download, which is no good at the door of an event.
