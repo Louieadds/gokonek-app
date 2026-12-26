@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:gal/gal.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -153,6 +154,7 @@ class _ShellState extends State<Shell> {
     _ringEvents();
     Native.open = _openFromNative;
     Native.openWeb = (u) => _openFromNative(u, web: true);
+    Native.keepPhoto = (p) => Gal.putImage(p, album: 'GoKonek');
     Native.outside = (u) { final p = Uri.tryParse(u); if (p != null && p.scheme == 'https') _external(p); };
     // PayPal has to come back to the same sign-in, or the wallet is not credited: it stays inside the app
     Native.pay = (u) { final p = Uri.tryParse(u); if (p == null) return; if (_inside(p) || _payHost(p)) { _open(u, web: true); } else { _external(p); } };

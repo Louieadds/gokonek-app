@@ -15,6 +15,7 @@ import 'look.dart';
 import 'place.dart';
 import 'post.dart';
 import 'profile.dart';
+import 'save.dart';
 import 'video.dart';
 import 'wallet.dart' show fileSize;
 import 'widgets.dart';
@@ -523,7 +524,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   child: _Words(text, TextStyle(fontSize: 15.5, height: 1.3, color: me ? Colors.white : c.onSurface)),
                 ),
               ),
-            if (place != null) card(Icons.location_on, me ? 'My location' : 'Shared location', failed != null ? 'Tap to try again' : 'Open in Maps', () => failed != null ? _send(again: m) : Native.open(place)),
+            if (place != null) card(Icons.location_on, me ? 'My location' : 'Shared location', failed != null ? 'Tap to try again' : me ? 'Open in Maps' : 'Tap to go there', () { if (failed != null) { _send(again: m); } else if (me) { Native.open(place); } else { final p = place.split('q=').last.split(','); headTo(context, '${m['name'] ?? _chat['name'] ?? ''}', num.parse(p[0]), num.parse(p[1])); } }),
             if (file != null) card(Icons.insert_drive_file_outlined, '${file['name']}', '${fileSize(file['size'] as num? ?? 0)} • Tap to open', () => Native.outside('${file['url']}'))
             else if (sending && doc != null) card(Icons.insert_drive_file_outlined, doc.name, failed != null ? 'Tap to try again' : 'Sending…', failed != null ? () => _send(again: m) : null),
             if (sending && m['record'] != null) TextButton.icon(onPressed: failed != null ? () => _send(again: m) : null, icon: const Icon(Icons.mic), label: Text(failed != null ? 'Voice message' : 'Sending voice message…')),

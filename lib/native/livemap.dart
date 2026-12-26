@@ -118,6 +118,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
     if (_ready) _map.move(_at(x), math.max(_map.camera.zoom, 13));
     showModalBottomSheet<void>(context: context, useRootNavigator: true, showDragHandle: true, isScrollControlled: true, builder: (c) => StatefulBuilder(builder: (c, set) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
       ListTile(leading: Avatar(pic, 24), title: NameLine(x), subtitle: Text(mine ? 'This is you · ${_ago(x)}' : [_far(x), _ago(x)].where((s) => s.isNotEmpty).join(' · '))),
+      if (!mine && _j['directions'] == true) ListTile(leading: const Icon(Icons.near_me), title: Text('Heading to $name’s location'), trailing: FilledButton(onPressed: () { Navigator.pop(c); Native.outside('https://www.google.com/maps/dir/?api=1&destination=${x['latitude']},${x['longitude']}'); }, child: const Text('Continue'))),
       if (!mine) Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 4), child: Row(children: [
         Expanded(child: FilledButton(onPressed: () { Navigator.pop(c); Native.push(ProfilePage(id: id)); }, child: const Text('Profile'))),
         const SizedBox(width: 8),
@@ -125,7 +126,6 @@ class _LiveMapPageState extends State<LiveMapPage> {
       ])),
       if (x['can_chat'] == true) ListTile(leading: const Icon(Icons.chat_bubble_outline), title: const Text('Message'), onTap: () { Navigator.pop(c); Native.push(ChatPage(to: id, name: name, avatar: pic)); }),
       if (x['can_chat'] == true) ListTile(leading: const Icon(Icons.call_outlined), title: const Text('Call'), onTap: () { Navigator.pop(c); Native.call(id, name, pic, false); }),
-      if (!mine && _j['directions'] == true && '${x['directions_url'] ?? ''}'.startsWith('https://')) ListTile(leading: const Icon(Icons.directions_outlined), title: const Text('Directions'), onTap: () { Navigator.pop(c); Native.open('${x['directions_url']}'); }),
       if (mine) ListTile(leading: const Icon(Icons.visibility_outlined), title: const Text('Who can see me'), subtitle: Text(_who), onTap: () { Navigator.pop(c); _pickSees(); }),
       const SizedBox(height: 8),
     ]))));

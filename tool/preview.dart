@@ -69,7 +69,7 @@ class _ShellState extends State<_Shell> {
     super.initState();
     Native.open = (u) { if (!u.startsWith(AppConfig.site) || !NativeLayerState.show(Uri.parse(u))) _web(u); };
     Native.openWeb = _web;
-    Native.outside = (u) => _note('File', 'In the app the file downloads in the phone\'s browser.');
+    Native.outside = (u) => u.contains('google.com/maps') ? _note('Google Maps', 'In the app Google Maps opens with the way there.') : _note('File', 'In the app the file downloads in the phone\'s browser.');
     Native.pay = (u) => _note('Payment', 'In the app the QR code or the page of the payment opens here. No money moves in this view.');
     Native.goTab = (t) { _layer.currentState?.root(); setState(() => _tab = t); };
     Native.call = (_, name, __, video) => _note('${video ? 'Video call' : 'Call'} to $name', 'In the app the call screen opens here.');

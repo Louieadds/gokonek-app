@@ -532,6 +532,8 @@ class Native {
 
   /// Opens a gokonek.com page (native when there is a screen for it), or another website in the browser.
   static void Function(String url) open = (_) {};
+  /// Puts a picture file into the phone's gallery (the app fills it).
+  static Future<void> Function(String path) keepPhoto = (_) async {};
   /// Opens a file in the phone's browser, which downloads it.
   static void Function(String url) outside = (_) {};
   /// Opens the page in the web view, even when a native screen exists.

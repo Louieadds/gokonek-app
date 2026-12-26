@@ -75,7 +75,11 @@ perms = ['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE
 if play:
     perms = [p for p in perms if p != 'android.permission.REQUEST_INSTALL_PACKAGES']
 add = ''.join(f'    <uses-permission android:name="{p}"/>\n' for p in perms if p not in s)
+if 'WRITE_EXTERNAL_STORAGE' not in s:  # saving a picture on Android 9 and older; newer phones need no permission
+    add += '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n'
 s = s.replace('<application', add + '    <application', 1) if add else s
+if 'requestLegacyExternalStorage' not in s:
+    s = s.replace('<application', '<application android:requestLegacyExternalStorage="true"', 1)
 s = re.sub(r'android:label="[^"]*"', f'android:label="{label}"', s, count=1)
 if 'usesCleartextTraffic' not in s:
     s = s.replace('<application', '<application android:usesCleartextTraffic="false"', 1)

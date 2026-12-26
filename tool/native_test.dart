@@ -278,7 +278,7 @@ void main() {
     small(t);
     final sent = <String>[], opened = <String>[];
     GkApi.sample = (a, q) async {
-      if (a == 'chat') return {...await sample(a, q), 'messages': [message(1, {'text': '📎 Resume.pdf', 'file': {'url': 'https://gokonek.com/f', 'name': 'Resume.pdf', 'size': 2500000}}), message(2, {'text': '📍 My location\nhttps://www.google.com/maps?q=14.100000,120.960000'})]};
+      if (a == 'chat') return {...await sample(a, q), 'messages': [message(1, {'text': '📎 Resume.pdf', 'file': {'url': 'https://gokonek.com/f', 'name': 'Resume.pdf', 'size': 2500000}}), message(2, {'text': '📍 My location\nhttps://www.google.com/maps?q=14.100000,120.960000'}), message(3, {'text': '📍 My location\nhttps://www.google.com/maps?q=14.2,121.0'})]};
       if (a == 'post' && '${q['path']}'.endsWith('/chat/post.php')) { sent.add('${q['message']}'); return {'conversation_id': 1}; }
       return sample(a, q);
     };
@@ -287,8 +287,14 @@ void main() {
     await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const ChatPage(chat: 1, to: 9, name: 'Ana')));
     await settle(t);
     await t.tap(find.text('Resume.pdf'));
-    await t.tap(find.text('Open in Maps'));
+    await t.tap(find.text('Open in Maps')); // your own
     expect(opened, ['https://gokonek.com/f', 'https://www.google.com/maps?q=14.100000,120.960000']);
+    await t.tap(find.text('Tap to go there')); // a friend's: asks first
+    await settle(t);
+    expect(find.text('Heading to Ana’s location'), findsOneWidget);
+    await t.tap(find.text('Continue'));
+    await settle(t);
+    expect(opened.last, 'https://www.google.com/maps/dir/?api=1&destination=14.2,121.0');
     await t.tap(find.byTooltip('Like'));
     await settle(t);
     await t.tap(find.byKey(const ValueKey('quick ❤️')));
@@ -322,7 +328,7 @@ void main() {
       return sample(a, q);
     };
     Native.open = opened.add;
-    Future<void> open() async { await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const Scaffold())); final n = t.state<NavigatorState>(find.byType(Navigator)); n.push(MaterialPageRoute<void>(builder: (_) => const ChatPage(chat: 1, to: 9, name: 'Ana'))); await settle(t); }
+    Future<void> open() async { await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: const Scaffold())); final n = t.state<NavigatorState>(find.byType(Navigator)); n.push(MaterialPageRoute<void>(builder: (_) => const ChatPage(chat: 1, to: 9, name: 'Ana'))); await settle(t); }
     Future<void> hold(String text, String pick, [String? yes]) async {
       await t.longPress(find.text(text)); await settle(t);
       await t.ensureVisible(find.text(pick)); await t.tap(find.text(pick)); await settle(t);
@@ -348,6 +354,19 @@ void main() {
     Native.open = (_) {};
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('A picture has a Download button', (t) async {
+    small(t);
+    GkApi.sample = sample;
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const PhotoList(['', ''], 0)));
+    await settle(t);
+    await t.tap(find.text('Download').first);
+    await t.pump();
+    expect(find.text('Saved to your gallery'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
   });
 
   testWidgets('Posts: hold React for Superlike and more', (t) async {

@@ -13,6 +13,7 @@ import 'look.dart';
 import 'jobs.dart';
 import 'post.dart';
 import 'profile.dart';
+import 'save.dart';
 import 'site.dart';
 import 'video.dart';
 
@@ -730,11 +731,14 @@ class _PhotoListState extends State<PhotoList> {
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => Scaffold(
                       backgroundColor: Colors.black,
-                      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+                      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, actions: [Builder(builder: (c) => IconButton(tooltip: 'Download', icon: const Icon(Icons.download), onPressed: () => savePhoto(c, widget.urls[i])))]),
                       body: SizedBox.expand(child: InteractiveViewer(maxScale: 5, child: CachedNetworkImage(imageUrl: widget.urls[i], fit: BoxFit.contain))),
                     ),
                   )),
-                  child: Pic(widget.urls[i], fit: BoxFit.fitWidth),
+                  child: Stack(children: [
+                    SizedBox(width: double.infinity, child: Pic(widget.urls[i], fit: BoxFit.fitWidth)),
+                    Positioned(right: 10, bottom: 10, child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black), onPressed: () => savePhoto(context, widget.urls[i]), icon: const Icon(Icons.download, size: 20), label: const Text('Download'))),
+                  ]),
                 ),
               ),
           ]),
