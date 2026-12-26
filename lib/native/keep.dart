@@ -37,6 +37,16 @@ class Kept extends ChangeNotifier {
     await Saved.write(key, {'items': items});
   }
 
+  /// A listing the website took away also leaves Saved listings and the last ones opened.
+  static Future<void> gone(String path) async {
+    for (final k in [hearts, seen]) {
+      await k.load();
+      final n = k.items.length;
+      k.items.removeWhere((y) => Uri.tryParse('${y['url']}')?.path == path);
+      if (k.items.length != n) { k.changed(); await Saved.write(k.key, {'items': k.items}); }
+    }
+  }
+
   Future<void> clear() async { items = []; notifyListeners(); await Saved.write(key, {'items': items}); }
   /// Another member signed in on this phone.
   static void forget() { for (final k in [hearts, seen]) { k.items = []; k._read = false; k.changed(); } }

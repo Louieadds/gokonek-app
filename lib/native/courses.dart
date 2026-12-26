@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -1436,10 +1437,13 @@ class _CertFormPageState extends State<CertFormPage> with _Asks, _Load {
   Future<void> _go() async {
     if (!check({'name': val('name').length < 2 ? 'Enter the name for the certificate' : null})) return;
     final owe = '${j!['balance']}', given = j!['key'] == 'given';
+    final left = '${j!['quiz'] ?? ''}';
     if (!given && owe.isNotEmpty && !await sure(context, 'There is still a balance of $owe', 'Give anyway')) return;
     if (!mounted) return;
+    if (!given && left.isNotEmpty && !await sure(context, 'The quizzes are not all passed', 'Give anyway', text: left)) return;
+    if (!mounted) return;
     submit(() async {
-      await _send('cert_give', {'id': '${widget.id}', 'name': val('name'), if (owe.isNotEmpty) 'anyway': '1'});
+      await _send('cert_give', {'id': '${widget.id}', 'name': val('name'), if (owe.isNotEmpty || left.isNotEmpty) 'anyway': '1'});
       await load();
       if (mounted) Native.say(context, given ? 'Saved' : 'Given. The enrollee was notified.');
     });
@@ -1505,7 +1509,7 @@ class _LessonsPageState extends State<LessonsPage> with _Load {
 
   Widget _row(BuildContext context, Json l, int i, int n, bool teacher) {
     final c = Theme.of(context).colorScheme, locked = l['locked'] == true, done = l['done'] == true;
-    final kind = switch (l['kind']) { 'video' => _n(l['minutes']) > 0 ? 'Video, ${l['minutes']} min' : 'Video', 'file' => '${l['about']}', _ => 'Reading' };
+    final kind = switch (l['kind']) { 'video' => _n(l['minutes']) > 0 ? 'Video, ${l['minutes']} min' : 'Video', 'file' => '${l['about']}', _ => 'Reading' } + (_n(l['quiz_n']) > 0 ? ' · Quiz' : '');
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 14, right: 6),
       leading: CircleAvatar(radius: 17, backgroundColor: done ? Look.on(context, _green) : c.surfaceContainerHighest, child: done ? Icon(Icons.check, size: 19, color: c.surface, semanticLabel: 'Finished') : locked ? Icon(Icons.lock_outline, size: 17, color: c.onSurfaceVariant, semanticLabel: 'Locked') : Text('${l['no']}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.onSurface))),
@@ -1547,6 +1551,7 @@ class _LessonsPageState extends State<LessonsPage> with _Load {
             Row(children: [Expanded(child: Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))), if ('${p['last']}'.isNotEmpty) Text('${p['last']}', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant))]),
             const SizedBox(height: 6),
             _Bar(_n(p['done']), _n(p['of'])),
+            if ('${p['quiz'] ?? ''}'.isNotEmpty) Text('${p['quiz']}', style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ])),
         ]),
       ])),
@@ -1581,23 +1586,32 @@ class _LessonPageState extends State<LessonPage> with _Load {
     if (mounted) setState(() => _busy = false);
   }
 
+  Json get _quiz => _map(j?['quiz']);
+  Future<void> _openQuiz() async {
+    final r = await Native.push<String>(QuizPage(widget.id, '${j!['title']}', _quiz));
+    if (!mounted) return;
+    if (r == 'next' && _n(j!['next']) > 0) return _go(_n(j!['next']));
+    load(); // the score, or a quiz that the teacher changed
+  }
+
   void _play(Json v) {
     final member = j!['member'] == true;
     Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => VideoPage('${v['src']}', start: _n(j!['at']),
       onLeave: (at) { j!['at'] = at; if (member) _send('lesson_mark', {'id': '${widget.id}', 'at': '$at'}).ignore(); },
-      onEnd: () { if (member && j!['done'] != true) _mark(true); },
+      onEnd: () { if (member && j!['done'] != true && _quiz.isEmpty) _mark(true); },
     )));
   }
 
   @override
   Widget build(BuildContext context) {
-    final x = j ?? {}, v = _map(x['video']), f = _map(x['file']), done = x['done'] == true, next = _n(x['next']), member = x['member'] == true, tube = '${x['youtube'] ?? ''}';
+    final x = j ?? {}, v = _map(x['video']), f = _map(x['file']), done = x['done'] == true, next = _n(x['next']), member = x['member'] == true, quiz = _quiz, tube = '${x['youtube'] ?? ''}';
     return Scaffold(
       backgroundColor: pageGrey(context),
       appBar: AppBar(title: Text(j == null ? 'Lesson' : 'Lesson ${x['no']}'), actions: [if (x['teacher'] == true) IconButton(tooltip: 'Edit lesson', icon: const Icon(Icons.edit_outlined), onPressed: () => Native.push(LessonFormPage(id: widget.id)).then((_) { if (mounted) load(); }))]),
       bottomNavigationBar: j == null || (!member && next == 0) ? null : SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 10), child: SizedBox(height: 48, child: Row(children: [
         if (member) Expanded(child: done
-            ? OutlinedButton.icon(onPressed: _busy ? null : () => _mark(false), icon: const Icon(Icons.check, size: 20), label: const Text('Finished'))
+            ? OutlinedButton.icon(onPressed: _busy || quiz.isNotEmpty ? null : () => _mark(false), icon: const Icon(Icons.check, size: 20), label: const Text('Finished'))
+            : quiz.isNotEmpty ? FilledButton(onPressed: _openQuiz, child: const Text('Take the quiz'))
             : FilledButton(onPressed: _busy ? null : () => _mark(true, next: true), child: _busy ? _busyRing(20) : FittedBox(fit: BoxFit.scaleDown, child: Text(next > 0 ? 'Finish and go to the next' : 'Mark as finished')))),
         if (member && done && next > 0) const SizedBox(width: 10),
         if (next > 0 && (done || !member)) Expanded(child: FilledButton(onPressed: () => _go(next), child: const Text('Next lesson'))),
@@ -1613,6 +1627,13 @@ class _LessonPageState extends State<LessonPage> with _Load {
           if ('${x['text']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: SelectableText('${x['text']}', style: const TextStyle(fontSize: 15.5, height: 1.6))),
         ]),
         if (f.isNotEmpty) _box(context, [ListTile(leading: Icon(Icons.description_outlined, color: Look.on(context, const Color(0xFFB91C1C))), title: Text('${f['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)), subtitle: Text('${f['about']}'), trailing: const Icon(Icons.download_outlined), onTap: () => Native.openWeb('${f['url']}'))], pad: const EdgeInsets.symmetric(vertical: 4)),
+        if (quiz.isNotEmpty) _box(context, [ListTile(
+          leading: Icon(quiz['passed'] == true ? Icons.check_circle : Icons.quiz_outlined, color: Look.on(context, quiz['passed'] == true ? _green : _navy)),
+          title: Text('Quiz, ${quiz['n']} question${quiz['n'] == 1 ? '' : 's'}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(quiz['passed'] == true ? 'Passed${quiz['best'] == null ? '' : ' with ${quiz['best']}%'}' : quiz['teacher'] == true || member ? _need(quiz) : 'Enrollees answer the quiz to finish this lesson.'),
+          trailing: quiz['teacher'] == true || member ? const Icon(Icons.chevron_right) : null,
+          onTap: quiz['teacher'] == true || member ? _openQuiz : null,
+        )], pad: const EdgeInsets.symmetric(vertical: 4)),
       ])),
     );
   }
@@ -1631,6 +1652,7 @@ class _LessonFormPageState extends State<LessonFormPage> with _Asks, _Load {
   XFile? _doc;
   double? _sent;
   bool _stop = false, _noFile = false;
+  List<Json> _quiz = [];
 
   @override
   Future<Json> read() => _get('lesson_form', {if (widget.id != null) 'id': '${widget.id}', if (widget.post != null) 'post': '${widget.post}'});
@@ -1642,6 +1664,8 @@ class _LessonFormPageState extends State<LessonFormPage> with _Asks, _Load {
     ask('title', 'text', 'Title', v: '${now['title'] ?? ''}', req: true, max: 150);
     ask('youtube', 'text', j!['can_video'] == true ? 'Or a YouTube link' : 'YouTube link', v: '${now['youtube'] ?? ''}', max: 200, help: 'A YouTube video can also be seen on YouTube.');
     ask('text', 'long', 'Text', v: '${now['text'] ?? ''}', max: 20000, hint: 'Notes, steps or homework');
+    _quiz = _maps(j!['quiz']);
+    ask('quiz_pass', 'pick', 'Passing score', v: '${j!['pass'] ?? 70}', opts: [for (final p in (j!['passes'] as List? ?? const [70])) ['$p', '$p%']]);
     ask('free', 'yes', 'Anyone can open this lesson, even without enrolling', v: now['free'] == true);
     ask('draft', 'yes', 'Draft. Only I can see it for now', v: now['draft'] == true);
   }
@@ -1677,16 +1701,22 @@ class _LessonFormPageState extends State<LessonFormPage> with _Asks, _Load {
     }
   }
 
+  Future<void> _question(int? i) async {
+    final r = await Native.push<Json>(QuestionPage(i == null ? const {} : _quiz[i], no: (i ?? _quiz.length) + 1));
+    if (r == null || !mounted) return;
+    setState(() { r['delete'] == true ? _quiz.removeAt(i!) : i == null ? _quiz.add(r) : _quiz[i] = r; });
+  }
+
   void _go() {
     final tube = val('youtube');
     if (_sent != null) return Native.say(context, 'Please wait until the video is sent');
     if (!check({
       'title': val('title').length < 2 ? 'Enter the title of the lesson' : null,
       'youtube': tube.isNotEmpty && _video.isNotEmpty ? 'Use an uploaded video or a YouTube link, not both' : null,
-      'text': val('text').isEmpty && tube.isEmpty && _video.isEmpty && _doc == null && (_file.isEmpty || _noFile) ? 'Add a video, a file or some text' : null,
+      'text': val('text').isEmpty && tube.isEmpty && _video.isEmpty && _doc == null && (_file.isEmpty || _noFile) && _quiz.isEmpty ? 'Add a video, a file, some text or a quiz' : null,
     })) return;
     submit(() async {
-      final body = {if (widget.id != null) 'id': '${widget.id}', 'post_id': '${j!['post']}', 'video': _video, for (final n in const ['title', 'youtube', 'text']) n: val(n), for (final n in const ['free', 'draft']) if (asks[n]!['v'] == true) n: '1', if (_noFile) 'remove_file': '1'};
+      final body = {if (widget.id != null) 'id': '${widget.id}', 'post_id': '${j!['post']}', 'video': _video, for (final n in const ['title', 'youtube', 'text', 'quiz_pass']) n: val(n), 'quiz': jsonEncode(_quiz), for (final n in const ['free', 'draft']) if (asks[n]!['v'] == true) n: '1', if (_noFile) 'remove_file': '1'};
       _doc == null ? await _send('lesson_save', body) : await GkApi.postFile('/includes/ajax/posts/course.php?do=lesson_save', body, 'file', _doc!.path, _doc!.name);
       if (!mounted) return;
       Native.say(context, _video.isNotEmpty && _video != _was ? 'Saved. The video will be ready in a few minutes.' : 'Saved');
@@ -1728,9 +1758,156 @@ class _LessonFormPageState extends State<LessonFormPage> with _Asks, _Load {
             const SizedBox(height: 6),
             Text('PDF, Word, PowerPoint or Excel, up to ${j!['max']} MB', style: grey),
           ]),
-          _box(context, [q('text'), q('free'), q('draft')]),
+          _box(context, [q('text')]),
+          _box(context, [
+            _title('Quiz (optional)'),
+            Text('Enrollees must pass the quiz to finish this lesson.', style: grey),
+            for (final (i, x) in _quiz.indexed) ListTile(contentPadding: EdgeInsets.zero, leading: Text('${i + 1}.', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)), title: Text('${x['q']}', maxLines: 2, overflow: TextOverflow.ellipsis), subtitle: Text('Answer: ${(x['a'] as List)[_n(x['ok'])]}', maxLines: 1, overflow: TextOverflow.ellipsis), trailing: const Icon(Icons.edit_outlined, size: 20), onTap: sending ? null : () => _question(i)),
+            const SizedBox(height: 10),
+            SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: sending || _quiz.length >= 30 ? null : () => _question(null), icon: const Icon(Icons.add, size: 20), label: const Text('Add a question'))),
+            if (_quiz.isNotEmpty) ...[const SizedBox(height: 14), q('quiz_pass')],
+          ]),
+          _box(context, [q('free'), q('draft')]),
         ]),
       ),
     );
   }
+}
+
+String _need(Json q) => 'To pass: ${q['need']} of ${q['n']} right answers.${q['best'] == null || q['passed'] == true ? '' : ' Your best score: ${q['best']}%.'}';
+
+/// One choice of a question: a big row with a circle.
+Widget _choice(BuildContext context, String t, {required bool on, bool? right, VoidCallback? tap}) {
+  final c = Theme.of(context).colorScheme, color = right == true ? Look.on(context, _green) : on ? c.primary : c.onSurfaceVariant;
+  return Semantics(
+    inMutuallyExclusiveGroup: true, checked: on,
+    child: InkWell(borderRadius: BorderRadius.circular(10), onTap: tap, child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
+      Icon(right == true ? Icons.check_circle : on ? Icons.radio_button_checked : Icons.radio_button_off, color: color, semanticLabel: right == true ? 'Right answer' : null),
+      const SizedBox(width: 12),
+      Expanded(child: Text(t, style: TextStyle(fontSize: 15, height: 1.35, fontWeight: right == true ? FontWeight.w700 : FontWeight.w400, color: right == true ? color : null))),
+    ])))),
+  );
+}
+
+/// The quiz of a lesson. The website checks the answers; the right ones show only after passing, or to the teacher.
+class QuizPage extends StatefulWidget {
+  final int id;
+  final String title;
+  final Json quiz;
+  const QuizPage(this.id, this.title, this.quiz, {super.key});
+  @override
+  State<QuizPage> createState() => _QuizPageState();
+}
+
+class _QuizPageState extends State<QuizPage> {
+  late final List<Json> _items = _maps(widget.quiz['items']);
+  late final List<GlobalKey> _keys = [for (final _ in _items) GlobalKey()];
+  late final List<int?> _a = [for (final _ in _items) null];
+  late List<int?> _right = [for (final x in _items) x['ok'] is int ? x['ok'] as int : null];
+  late int _left = _n(widget.quiz['left']);
+  Set<int> _wrong = {}, _miss = {};
+  Json? _got;
+  bool _busy = false;
+  bool get _shut => _right.any((x) => x != null);
+
+  Future<void> _go() async {
+    final miss = {for (final (i, x) in _a.indexed) if (x == null) i};
+    if (miss.isNotEmpty) {
+      setState(() => _miss = miss);
+      final at = _keys[miss.first].currentContext;
+      if (at != null) Scrollable.ensureVisible(at, alignment: .2, duration: const Duration(milliseconds: 250));
+      return Native.say(context, 'Answer question ${miss.first + 1}');
+    }
+    setState(() => _busy = true);
+    try {
+      final r = await _send('quiz_send', {'id': '${widget.id}', 'v': '${widget.quiz['v']}', 'answers': jsonEncode(_a)});
+      if (!mounted) return;
+      setState(() {
+        _got = r;
+        _left = _n(r['left']);
+        _wrong = {for (final x in (r['wrong'] as List? ?? [])) _n(x)};
+        if (r['passed'] == true) _right = [for (final x in (r['right'] as List)) _n(x)];
+      });
+      await showDialog<void>(context: context, builder: (d) => AlertDialog(
+        title: Text(r['passed'] == true ? 'You passed!' : 'Not yet'),
+        content: Text(r['passed'] == true ? '${r['score']} of ${r['total']} right answers.${_n(r['of']) > 0 && _n(r['done']) >= _n(r['of']) ? ' You finished all the lessons. The teacher was told.' : ''}' : '${r['score']} of ${r['total']} right answers, and you need ${r['need']}. ${_left > 0 ? 'Change the answers marked in red and send again. Tries left today: $_left.' : 'Read the lesson again and try tomorrow.'}'),
+        actions: [FilledButton(onPressed: () => Navigator.pop(d), child: Text(r['passed'] == true ? 'See the answers' : 'OK'))],
+      ));
+    } catch (e) { if (mounted) Native.say(context, e); }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = widget.quiz, red = Theme.of(context).colorScheme.error, passed = _got?['passed'] == true, send = q['member'] == true && !_shut;
+    final said = q['teacher'] == true ? 'Only you see the right answers here.' : q['passed'] == true || passed ? 'You passed this quiz.' : _left > 0 ? 'Tries left today: $_left' : 'You used all your tries for today. Read the lesson again and try tomorrow.';
+    return Scaffold(
+      backgroundColor: pageGrey(context),
+      appBar: AppBar(title: const Text('Quiz')),
+      bottomNavigationBar: !send && !passed || send && _left < 1 ? null : SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 10), child: SizedBox(width: double.infinity, height: 48, child: passed
+          ? FilledButton(onPressed: () => Navigator.of(context).pop('next'), child: const Text('Continue'))
+          : FilledButton(onPressed: _busy ? null : _go, child: _busy ? _busyRing(20) : const Text('Send my answers'))))),
+      body: SingleChildScrollView(padding: const EdgeInsets.only(bottom: 24), child: Column(children: [
+        _box(context, [
+          Text(widget.title, style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text('${_need(q)}\n$said', style: TextStyle(fontSize: 14, height: 1.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        ]),
+        for (final (i, x) in _items.indexed) KeyedSubtree(key: _keys[i], child: _box(context, [
+          Text('${x['no']}. ${x['q']}', style: const TextStyle(fontSize: 15.5, height: 1.4, fontWeight: FontWeight.w700)),
+          if (_wrong.contains(i) || _miss.contains(i)) Padding(padding: const EdgeInsets.only(top: 4), child: Text(_miss.contains(i) ? 'Answer this question' : 'Wrong answer', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: red))),
+          const SizedBox(height: 6),
+          for (final (k, t) in (x['a'] as List).indexed) _choice(context, '$t', on: _a[i] == k, right: _right[i] == k, tap: !send || _busy ? null : () => setState(() { _a[i] = k; _wrong.remove(i); _miss.remove(i); })),
+        ])),
+      ])),
+    );
+  }
+}
+
+/// The teacher writes one question: up to four choices, and which one is right.
+class QuestionPage extends StatefulWidget {
+  final Json x;
+  final int no;
+  const QuestionPage(this.x, {super.key, this.no = 1});
+  @override
+  State<QuestionPage> createState() => _QuestionPageState();
+}
+
+class _QuestionPageState extends State<QuestionPage> {
+  late final _q = TextEditingController(text: '${widget.x['q'] ?? ''}');
+  late final List _was = widget.x['a'] as List? ?? const [];
+  late final _c = [for (var i = 0; i < (_was.length > 4 ? _was.length : 4); i++) TextEditingController(text: i < _was.length ? '${_was[i]}' : '')];
+  late int? _ok = widget.x['ok'] is int ? widget.x['ok'] as int : null;
+
+  @override
+  void dispose() { _q.dispose(); for (final c in _c) { c.dispose(); } super.dispose(); }
+
+  void _save() {
+    final q = _q.text.trim(), a = <String>[];
+    int? ok;
+    for (final (i, c) in _c.indexed) {
+      final t = c.text.trim();
+      if (t.isEmpty) continue;
+      if (i == _ok) ok = a.length;
+      a.add(t);
+    }
+    final bad = q.length < 2 ? 'Write the question' : a.length < 2 ? 'Write at least 2 choices' : ok == null ? 'Tap the circle beside the right answer' : null;
+    if (bad != null) return Native.say(context, bad);
+    Navigator.of(context).pop(<String, dynamic>{'q': q, 'a': a, 'ok': ok});
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: pageGrey(context),
+        appBar: AppBar(title: Text('Question ${widget.no}'), actions: [if (widget.x.isNotEmpty) IconButton(tooltip: 'Delete question', icon: const Icon(Icons.delete_outline), onPressed: () => Navigator.of(context).pop(<String, dynamic>{'delete': true}))]),
+        bottomNavigationBar: SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 10), child: SizedBox(width: double.infinity, height: 48, child: FilledButton(onPressed: _save, child: const Text('Done'))))),
+        body: ListView(padding: const EdgeInsets.only(bottom: 20), children: [_box(context, [
+          TextField(controller: _q, minLines: 2, maxLines: 5, maxLength: 500, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Question', counterText: '')),
+          const Padding(padding: EdgeInsets.only(top: 14, bottom: 4), child: Text('Tap the circle beside the right answer. Leave the choices you do not need empty.', style: TextStyle(fontSize: 13.5, height: 1.4))),
+          for (final (i, c) in _c.indexed) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
+            IconButton(tooltip: 'Choice ${i + 1} is right', isSelected: _ok == i, onPressed: () => setState(() => _ok = i), icon: const Icon(Icons.radio_button_off), selectedIcon: Icon(Icons.check_circle, color: Look.on(context, _green))),
+            Expanded(child: TextField(controller: c, maxLength: 200, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: 'Choice ${i + 1}', counterText: ''))),
+          ])),
+        ])]),
+      );
 }

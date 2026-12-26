@@ -6,6 +6,7 @@ import 'api.dart';
 import 'extras.dart';
 import 'form.dart';
 import 'join.dart';
+import 'keep.dart';
 import 'look.dart';
 import 'video.dart';
 import 'widgets.dart';
@@ -62,6 +63,7 @@ class _SitePageState extends State<SitePage> {
         if (_keep) Saved.page('p_${widget.path}', j);
       } else {
         setState(() => _error = '${j['error'] ?? 'This page is not available.'}');
+        if (j['ok'] == false && '${j['error']}' == 'This page is not available.' && widget.path.contains('/listing/')) Kept.gone(widget.path);
       }
     } catch (_) {
       if (mounted) setState(() => _error = 'No connection. Tap to try again');
