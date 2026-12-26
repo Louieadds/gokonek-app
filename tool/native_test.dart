@@ -480,6 +480,7 @@ void main() {
     await settle(t);
     expect(sent.first['text'], 'Printer 5,500');
     expect(sent.any((q) => q['do'] == 'import' && q['draft'] == '1'), isTrue);
+    await t.pumpWidget(const SizedBox());
     GkApi.sample = (a, q) async => q['import'] == '1' ? {'on': false} : sample(a, q);
     await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: Navigator(key: Native.nav, onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => const ManyPage(text: 'Printer 5,500')))));
     await settle(t);
