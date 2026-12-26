@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../config.dart';
 import 'api.dart';
 import 'form.dart';
+import 'join.dart';
 import 'video.dart';
 import 'widgets.dart';
 
@@ -107,6 +108,11 @@ class Blocks {
     if (b['copy'] is String) { await Clipboard.setData(ClipboardData(text: '${b['copy']}')); if (c.mounted) Native.say(c, 'Link copied'); return; }
     if (b['post'] is String) {
       try {
+        final d = b['body'] is Map ? _m(b['body']) : const <String, dynamic>{};
+        if (d['do'] == 'group-join') {
+          if (await joinGroup(c, int.tryParse('${d['id']}') ?? 0) != null) reload();
+          return;
+        }
         final a = await GkApi.submit({'kind': '${b['post']}'.contains('/includes/ajax/') ? 'site' : 'api', 'url': b['post']}, {for (final e in _m(b['body']).entries) e.key: ['${e.value}']}, {});
         if (c.mounted) Native.say(c, a['saved'] == true ? 'Saved' : a['saved'] == false ? 'Removed from Saved' : 'Done');
         reload();
