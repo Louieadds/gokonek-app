@@ -356,6 +356,26 @@ void main() {
     await t.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('My Day: the picture and name open the profile; a highlight opens', (t) async {
+    small(t);
+    GkApi.sample = (a, q) async => q['do'] == 'hl_items' ? {'highlight': {'id': 1, 'user_id': 9, 'title': 'Trip', 'items': [{'media_id': 1000000077, 'type': 'photo', 'src': '', 'preview': '', 'text': 'Hello highlight', 'time': '', 'music': null}]}} : q['do'] == 'hl_list' ? {'highlights': [{'id': 1, 'title': 'Trip', 'cover': '', 'count': 1}]} : sample(a, q);
+    dayWatched.clear();
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: StoryPage([{...days().first, 'uid': 9}], 0, plus: plus)));
+    await settle(t);
+    await t.tap(find.byKey(const ValueKey('who')));
+    await settle(t);
+    expect(find.byType(ProfilePage), findsOneWidget);
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: const ProfilePage(id: 9)));
+    await settle(t);
+    await t.scrollUntilVisible(find.text('Trip'), 100, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('Trip'));
+    await settle(t);
+    expect(find.text('Hello highlight'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('A picture has a Download button', (t) async {
     small(t);
     GkApi.sample = sample;

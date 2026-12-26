@@ -83,11 +83,12 @@ class _ProfilePageState extends State<ProfilePage> {
       clipBehavior: Clip.antiAlias,
       margin: const EdgeInsets.fromLTRB(10, 10, 10, 12),
       child: Column(children: [
-        Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
-          if ('${u['cover']}'.isEmpty) Container(height: 170, decoration: const BoxDecoration(gradient: Look.fade)) else Pic('${u['cover']}', height: 170),
-          Positioned(bottom: -46, child: CircleAvatar(radius: 52, backgroundColor: c.surface, child: Avatar('${u['avatar']}', 48))),
+        // the picture stands inside the box, not below it, or it could not be tapped
+        Stack(alignment: Alignment.bottomCenter, children: [
+          Padding(padding: const EdgeInsets.only(bottom: 46), child: '${u['cover']}'.isEmpty ? Container(height: 170, decoration: const BoxDecoration(gradient: Look.fade)) : GestureDetector(onTap: () => Native.push(PhotoList(['${u['cover']}'], 0)), child: Pic('${u['cover']}', height: 170))),
+          Semantics(button: true, label: 'Profile picture', child: GestureDetector(key: const ValueKey('face'), onTap: '${u['avatar']}'.isEmpty ? null : () => Native.push(PhotoList(['${u['avatar']}'], 0)), child: CircleAvatar(radius: 52, backgroundColor: c.surface, child: Avatar('${u['avatar']}', 48)))),
         ]),
-        const SizedBox(height: 54),
+        const SizedBox(height: 8),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: NameLine(u, size: 21)),
         if ('${u['bio']}'.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 6, 20, 0), child: Text('${u['bio']}', textAlign: TextAlign.center)),
         const SizedBox(height: 10),

@@ -14,6 +14,7 @@ import 'api.dart';
 import 'compose.dart';
 import 'extras.dart';
 import 'look.dart';
+import 'profile.dart';
 import 'video.dart';
 import 'widgets.dart';
 
@@ -61,6 +62,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
   int _first() { final s = widget.stories[_s]; if (widget.saved || _mine) return 0; final i = _items.indexWhere((m) => !_watched(s, m)); return i < 0 ? 0 : i; }
   void _keep(String k, dynamic v) { final s = widget.stories[_s]; s['extra'] = <String, dynamic>{..._map(s['extra']), '${_m['id']}': {..._x, k: v}}; }
   bool get _mine => widget.stories[_s]['mine'] == true;
+  int get _uid => widget.stories[_s]['uid'] as int? ?? 0;
   bool _can(String k) => !widget.saved && _map(widget.plus['can'])[k] == true;
 
   @override
@@ -302,12 +304,15 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
                     ]),
                     const SizedBox(height: 8),
                     Row(children: [
+                      // the picture and the name open the profile
+                      Expanded(child: Semantics(button: _uid > 0, label: _uid > 0 ? 'Open profile' : null, child: GestureDetector(key: const ValueKey('who'), behavior: HitTestBehavior.opaque, onTap: _uid > 0 ? () => _over(() => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => ProfilePage(id: _uid)))) : null, child: Row(children: [
                       Avatar('${s['avatar']}', 17),
                       const SizedBox(width: 8),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('${_mine && !widget.saved ? 'My Day' : s['name']}${when.isEmpty ? '' : '  ·  $when'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, shadows: shade)),
                         if (song.isNotEmpty) Text('♪ ${song['title']} · ${song['artist']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12.5, shadows: shade)),
                       ])),
+                      ])))),
                       if (song.isNotEmpty || _m['type'] == 'video') IconButton(tooltip: _quiet ? 'Sound on' : 'Sound off', icon: Icon(_quiet ? Icons.volume_off : Icons.volume_up, color: Colors.white), onPressed: _mute),
                       if (_mine && !widget.saved) IconButton(tooltip: 'More', icon: const Icon(Icons.more_vert, color: Colors.white), onPressed: _menu),
                       IconButton(tooltip: 'Close', icon: const Icon(Icons.close, color: Colors.white), onPressed: () => Navigator.of(context).maybePop()),
@@ -883,7 +888,7 @@ class _HighlightsState extends State<Highlights> {
       if (!mounted) return;
       if (items.isEmpty) return Native.say(context, 'There is nothing to show here.');
       await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => StoryPage([
-        {'name': '${h['title']}', 'avatar': widget.avatar, 'items': [for (final m in items) {'id': m['media_id'], 'type': m['type'], 'src': m['src'], 'text': m['text'], 'secs': 5, 'when': '${m['time']}'.split(' ').first}],
+        {'uid': widget.user, 'name': '${h['title']}', 'avatar': widget.avatar, 'items': [for (final m in items) {'id': m['media_id'], 'type': m['type'], 'src': m['src'], 'text': m['text'], 'secs': 5, 'when': '${m['time']}'.split(' ').first}],
           'extra': {for (final m in items) if (m['music'] is Map) '${m['media_id']}': {'song': {'title': (m['music'] as Map)['title'], 'artist': (m['music'] as Map)['artist'], 'src': (m['music'] as Map)['source'], 'at': 0}}}},
       ], 0, saved: true)));
     } catch (e) {
