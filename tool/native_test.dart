@@ -1077,6 +1077,7 @@ void main() {
     await t.pumpWidget(page(const LessonFormPage(post: 803)));
     await settle(t);
     await type('Title', 'May quiz');
+    for (var i = 0; i < 12 && find.text('Add a question').evaluate().isEmpty; i++) { await t.drag(find.byType(ListView).first, const Offset(0, -250)); await settle(t); }
     await tap(find.text('Add a question'));
     await type('Question', '2 + 2?');
     await type('Choice 1', '3');
