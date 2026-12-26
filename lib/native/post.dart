@@ -114,6 +114,7 @@ class _PostPageState extends State<PostPage> {
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: pageGrey(context),
         appBar: AppBar(title: ListenableBuilder(listenable: _data, builder: (_, __) => Text(_post?['product'] != null ? 'Marketplace' : 'Post')), actions: [
+          IconButton(tooltip: 'Share', icon: const Icon(Icons.ios_share), onPressed: () { final p = _post; if (p != null) sharePost(context, p, () { if (mounted) setState(() {}); }); }),
           IconButton(tooltip: 'Open full page', icon: const Icon(Icons.open_in_new), onPressed: () => Native.openWeb('${_post?['url'] ?? ''}')),
         ]),
         body: Column(children: [

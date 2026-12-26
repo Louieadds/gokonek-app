@@ -431,6 +431,32 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('Share a post to other apps', (t) async {
+    small(t);
+    GkApi.sample = sample;
+    final went = <String>[];
+    Native.launch = (u) async { went.add(u); return !u.startsWith('viber'); };
+    Native.shareText = (x) async { went.add('all: ${x.split('\n').last}'); return true; };
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const PostPage(id: 2)));
+    await settle(t);
+    Future<void> to(String app) async { await t.tap(find.byTooltip('Share')); await settle(t); await t.ensureVisible(find.text(app)); await settle(t); await t.tap(find.text(app)); await settle(t); }
+    for (final app in ['Facebook', 'Messenger', 'WhatsApp', 'More apps', 'Viber']) { await to(app); }
+    expect(find.textContaining('Viber is not on this phone'), findsOneWidget);
+    expect(went.first, 'https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fgokonek.com%2Fposts%2F2');
+    expect(went[1], startsWith('fb-messenger://share/?link=https%3A'));
+    expect(went[3], 'all: https://gokonek.com/posts/2');
+    expect(went.length, 5);
+    expect(canShare('https://gokonek.com/blogs/12/title'), isTrue);
+    expect(canShare('https://gokonek.com/goauto/listing/5'), isTrue);
+    expect(canShare('https://gokonek.com/goproperty/dashboard'), isFalse);
+    expect(canShare('https://gokonek.com/settings/profile'), isFalse);
+    expect(t.takeException(), isNull);
+    Native.launch = (_) async => true;
+    Native.shareText = (_) async => true;
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('A picture has a Download button', (t) async {
     small(t);
     GkApi.sample = sample;

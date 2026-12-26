@@ -14,6 +14,7 @@ import 'people.dart';
 import 'place.dart';
 import 'post.dart';
 import 'widgets.dart';
+import 'share_out.dart';
 
 const _navy = Color(0xFF1E3A8A), _job = '/includes/ajax/posts/job.php';
 List<Json> _maps(dynamic l) => [for (final x in (l as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -379,6 +380,7 @@ class _JobPageState extends State<JobPage> with _Load {
     return Scaffold(
       backgroundColor: pageGrey(context),
       appBar: AppBar(title: const Text('Job'), actions: [
+        if (j != null && '${x['url'] ?? ''}'.isNotEmpty) IconButton(tooltip: 'Share', icon: const Icon(Icons.ios_share), onPressed: () => shareLink(context, '${x['url']}', title: '${x['title'] ?? ''}')),
         if (j != null) IconButton(tooltip: x['saved'] == true ? 'Remove from saved' : 'Save job', icon: Icon(x['saved'] == true ? Icons.bookmark : Icons.bookmark_border), onPressed: _busy ? null : () => _do(x['saved'] == true ? 'unsave_post' : 'save_post', x['saved'] == true ? 'Removed from saved' : 'Saved')),
         if (j != null) PopupMenuButton<String>(tooltip: 'More', onSelected: _menu, itemBuilder: (_) => [
           if (mine) const PopupMenuItem(value: 'edit', child: Text('Edit job')),
