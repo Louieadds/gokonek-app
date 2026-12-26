@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
 import 'chat.dart';
+import 'courses.dart';
 import 'extras.dart';
 import 'profile.dart';
 import 'video.dart';
@@ -12,7 +13,9 @@ import 'widgets.dart';
 class PostPage extends StatefulWidget {
   final int id;
   final Json? post;
-  const PostPage({super.key, required this.id, this.post});
+  /// Opened by a link or a notification: a job then opens as a job.
+  final bool link;
+  const PostPage({super.key, required this.id, this.post, this.link = false});
   @override
   State<PostPage> createState() => _PostPageState();
 }
@@ -29,6 +32,7 @@ class _PostPageState extends State<PostPage> {
   void _first(Json j) {
     final p = Map<String, dynamic>.from(j['post'] as Map);
     if (_post == null) { _post = p; } else { _post!.addAll(p); } // the feed's own copy gets the fresh numbers too
+    if (widget.link && p['type'] == 'course') WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => CoursePage(widget.id))); });
   }
 
   @override

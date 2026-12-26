@@ -8,6 +8,7 @@ import 'api.dart';
 import 'browse.dart';
 import 'chat.dart';
 import 'compose.dart';
+import 'courses.dart';
 import 'events.dart';
 import 'home.dart';
 import 'keep.dart';
@@ -216,7 +217,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
         }
         for (final m in modules) { if (w == null && Uri.parse(m.url).pathSegments.first == a) w = ModulePage(a, m); }
       } else if (id != null && s.length == 2) {
-        if (a == 'posts' || a == 'reels') w = PostPage(id: id);
+        if (a == 'posts' || a == 'reels') w = PostPage(id: id, link: true);
         if (a == 'messages') w = ChatPage(chat: id);
       }
       if (a == 'people' && s.length == 2) w = PeoplePage(at: s[1] == 'sent_requests' ? 2 : 1);
@@ -236,6 +237,11 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     }
     if (a == 'gomatch' && q.length == 1 && int.tryParse(q['match'] ?? '') != null) w = MatchChatPage(int.parse(q['match']!));
     if (a == 'chat' && q.length == 1 && int.tryParse(q['chat'] ?? '') != null) w = RoomPage(int.parse(q['chat']!));
+    if (a == 'courses' && !q.containsKey('page')) {
+      final cat = s.length > 2 && s[1] == 'category' ? int.tryParse(s[2]) : null, at = const {'enrolled': 1, 'manage': 2}[q['view']] ?? 0;
+      w = CoursesPage(at: at, filters: {if (at == 0) ...{...q}..remove('view'), if (cat != null) 'category_id': '$cat', if (s.length > 2 && s[1] == 'search') 'query': s[2]});
+    }
+    if (a == 'my' && s.length == 2 && s[1] == 'courses') w = const CoursesPage(at: 2);
     if (a == 'search') w = SearchPage(q: q['query'] ?? (s.length > 2 ? s[2] : ''));
     if (w == null) {
       if (a == 'messages' || a == 'posts' || a == 'groups' || a == 'pages') return false;

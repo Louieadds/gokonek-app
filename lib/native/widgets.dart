@@ -5,6 +5,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../config.dart';
 import 'api.dart';
+import 'courses.dart';
 import 'extras.dart';
 import 'form.dart';
 import 'look.dart';
@@ -519,6 +520,7 @@ class _PostCardState extends State<PostCard> {
       if (p['product'] is Map && !nested) _product(p, c)
       else if (card != null) _cardBox(c, card, () {
         widget.onOpened?.call();
+        if (p['type'] == 'course') { Native.push(CoursePage(p['id'] as int)); return; }
         final u = '${card['url']}';
         if (p['product'] != null) { widget.alone ? Native.openWeb(u) : Native.push(PostPage(id: p['id'] as int)); } else if (u == p['url']) { p['type'] == 'article' ? Native.push(SitePage('/blogs/${p['id']}')) : Native.openWeb(u); } else { Native.open(u); }
       }),
