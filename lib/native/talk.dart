@@ -270,7 +270,9 @@ class TalkOverlay extends StatelessWidget {
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: h),
         itemCount: l.length,
         itemBuilder: (_, i) {
-          final u = l[i], (n, p) = u == 0 ? ('You', '${me['avatar'] ?? ''}') : t.names[u] ?? ('Member', ''), pic = u == 0 ? t.video && !r.cameraOff : r.video.contains(u);
+          final u = l[i];
+          final (n, p) = u == 0 ? ('You', '${me['avatar'] ?? ''}') : t.names[u] ?? ('Member', '');
+          final pic = u == 0 ? t.video && !r.cameraOff : r.video.contains(u);
           return Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(color: const Color(0xFF23262D), borderRadius: BorderRadius.circular(16)),
