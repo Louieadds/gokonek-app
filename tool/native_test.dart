@@ -389,7 +389,15 @@ void main() {
     final sent = <Map<String, String>>[];
     Json answer = {'message': 'We cannot open that link.', 'left': 5};
     GkApi.sample = (a, q) async { if (a == 'post') sent.add(q); return q['do'] == 'import' ? answer : sample(a, q); };
-    Future<void> tap(Finder f) async { await t.ensureVisible(f); await settle(t); await t.tap(f); await settle(t); }
+    /* a long page only builds what is near the screen: go to the top, then down until it is there */
+    Future<void> look(Finder f) async {
+      final l = find.byType(ListView).last;
+      if (f.evaluate().isEmpty) { await t.drag(l, const Offset(0, 4000)); await settle(t); }
+      for (var i = 0; i < 30 && f.evaluate().isEmpty; i++) { await t.drag(l, const Offset(0, -200)); await settle(t); }
+      await t.ensureVisible(f.first);
+      await settle(t);
+    }
+    Future<void> tap(Finder f) async { await look(f); await t.tap(f); await settle(t); }
     await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Navigator(key: Native.nav, onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => const SellPage()))));
     await settle(t);
     await tap(find.text('Import Listing'));
@@ -397,6 +405,7 @@ void main() {
     expect(find.textContaining('Kopyahin ang text'), findsOneWidget);
     await tap(find.text('Fill in my form'));
     expect(find.textContaining('Paste a link or the text'), findsOneWidget);
+    await look(find.byType(TextField));
     await t.enterText(find.byType(TextField), 'https://facebook.com/x');
     await tap(find.text('Fill in my form'));
     expect(find.textContaining('Please confirm'), findsOneWidget);
@@ -406,17 +415,16 @@ void main() {
     expect(find.text('We cannot open that link.'), findsOneWidget);
     answer = {'ok': 1, 'left': 4, 'item': {'name': 'Vios', 'else': {'t': 'Vehicles and parts', 'n': 'GoAuto', 'u': 'https://gokonek.com/goauto'}}};
     await tap(find.text('Fill in my form'));
-    expect(find.text('Open GoAuto'), findsOneWidget);
+    await look(find.text('Open GoAuto'));
     answer = {'ok': 1, 'left': 3, 'item': {'name': 'Acer Aspire 5', 'price': null, 'status': 'old', 'quantity': 0, 'location': 'Tagaytay City', 'text': 'Makinis pa', 'several': true, 'cat': 2, 'specs': {'Brand': 'Acer', 'Delivery': 'Pick up; Bus'}, 'else': null, 'photos': []}};
     await tap(find.text('Fill in my form'));
-    expect(find.text('Your form is filled in.'), findsOneWidget);
+    await look(find.text('Your form is filled in.'));
     expect(find.textContaining('please fill in: Price'), findsOneWidget);
     expect(find.textContaining('Import the others'), findsOneWidget);
     expect(t.takeException(), isNull);
     Finder field(String label) => find.ancestor(of: find.textContaining(label), matching: find.byType(TextField));
-    for (var i = 0; i < 12 && field('Price').evaluate().isEmpty; i++) { await t.drag(find.byType(ListView).first, const Offset(0, -200)); await settle(t); }
+    await look(field('Price'));
     await t.enterText(field('Price').first, '18500');
-    for (var i = 0; i < 25 && find.text('Publish').evaluate().isEmpty; i++) { await t.drag(find.byType(ListView).first, const Offset(0, -250)); await settle(t); }
     sent.clear();
     await tap(find.text('Publish'));
     final p = jsonDecode(sent.first['product']!) as Map;
