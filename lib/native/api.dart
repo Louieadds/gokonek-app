@@ -324,6 +324,8 @@ class Native {
   static void Function(String url) open = (_) {};
   /// Opens the page in the web view, even when a native screen exists.
   static void Function(String url) openWeb = (_) {};
+  /// The camera that reads QR codes (the app fills it; the mobile view has none).
+  static Widget Function(void Function(String) seen)? scanner;
   static void Function(int createItem) create = (_) {};
   static Future<String> Function(String js) pageValue = (_) async => '';
   static void Function() off = () {};

@@ -4,6 +4,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'package:gokonek_app/config.dart';
+import 'package:gokonek_app/native/live.dart';
+import 'package:gokonek_app/native/rtc.dart';
+import 'package:gokonek_app/native/talk.dart';
+import 'package:gokonek_app/native/tickets.dart';
 import 'package:gokonek_app/native/api.dart';
 import 'package:gokonek_app/native/ai.dart';
 import 'package:gokonek_app/native/browse.dart';
@@ -370,7 +374,136 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  Future<void> gone(WidgetTester t) async { Talk.now.end(); await t.pumpWidget(const SizedBox()); await t.pump(const Duration(seconds: 6)); }
+  Widget over(Widget page) => MaterialApp(theme: gkTheme(false), home: Stack(children: [Positioned.fill(child: Navigator(key: Native.nav, onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => page))), const TalkOverlay()]));
+
+  testWidgets('Going live: start, comment, end', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    extra = RoomSample((_) => '', (x) => x);
+    GkApi.sample = (a, q) async { if (a == 'post') sent.add(q); return sample(a, q); };
+    await t.pumpWidget(over(const GoLivePage()));
+    await settle(t);
+    await t.tap(find.text('Go live'));
+    await t.pump(const Duration(seconds: 1));
+    await settle(t);
+    expect(sent.any((q) => q['do'] == 'start' && q['agora_channel_name'] == 'c'), isTrue);
+    expect(find.text('LIVE'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'Salamat sa panonood');
+    await t.pump();
+    await t.tap(find.byIcon(Icons.send));
+    await settle(t);
+    expect(find.text('Salamat sa panonood'), findsOneWidget);
+    await t.tap(find.text('End'));
+    await settle(t);
+    await t.tap(find.text('End live'));
+    await settle(t);
+    expect(sent.where((q) => q['do'] == 'end').length, 1);
+    expect(find.text('Your live has ended'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await gone(t);
+    expect(Rtc.now, isNull);
+  });
+
+  testWidgets('Watching a live joins and leaves; an ended one says so', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    extra = RoomSample((_) => '', (x) => x);
+    GkApi.sample = (a, q) async { if (a == 'post') sent.add(q); return sample(a, q); };
+    await t.pumpWidget(over(const LivePage(5)));
+    await settle(t);
+    expect(find.text('Saan po iyan?'), findsOneWidget);
+    await gone(t);
+    expect([for (final q in sent) q['do']], ['join', 'leave']);
+    await t.pumpWidget(over(const LivePage(9)));
+    await settle(t);
+    expect(find.text('This live has ended'), findsOneWidget);
+    await gone(t);
+  });
+
+  testWidgets('Group room: join, make it small, leave', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    extra = RoomSample((_) => '', (x) => x);
+    GkApi.sample = (a, q) async { if (a == 'room') sent.add(q); return sample(a, q); };
+    await t.pumpWidget(over(const RoomPage(61)));
+    await settle(t);
+    await t.tap(find.byTooltip('Voice and video room'));
+    await settle(t);
+    await t.tap(find.text('Join'));
+    await settle(t);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.textContaining('4 here'), findsOneWidget);
+    expect(find.text('Paolo Reyes'), findsWidgets);
+    await t.tap(find.byTooltip('Make it small'));
+    await settle(t);
+    expect(Talk.now.on && Talk.now.small, isTrue);
+    await t.tap(find.byTooltip('End'));
+    await settle(t);
+    expect(sent.last['do'] == 'room_presence' || sent.any((q) => q['do'] == 'room_presence' && q['kind'] == ''), isTrue);
+    expect(Talk.now.on, isFalse);
+    expect(t.takeException(), isNull);
+    await gone(t);
+  });
+
+  testWidgets('GoMatch calls: ring, answer, hang up; and calling out', (t) async {
+    small(t);
+    final sent = <String>[];
+    extra = RoomSample((_) => '', (x) => x);
+    GkApi.sample = (a, q) async { if (a == 'match') sent.add('${q['do']}'); return sample(a, q); };
+    await t.pumpWidget(over(const SizedBox()));
+    RoomSample.ringing = true;
+    await Talk.now.check();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Answer'), findsOneWidget);
+    await t.tap(find.byIcon(Icons.call));
+    RoomSample.ringing = false;
+    await settle(t);
+    expect(Talk.now.up, isTrue);
+    await t.tap(find.byIcon(Icons.call_end));
+    await settle(t);
+    expect(sent, containsAll(['call_answer', 'call_end']));
+    expect(Talk.now.on, isFalse);
+    Talk.now.callMatch(Native.nav.currentContext!, 7, 'Aira', '', true).ignore();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('Calling…'), findsWidgets);
+    await t.pump(const Duration(seconds: 3));
+    await t.pump(const Duration(seconds: 3));
+    expect(Talk.now.up, isTrue);
+    expect(t.takeException(), isNull);
+    await gone(t);
+  });
+
+  testWidgets('Tickets: confirm a free order, then check people in', (t) async {
+    small(t);
+    extra = RoomSample((_) => '', (x) => x);
+    GkApi.sample = (a, q) async => sample(a, q);
+    await t.pumpWidget(over(const TicketsPage()));
+    await settle(t);
+    expect(find.text('Finish your order'), findsOneWidget);
+    await t.pumpWidget(over(const CheckInPage(1)));
+    await settle(t);
+    expect(find.text('1 of 6'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Type the code'), 'ABCD1234');
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Check in').first);
+    await settle(t);
+    expect(find.text('2 of 6'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Type the code'), 'WRONG');
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Check in').first);
+    await settle(t);
+    expect(find.text('Not a valid code'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await gone(t);
+  });
+
+  test('Addresses of live, tickets and check-in open native screens', () {
+    for (final p in const ['/live', '/live?group_id=4', '/goevents/my/tickets', '/goevents/ticket/r12', '/goevents/order/K7M2', '/goevents/checkin/5?code=AB12']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$p')), isTrue, reason: p); }
+  });
+
   final pages = <String, Widget>{
+    'tickets': const TicketsPage(), 'entry pass': const PassPage('r1'), 'order': const OrderPage('K7M2'), 'check-in': const CheckInPage(1), 'live': const LivePage(5), 'live ended': const LivePage(9), 'go live': const GoLivePage(),
     'gomatch': const MatchPage(), 'gomatch likes': const MatchPage(at: 1), 'gomatch matches': const MatchPage(at: 2), 'gomatch messages': const MatchPage(at: 3), 'gomatch chat': const MatchChatPage(7), 'gomatch profile': const MatchProfilePage(), 'gomatch safety': const MatchSafetyPage(), 'gomatch person': PersonPage(RoomSample((_) => '', (_) => long).people.first, reasons: const {'x': 'y'}),
     'calendar plan': const CalendarPage(), 'budget': const BudgetPage(), 'resume': const ResumePage(), 'portfolio': const ResumePage(at: 1),
     'rooms': const RoomsPage(), 'room': const RoomPage(61), 'channel': const RoomPage(63), 'room info': RoomInfoPage(61, RoomSample((_) => '', (_) => long).room({'do': 'get_chat'})), 'live map': const LiveMapPage(),

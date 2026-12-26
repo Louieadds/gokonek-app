@@ -26,6 +26,8 @@ dependencies:
   latlong2: ^0.9.1
   geolocator: ^13.0.2            # "near me" in People and Events, only when tapped
   visibility_detector: ^0.4.0+2 # counts an ad only when it was really on the screen
+  qr_flutter: ^4.1.0             # event tickets
+  mobile_scanner: ^7.0.0       # check-in at events
   record: ^6.0.0                # voice messages and voice comments
   flutter_foreground_task: '>=8.10.0 <10.0.0'
   flutter_callkit_incoming: ^2.5.8

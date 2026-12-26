@@ -22,6 +22,8 @@ import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'config.dart';
 import 'incoming_call.dart';
 import 'native_call.dart';
+import 'rtc_agora.dart';
+import 'scanner.dart';
 import 'native/api.dart';
 import 'native/compose.dart';
 import 'native/day.dart';
@@ -29,6 +31,8 @@ import 'native/explore.dart';
 import 'native/look.dart';
 import 'native/form.dart';
 import 'native/layer.dart';
+import 'native/rtc.dart';
+import 'native/talk.dart';
 import 'store_rules.dart';
 import 'updater.dart';
 import 'web_tweaks.dart';
@@ -137,6 +141,11 @@ class _ShellState extends State<Shell> {
     _ringEvents();
     Native.open = _openFromNative;
     Native.openWeb = (u) => _openFromNative(u, web: true);
+    Rtc.make = AgoraRtc.new;
+    Rtc.allow = AgoraRtc.ask;
+    Rtc.hold = _callSvc;
+    Rtc.inCall = () => _inCall || _call.active;
+    Native.scanner = (seen) => TicketScanner(seen);
     Native.create = (i) => _create(createItems[i]);
     Native.call = (uid, name, avatar, video) async {
       if (_blockedByCall()) return;
@@ -569,6 +578,8 @@ class _ShellState extends State<Shell> {
   /// The web page hands a connected call over to the app.
   Future<void> _nativeCallStart(Map m) async {
     if (_call.active) return;
+    Talk.now.end();
+    await Rtc.now?.close(); // the call takes the microphone: a live or room ends
     FlutterCallkitIncoming.endAllCalls(); // the ringing screen is done once the call itself starts
     final id = int.tryParse('${m['callId']}') ?? 0;
     final uid = int.tryParse('${m['uid']}') ?? 0;
@@ -697,6 +708,7 @@ class _ShellState extends State<Shell> {
 
   Future<void> _onBack() async {
     if (_call.active && !_call.minimized) return _call.setMinimized(true);
+    if (Talk.now.on && !Talk.now.small) { if (Talk.now.kind == 'ring') { Talk.now.decline(); } else { Talk.now.toggleSmall(true); } return; }
     if (_blockedByCall()) return;
     final web = _web;
     if (_showNative) {
@@ -953,6 +965,7 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     return Stack(children: [
       Positioned.fill(child: _shell(context)),
+      const TalkOverlay(),
       NativeCallOverlay(call: _call),
     ]);
   }

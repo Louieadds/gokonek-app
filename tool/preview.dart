@@ -13,8 +13,10 @@ import 'package:gokonek_app/native/explore.dart';
 import 'package:gokonek_app/native/form.dart';
 import 'package:gokonek_app/native/layer.dart';
 import 'package:gokonek_app/native/look.dart';
+import 'package:gokonek_app/native/talk.dart';
 
 import 'sample.dart';
+import 'sample_rooms.dart';
 
 @JS('gkSend')
 external void _send(JSString json);
@@ -74,9 +76,11 @@ class _ShellState extends State<_Shell> {
   /// The page around the phone asks for a screen.
   void _go(String s) {
     if (s == 'dark') { _dark.value = !_dark.value; return; }
+    if (s == 'back' && Talk.now.on && !Talk.now.small) return Talk.now.toggleSmall(true);
     if (s == 'back') { if (_top.currentState?.canPop() ?? false) { _top.currentState!.maybePop(); } else { _layer.currentState?.back(); } return; }
     _top.currentState?.popUntil((r) => r.isFirst);
     Native.nav.currentState?.popUntil((r) => r.isFirst);
+    Talk.now.end();
     if (s.startsWith('tab:')) return setState(() => _tab = int.parse(s.substring(4)));
     if (s == 'day') { sample('home', {}).then((h) => _top.currentState?.push(MaterialPageRoute(builder: (_) => StoryPage([for (final x in h['stories'] as List) x as Json], 1, plus: h['story'] as Map)))); return; }
     if (s == 'myday') { Native.push(MyDayPage(Paged('home')..start())); return; }
@@ -85,6 +89,8 @@ class _ShellState extends State<_Shell> {
     if (s == 'newpost') { Native.push(const ComposePage()); return; }
     if (s == 'sell') { Native.push(const SellPage()); return; }
     if (s == 'menu') { _menu(); return; }
+    if (s == 'ringing') { RoomSample.ringing = true; Talk.now.check().then((_) => Future.delayed(const Duration(seconds: 1), () => RoomSample.ringing = Talk.now.kind == 'ring')); return; }
+    if (s == 'videoroom') { Talk.now.joinRoom(Native.nav.currentContext!, 61, 'Tagaytay Riders', '', true); return; }
     Native.open('${AppConfig.site}$s');
   }
 
@@ -159,7 +165,7 @@ class _ShellState extends State<_Shell> {
       onPopInvokedWithResult: (did, _) { if (!did) _layer.currentState?.back(); },
       child: Scaffold(
         backgroundColor: c.surface,
-        body: SafeArea(bottom: false, child: NativeLayer(key: _layer, visible: true, tab: _tab, onAvailable: (_) {})),
+        body: SafeArea(bottom: false, child: Stack(children: [Positioned.fill(child: NativeLayer(key: _layer, visible: true, tab: _tab, onAvailable: (_) {})), const TalkOverlay()])),
         bottomNavigationBar: NavigationBar(
           selectedIndex: const [0, 1, 3][_tab],
           height: 64,

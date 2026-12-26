@@ -54,7 +54,7 @@ class RoomSample {
   }
 
   Json rooms() => {'ok': true, 'uid': 1, 'key': 'k', 'now': _t(0), 'can': {'group': true, 'channel': true, 'topics': true, 'folders': true, 'private': true}, 'max': 4000, 'reactions': ['like', 'love', 'haha', 'yay', 'wow', 'sad', 'angry'], 'every': 3000};
-  Json _room(int id, String type, String title, String photo, String last, int ago, int unread, String role, [Json more = const {}]) => {'chat_id': id, 'type': type, 'title': say(title), 'description': say('Dito tayo mag-usap tungkol sa mga lakad at balita.'), 'photo': photo.isEmpty ? '' : pic(photo), 'preview': say(last), 'unread': unread, 'is_pinned': id == 61, 'is_archived': false, 'last_message_at': _t(ago), 'member_count': 24, 'my_role': role, 'my_notifications': 'all', 'can_voice': true, 'can_video': true, 'typing': id == 62 ? [{'name': 'Jun'}] : [], 'rooms': {'voice': [], 'video': []}, 'can_manage_topics': role == 'owner', 'can_manage_roles': role == 'owner', 'can_manage_settings': role == 'owner', ...more};
+  Json _room(int id, String type, String title, String photo, String last, int ago, int unread, String role, [Json more = const {}]) => {'chat_id': id, 'type': type, 'title': say(title), 'description': say('Dito tayo mag-usap tungkol sa mga lakad at balita.'), 'photo': photo.isEmpty ? '' : pic(photo), 'preview': say(last), 'unread': unread, 'is_pinned': id == 61, 'is_archived': false, 'last_message_at': _t(ago), 'member_count': 24, 'my_role': role, 'my_notifications': 'all', 'can_voice': true, 'can_video': true, 'typing': id == 62 ? [{'name': 'Jun'}] : [], 'rooms': {'voice': [for (final (i, n, f) in const [(2, 'Marites Santos', 'f_marites'), (5, 'Paolo Reyes', 'f_paolo'), (6, 'Ben Garcia', 'f_ben')]) {'user_id': i, 'name': say(n), 'picture': pic(f)}], 'video': []}, 'can_manage_topics': role == 'owner', 'can_manage_roles': role == 'owner', 'can_manage_settings': role == 'owner', ...more};
   late final List<Json> list = [_room(61, 'group', 'Tagaytay Riders', 'car1', 'Paolo: Sino ang sasama bukas?', 200, 3, 'owner'), _room(62, 'group', 'OJT Batch 2027', '', 'Salamat po!', 1500, 0, 'member'), _room(63, 'channel', 'GoKonek Balita', 'party', 'May bagong features ang app', 8000, 1, 'subscriber', {'member_count': 1240})];
   Json _msg(int id, int by, String name, String face, String text, int ago, [Json more = const {}]) => {'message_id': id, 'chat_id': 61, 'topic_id': null, 'user_id': by, 'message': say(text), 'media_type': '', 'media_src': '', 'is_edited': false, 'is_forward': false, 'created_at': _t(ago), 'user': {'user_id': by, 'name': say(name), 'picture': pic(face), 'verified': by.isEven}, 'reply': null, 'reactions': {}, 'i_reaction': '', ...more};
   late final Map<int, List<Json>> msgs = {
@@ -78,6 +78,8 @@ class RoomSample {
         for (final x in list) { if (x['chat_id'] == id) { if (q['title'] != null) x['title'] = q['title']; if (q['description'] != null) x['description'] = q['description']; } }
         return _info(id);
       case 'list_messages': return {'error': false, 'messages': q['before_id'] != null ? [] : [for (final m in l) {...m}]};
+      case 'join_room': return {'error': false, 'provider': 'agora', 'kind': q['kind'], 'room': 'im_61', 'uid': 1, 'token': 't', 'app_id': 'a'};
+      case 'room_presence': return {'error': false};
       case 'poll': return {'error': false, 'messages': [for (final m in l) if ((m['message_id'] as int) > (int.tryParse(q['after_id'] ?? '') ?? 0)) {...m}], 'typing': []};
       case 'send_message': final m = _msg(_n++, 1, 'You', 'f_you', '', 0, {'message': q['message'], 'media_type': q['media_type'] ?? '', 'media_src': q['media_type'] == 'photo' ? pic('party') : 'x'}); l.add(m); return {'error': false, 'message_row': {...m}};
       case 'edit_message' || 'react_message' || 'forward_message':
@@ -127,5 +129,58 @@ class RoomSample {
     return '${q['do']}'.startsWith(RegExp('bud_|res_')) ? {'ok': true} : null;
   }
 
-  Json? answer(String a, Map<String, String> q) => switch (a) { 'gomatch' => matchPage(q), 'match' => match(q), 'rooms' => rooms(), 'room' => room(q), 'livemap' => mapPage(), 'map' => map(q), 'notes' => plan(q), _ => null };
+  // ---- live, tickets and calls ----
+  final live = <int, List<Json>>{};
+  Json _said(int by, String name, String face, String t) => {'id': _n++, 'name': say(name), 'avatar': pic(face), 'uid': by, 'profile': '', 'verified': false, 'text': say(t), 'image': '', 'voice': '', 'ago': 5, 'likes': 0, 'mine': '', 'replies': 0, 'list': []};
+  Json livePage(Map<String, String> q) {
+    final id = int.tryParse(q['id'] ?? '') ?? 1, l = live.putIfAbsent(id, () => [_said(2, 'Marites Santos', 'f_marites', 'Hello! Ang ganda ng view 😍'), _said(5, 'Paolo Reyes', 'f_paolo', 'Saan po iyan?'), _said(6, 'Ben Garcia', 'f_ben', 'Shout out naman dyan!')]);
+    switch (q['t']) {
+      case 'host': return {'ok': true, 'app': 'a', 'token': 't', 'channel': 'c', 'uid': 1, 'node': '', 'node_id': 0, 'title': say('You'), 'picture': pic('f_you'), 'tips': true, 'paid': false, 'subs': false};
+      case 'stats': return {'ok': true, 'ended': false, 'count': 24, 'comments': [for (final c in l) if ((c['id'] as int) > (int.tryParse(q['last'] ?? '') ?? 0)) {...c}]};
+    }
+    return {'ok': true, 'app': 'a', 'ended': id == 9, 'thumb': pic('party'), 'tips': true, 'comments': true, 'post': {'id': id, 'type': 'live', 'url': 'https://gokonek.com/posts/$id', 'name': say('Marites Santos'), 'avatar': pic('f_marites'), 'uid': 2, 'profile': '', 'verified': true, 'mine': '', 'locked': false}};
+  }
+  Json? liveSend(Map<String, String> q) {
+    if (q['path'] == '/includes/ajax/live/reaction.php') return switch (q['do']) { 'join' => {'agora_audience_uid': 5, 'agora_audience_token': 't', 'agora_channel_name': 'c', 'live_ended': false}, 'start' => {'post_id': 88}, _ => <String, dynamic>{} };
+    if (q['path'] == '/includes/ajax/posts/comment.php' && live.containsKey(int.tryParse(q['id'] ?? ''))) { live[int.parse(q['id']!)]!.add(_said(1, 'You', 'f_you', q['message'] ?? '')); return {}; }
+    if ((q['path'] ?? '').startsWith('/goevents/checkin/')) {
+      final who = _door.where((x) => '${x['id']}' == (q['undo'] ?? q['code'])).firstOrNull ?? (q['by_id'] == null && q['code'] == 'ABCD1234' ? _door[1] : null);
+      if (q['undo'] != null) { who?['in'] = ''; return {'ok': true, 'count': _come}; }
+      if (who == null) return {'ok': false, 'title': 'Not a valid code', 'text': 'No ticket or registration has this code.', 'count': _come};
+      if ('${who['in']}'.isNotEmpty) return {'ok': false, 'title': 'Already checked in', 'text': who['name'], 'count': _come};
+      who['in'] = '9:05 AM';
+      return {'ok': true, 'title': who['name'], 'text': 'Registered', 'count': _come};
+    }
+    return null;
+  }
+  late final List<Json> _door = [for (final (i, (n, inn)) in [('Aira Lim', '8:52 AM'), ('Ben Garcia', ''), ('Marites Santos', ''), ('Paolo Reyes', '')].indexed) {'kind': 'rsvp', 'id': i + 1, 'name': say(n), 'what': i == 2 ? '+2 guests' : '', 'in': inn}];
+  Json get _come => {'total': 6, 'come': _door.where((x) => '${x['in']}'.isNotEmpty).length};
+  bool _paid = false;
+  Json _ev(int id, String t, String img, String when) => {'id': id, 'title': say(t), 'image': pic(img), 'when': when, 'when_long': '$when to 5:00 PM', 'place': say('Tagaytay City Plaza'), 'address': say('Tagaytay City Plaza, Tagaytay City'), 'price': 'Free', 'free': true, 'url': 'https://gokonek.com/goevents/event/$id'};
+  Json tickets(Map<String, String> q) {
+    final a = _ev(1, 'Christmas Bazaar sa Tagaytay', 'party', 'Sun, Dec 27 · 9:00 AM'), b = _ev(3, 'Job Fair 2027', 'career', 'Sat, Jan 9 · 8:00 AM');
+    Json pass(String id, String n, String w) => {'id': id, 'name': say(n), 'what': w, 'code': 'ABCD-1234', 'qr': 'https://gokonek.com/goevents/c/ABCD1234', 'good': true, 'label': 'Valid'};
+    final me = {'ok': true, 'token': 't', 'flash': []};
+    switch (q['t']) {
+      case 'list': return {...me, 'items': [{'open': 'pass/r1', 'tab': 'upcoming', 'label': 'Entry pass', 'pending': false, 'text': 'You and 1 guest', 'event': a}, {'open': 'order/K7M2', 'tab': 'upcoming', 'label': _paid ? 'Confirmed' : 'Waiting', 'pending': !_paid, 'text': '2 × General', 'event': b}, {'open': 'pass/r2', 'tab': 'past', 'label': 'Entry pass', 'pending': false, 'text': 'For 1 person', 'event': _ev(4, 'Acoustic Night', 'music', 'Sat, Nov 28 · 7:00 PM')}]};
+      case 'pass': return {...me, 'event': a, 'passes': [pass('r1', 'You', 'Registered, with 1 guest')]};
+      case 'order': return {...me, 'event': b, 'me': say('You'), 'order': {'code': 'K7M2', 'url': 'https://gokonek.com/goevents/order/K7M2', 'status': _paid ? 'paid' : 'pending', 'label': _paid ? 'Confirmed' : 'Waiting for payment', 'free': true, 'total': 'Free', 'fee': '', 'note': '', 'until': _paid ? '' : '3:45 PM', 'can_cancel': _paid, 'items': [{'name': say('General'), 'qty': 2, 'price': 'Free'}]}, 'passes': _paid ? [pass('t1', 'You', 'General'), pass('t2', 'Ben Garcia', 'General')] : []};
+    }
+    return {...me, 'title': say('Christmas Bazaar sa Tagaytay'), 'when': 'Sun, Dec 27', 'url': 'https://gokonek.com/goevents/checkin/1', 'count': _come, 'list': [for (final x in _door) if (q['only'] != 'in' || '${x['in']}'.isNotEmpty) if (q['only'] != 'out' || '${x['in']}'.isEmpty) if ('${x['name']}'.toLowerCase().contains((q['q'] ?? '').toLowerCase())) {...x}]};
+  }
+  var _poll = 0;
+  Json? _callOf(Map<String, String> q) {
+    Json c(String role) => {'id': 31, 'match_id': 7, 'type': q['type'] ?? 'audio', 'status': 'ringing', 'role': role, 'app_id': 'a', 'channel': 'c', 'uid': 1, 'token': 't', 'peer': {'name': say('Aira'), 'photo': pic('f_aira')}, 'seconds_left': 1800, 'max_seconds': 1800, 'ring': 45};
+    return switch (q['do']) {
+      'call_start' => () { _poll = 0; return {'ok': true, 'call': c('caller')}; }(),
+      'call_answer' => {'ok': true, 'call': c('callee')},
+      'call_state' => {'ok': true, 'call': {'id': 31, 'status': ringing ? 'ringing' : _poll++ > 0 ? 'active' : 'ringing', 'seconds_left': 1800}},
+      'call_incoming' => {'ok': true, 'call': ringing ? {'id': 31, 'match_id': 7, 'type': 'audio', 'peer': {'name': say('Aira'), 'photo': pic('f_aira')}, 'ring_left': 45} : null},
+      'call_decline' || 'call_end' => () { ringing = false; return {'ok': true}; }(),
+      _ => null,
+    };
+  }
+  static bool ringing = false;
+
+  Json? answer(String a, Map<String, String> q) => switch (a) { 'live' => livePage(q), 'tickets' => tickets(q), 'post' => liveSend(q), 'match' when '${q['do']}'.startsWith('call_') => _callOf(q), 'gomatch' => matchPage(q), 'match' => match(q), 'rooms' => rooms(), 'room' => room(q), 'livemap' => mapPage(), 'map' => map(q), 'notes' => plan(q), _ => null };
 }

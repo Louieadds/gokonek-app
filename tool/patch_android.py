@@ -175,3 +175,8 @@ for name in ('build.gradle.kts', 'build.gradle'):
     if f.exists() and 'lintVital' not in f.read_text():
         f.write_text(f.read_text() + '\nsubprojects {\n    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }\n}\n')
         print('patched', f)
+
+# The ticket scanner takes its reader from Google Play services, so the download stays small.
+gp = root.parent / 'gradle.properties'
+if gp.exists() and 'mobile_scanner' not in gp.read_text():
+    gp.write_text(gp.read_text().rstrip('\n') + '\ndev.steenbakker.mobile_scanner.useUnbundled=true\n')

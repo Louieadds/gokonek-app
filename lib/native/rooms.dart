@@ -11,6 +11,7 @@ import 'form.dart';
 import 'look.dart';
 import 'people.dart';
 import 'profile.dart';
+import 'talk.dart';
 import 'video.dart';
 import 'widgets.dart';
 
@@ -232,6 +233,22 @@ class _RoomPageState extends State<RoomPage> with WidgetsBindingObserver {
     GkApi.room('typing', {'chat_id': '${widget.id}', 'is_typing': '1'}).then((_) {}, onError: (_) {});
   }
 
+  /// Who is in the voice and video room now, and the buttons to join.
+  void _rooms() {
+    final r = _map(_chat['rooms']), pic = '${_chat['photo'] ?? _chat['picture'] ?? ''}', title = '${_chat['title'] ?? ''}';
+    showModalBottomSheet<void>(context: context, useRootNavigator: true, showDragHandle: true, isScrollControlled: true, builder: (d) => SafeArea(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      for (final (k, on, icon, name) in [('voice', _chat['can_voice'] == true, Icons.headset_mic, 'Voice room'), ('video', _chat['can_video'] == true, Icons.videocam, 'Video room')]) if (on) ...[
+        ListTile(
+          leading: CircleAvatar(backgroundColor: Theme.of(d).colorScheme.primaryContainer, child: Icon(icon)),
+          title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(_maps(r[k]).isEmpty ? 'No one is here yet' : _maps(r[k]).map((x) => '${x['name']}').join(', '), maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: FilledButton(onPressed: () { Navigator.pop(d); Talk.now.joinRoom(context, widget.id, title, pic, k == 'video'); }, child: Text(_maps(r[k]).isEmpty ? 'Start' : 'Join')),
+        ),
+      ],
+      const Padding(padding: EdgeInsets.fromLTRB(20, 4, 20, 18), child: Text('Everyone in this chat can join. You can open other pages while you talk.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13))),
+    ]))));
+  }
+
   Map<String, String> get _q => {'chat_id': '${widget.id}', if (_topic != null) 'topic_id': '$_topic'};
 
   Future<void> _start() async {
@@ -358,7 +375,7 @@ class _RoomPageState extends State<RoomPage> with WidgetsBindingObserver {
           Text('${_chat['title'] ?? 'Chat'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17)),
           Text(_typing.isNotEmpty ? '${_typing.first['name'] ?? 'Someone'} is typing…' : _chat['type'] == 'private' ? 'Private chat' : '$n ${_chat['type'] == 'channel' ? 'subscriber' : 'member'}${n == 1 ? '' : 's'}', maxLines: 1, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: c.onSurfaceVariant)),
         ]))])),
-        actions: [if (_chat['can_voice'] == true || _chat['can_video'] == true) IconButton(tooltip: 'Voice and video room (opens the website)', icon: Badge(isLabelVisible: live > 0, label: Text('$live'), child: const Icon(Icons.headset_mic_outlined)), onPressed: () => Native.openWeb('${AppConfig.site}/chat?chat=${widget.id}'))],
+        actions: [if (_chat['can_voice'] == true || _chat['can_video'] == true) IconButton(tooltip: 'Voice and video room', icon: Badge(isLabelVisible: live > 0, label: Text('$live'), child: const Icon(Icons.headset_mic_outlined)), onPressed: _rooms)],
       ),
       body: Column(children: [
         if (_topics.isNotEmpty) Pills([('All', _topic == null, () => _toTopic(null)), ('General', _topic == 0, () => _toTopic(0)), for (final t in _topics) ('${t['title']}', _topic == t['topic_id'], () => _toTopic(t['topic_id'] as int))]),

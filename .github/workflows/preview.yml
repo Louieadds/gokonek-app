@@ -32,7 +32,7 @@ jobs:
           python3 - <<'PY'
           import re,glob
           s=open('pubspec.yaml').read()
-          for d in ['app_links','ota_update','in_app_update','flutter_foreground_task','flutter_callkit_incoming','agora_rtc_engine','firebase_messaging','permission_handler','package_info_plus','url_launcher','flutter_launcher_icons','flutter_native_splash']:
+          for d in ['app_links','ota_update','in_app_update','flutter_foreground_task','flutter_callkit_incoming','agora_rtc_engine','mobile_scanner','firebase_messaging','permission_handler','package_info_plus','url_launcher','flutter_launcher_icons','flutter_native_splash']:
               s=re.sub(r'(?m)^  '+d+r': .*\n','',s)
           s=re.sub(r'(?ms)^flutter_launcher_icons:.*?(?=^\S|\Z)','',s); s=re.sub(r'(?ms)^flutter_native_splash:.*?(?=^\S|\Z)','',s)
           s=s.replace('  assets:\n    - assets/\n  fonts:\n','  fonts:\n    - family: Roboto\n      fonts:\n'+''.join(f'        - asset: fonts/Roboto-{n}.ttf\n          weight: {w}\n' for n,w in [('Regular',400),('Medium',500),('Bold',700),('Black',900)])+'    - family: Emoji\n      fonts:\n        - asset: fonts/Emoji.ttf\n')

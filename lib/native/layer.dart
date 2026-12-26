@@ -12,6 +12,7 @@ import 'events.dart';
 import 'home.dart';
 import 'keep.dart';
 import 'lists.dart';
+import 'live.dart';
 import 'livemap.dart';
 import 'match.dart';
 import 'more.dart';
@@ -23,6 +24,8 @@ import 'profile.dart';
 import 'reels.dart';
 import 'rooms.dart';
 import 'site.dart';
+import 'talk.dart';
+import 'tickets.dart';
 
 /// The native part of the app: Home, Reels and Messages with their own page stack, drawn over the web view.
 /// The web view stays loaded behind it for everything that has no native screen yet, and for calls.
@@ -44,7 +47,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
   bool _on = false, _ahead = false;
   int? _uid;
   int _member = 0; // a new number rebuilds every screen for the next member
-  Timer? _tick;
+  Timer? _tick, _ringer;
   late final _watch = _Watch(_front);
 
   @override
@@ -55,6 +58,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     _make();
     _feed.start();
     _tick = Timer.periodic(const Duration(seconds: 45), (_) => _counts());
+    _ringer = Timer.periodic(const Duration(seconds: 12), (_) => _calls());
   }
 
   void _make() {
@@ -65,6 +69,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
 
   void _first(Json j) {
     _uid = j['uid'] as int?;
+    if (j['me'] is Map) Native.me.value = Map<String, dynamic>.from(j['me'] as Map);
     if (j['story'] is Map) GkApi.dayKey = '${(j['story'] as Map)['key'] ?? ''}';
     if (j['counts'] is Map) Native.counts.value = Map<String, dynamic>.from(j['counts'] as Map);
     if (!_on) { _on = true; WidgetsBinding.instance.addPostFrameCallback((_) => widget.onAvailable(true)); }
@@ -109,7 +114,13 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState s) { if (s == AppLifecycleState.resumed) _counts(); }
+  void didChangeAppLifecycleState(AppLifecycleState s) { if (s == AppLifecycleState.resumed) { _counts(); _calls(); } }
+
+  /// A GoMatch call rings here too, for members who are on GoMatch.
+  void _calls() {
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (_on && Native.counts.value['gm'] == true && (life == null || life == AppLifecycleState.resumed)) Talk.now.check();
+  }
 
   @override
   void didUpdateWidget(NativeLayer old) {
@@ -121,7 +132,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _tick?.cancel();
+    _tick?.cancel(); _ringer?.cancel();
     super.dispose();
   }
 
@@ -146,6 +157,8 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     _on = false;
     _ahead = false;
     _uid = null;
+    Talk.now.end();
+    Native.me.value = {};
     Setup.now = {};
     GkApi.forgetKeys();
     Kept.forget();
@@ -181,7 +194,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
   /// First words of an address that are not a member's name.
   static const _known = {'admincp', 'modcp', 'ads', 'agarwood', 'ai-chat', 'api', 'apis', 'badge-store', 'blogs', 'boosted', 'connect', 'contacts', 'contests', 'contest', 'courses', 'create_course', 'create_lms', 'course_page', 'course_feed', 'enrolled_course', 'dating', 'developers', 'directory', 'esports', 'events', 'fitness', 'food', 'forums', 'funding', 'games', 'gkapp', 'gkpay', 'gobusiness', 'goevents', 'goauto', 'goproperty', 'goservices', 'goclean', 'gotranslate', 'gomatch', 'gonotes', 'hotels', 'im', 'influencers', 'jobs', 'live', 'live-map', 'lms', 'lms_post', 'market', 'merits', 'movie', 'movies', 'music', 'my', 'my_course', 'offers', 'packages', 'photos', 'portfolio', 'reset', 'revoke', 'services', 'settings', 'share', 'signin', 'signout', 'signup', 'sohbet', 'started', 'static', 'statistics', 'storage', 'support', 'tickets', 'upgraded', 'wallet', 'watch', 'activation', 'content', 'dtr-app', 'android', 'app-login', 'people'};
   /// Pages that only work with their own scripts: payments, live, games, long posting forms.
-  static final _web = RegExp(r'^/(admincp|modcp|sign(in|up|out)|reset|connect|live|gkpay|gomatch|gonotes|ai-chat|chat|live-map|im|games|packages|music|movies?|contests?|badge-store|goauto/(adcreate|map|chat|compare)|goproperty/(map|broker|console)|goservices/(near|calendar)|goevents/(near|checkin|ticket|order)|ads/(new|edit)|blogs/(new|edit)|market/(new|edit|cart|checkout)|agarwood/create)(/|$|\?)');
+  static final _web = RegExp(r'^/(admincp|modcp|sign(in|up|out)|reset|connect|gkpay|gomatch|gonotes|ai-chat|chat|live-map|im|games|packages|music|movies?|contests?|badge-store|goauto/(adcreate|map|chat|compare)|goproperty/(map|broker|console)|goservices/(near|calendar)|goevents/near|ads/(new|edit)|blogs/(new|edit)|market/(new|edit|cart|checkout)|agarwood/create)(/|$|\?)');
 
   /// Opens the address in a native screen. False: the website has to show it.
   static bool show(Uri u) {
@@ -230,6 +243,14 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
       if (s.length == 2 && s[1] == 'created') w = const EventsPage(at: 3);
       if (s.length == 2 && s[1] == 'browse' && q['near'] == null) w = EventsPage(filters: q);
     }
+    if (a == 'goevents' && w == null && s.length == 3) {
+      if (s[1] == 'my' && s[2] == 'tickets') w = const TicketsPage();
+      if (s[1] == 'my' && s[2] != 'tickets') w = const EventsPage(at: 2);
+      if (s[1] == 'ticket' && RegExp(r'^[rt]\d+$').hasMatch(s[2])) w = PassPage(s[2]);
+      if (s[1] == 'order' || s[1] == 'checkout') w = OrderPage(s[2]);
+      if (s[1] == 'checkin' && int.tryParse(s[2]) != null) w = CheckInPage(int.parse(s[2]), code: q['code'] ?? '');
+    }
+    if (a == 'live' && one) w = GoLivePage(on: {for (final k in const ['page', 'group', 'event']) if (int.tryParse(q['${k}_id'] ?? '') != null) k: q['${k}_id']!});
     if (a == 'gomatch' && s.length > 1 && q.isEmpty) {
       final m = s[1] == 'chat' && s.length > 2 ? int.tryParse(s[2]) : null;
       w = m != null ? MatchChatPage(m) : switch (s[1]) { 'discover' => const MatchPage(), 'likes' => const MatchPage(at: 1), 'matches' => const MatchPage(at: 2), 'chat' => const MatchPage(at: 3), 'profile' || 'setup' => const MatchProfilePage(), 'settings' => const MatchSafetyPage(), _ => null };

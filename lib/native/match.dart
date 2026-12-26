@@ -12,6 +12,7 @@ import 'form.dart';
 import 'look.dart';
 import 'people.dart';
 import 'place.dart';
+import 'talk.dart';
 import 'widgets.dart';
 
 const _rose = Color(0xFFE11D62), _good = Color(0xFF15803D), _star = Color(0xFF2563EB);
@@ -518,6 +519,7 @@ class _MatchChatPageState extends State<MatchChatPage> with WidgetsBindingObserv
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _start();
+    Talk.now.check(); // opened from "is calling you"
     _tick = Timer.periodic(const Duration(seconds: 5), (_) => _load());
   }
   @override
@@ -549,6 +551,13 @@ class _MatchChatPageState extends State<MatchChatPage> with WidgetsBindingObserv
         _done = true; _error = null;
       });
     } catch (e) { if (mounted && !_done) setState(() => _error = e is GkError ? e.message : 'No connection. Trying again…'); } finally { _busy = false; }
+  }
+
+  /// The website decides who may call; it says why when it is not possible.
+  void _call(bool video) {
+    final c = _map(_map(_cfg['calls'])['can']);
+    if (c['can'] == false) return Native.say(context, '${c['text'] ?? ''}'.isNotEmpty ? '${c['text']}' : const {'premium': 'Calls are a GoMatch Premium feature.', 'minutes': 'You used all your call minutes for this month.', 'site': 'Calls are paused until next month. You can still chat.'}[c['why']] ?? 'Calls are not available right now.');
+    Talk.now.callMatch(context, widget.match, '${_peer['name'] ?? widget.name}', '${_peer['photo'] ?? widget.photo}', video);
   }
 
   Future<void> _older() async {
@@ -590,7 +599,6 @@ class _MatchChatPageState extends State<MatchChatPage> with WidgetsBindingObserv
     try {
       switch (v) {
         case 'see': if (_peer['card'] is Map) Native.push(PersonPage(Map<String, dynamic>.from(_peer['card'] as Map), choose: false));
-        case 'call': Native.openWeb('${AppConfig.site}/gomatch/chat/${widget.match}');
         case 'report': await _report(context, _map(_cfg['reasons']), 'chat_report', id);
         case 'block':
           if (!await sure(context, 'Block $name?', 'Block', text: 'You will not see each other anywhere on GoKonek.')) return;
@@ -611,9 +619,11 @@ class _MatchChatPageState extends State<MatchChatPage> with WidgetsBindingObserv
       appBar: AppBar(
         titleSpacing: 0,
         title: InkWell(onTap: () => _menu('see'), child: Row(children: [Face('${_peer['photo'] ?? widget.photo}', 18), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${_peer['name'] ?? (widget.name.isEmpty ? 'GoMatch' : widget.name)}', maxLines: 1, overflow: TextOverflow.ellipsis), if (_peer['paused'] == true) Text('Taking a break', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: c.onSurfaceVariant))]))])),
-        actions: [PopupMenuButton<String>(tooltip: 'More', onSelected: _menu, itemBuilder: (_) => [
+        actions: [
+          if (_cfg['calls'] is Map) IconButton(tooltip: 'Call', icon: const Icon(Icons.call_outlined), onPressed: () => _call(false)),
+          if (_map(_cfg['calls'])['video'] == true) IconButton(tooltip: 'Video call', icon: const Icon(Icons.videocam_outlined), onPressed: () => _call(true)),
+          PopupMenuButton<String>(tooltip: 'More', onSelected: _menu, itemBuilder: (_) => [
           if (_peer['card'] is Map) const PopupMenuItem(value: 'see', child: Text('See profile')),
-          if (_cfg['calls'] is Map) const PopupMenuItem(value: 'call', child: Text('Call (opens the website)')),
           if (_cfg.isNotEmpty) const PopupMenuItem(value: 'report', child: Text('Report')),
           const PopupMenuItem(value: 'block', child: Text('Block')),
           const PopupMenuItem(value: 'un', child: Text('Unmatch')),
