@@ -163,6 +163,7 @@ Future<Json> sample(String a, Map<String, String> q) async {
   if (a == 'group_members') return {'ok': true, 'uid': 3, 'id': 4, 'title': long, 'privacy': 'closed', 'count': 1200, 'more': false, 'items': [for (final (i, n) in ['owner', 'admin', 'member'].indexed) {'id': 20 + i, 'name': i == 2 ? 'Ben Cruz' : long, 'username': n, 'image': '', 'verified': true, 'owner': i == 0, 'admin': i < 2}]};
   if (a == 'group_pending') return {'ok': true, 'id': 4, 'title': long, 'me': 'mod', 'more': false, 'items': [post(71), post(72)]};
   if (a == 'group_requests') return {'ok': true, 'id': 4, 'title': long, 'privacy': 'closed', 'reasons': [long, 'We are full right now.'], 'more': false, 'items': [{'id': 9, 'name': long, 'username': 'ana', 'image': '', 'verified': true, 'agreed': true, 'answers': [[long, long]]}, {'id': 10, 'name': long, 'username': 'ben', 'image': '', 'verified': false, 'agreed': false, 'answers': []}]};
+  if (a == 'group_edit') return {'ok': true, 'id': 4, 'title': long, 'name': 'x', 'about': long, 'privacy': 'closed', 'privacy_was': 'closed', 'category': '19', 'country': '174', 'language': '1', 'chat': false, 'publish': true, 'approve': true, 'avatar': '', 'cover': '', 'own_avatar': true, 'own_cover': false, 'asks': 2, 'waits': 1, 'owner': true, 'can_chat': true, 'can_earn': true, 'categories': [['19', long], ['20', 'Local Community']], 'countries': [['174', 'Philippines']], 'languages': [['1', 'English']]};
   if (a == 'group_settings') return {'ok': true, 'id': 4, 'title': long, 'privacy': 'closed', 'rules': ['Be kind', long], 'questions': [long], 'site': [long, long], 'sets': [{'name': 'Community', 'rules': ['Be kind', 'Help others']}]};
   if (a == 'group_rules') return {'ok': true, 'title': long, 'privacy': 'closed', 'join': true, 'rules': [for (var i = 0; i < 8; i++) long], 'questions': [long, 'Where are you from?']};
   if (a == 'photos') return {'ok': true, 'items': [{'id': 1, 'src': ''}], 'more': false};
@@ -894,6 +895,56 @@ void main() {
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('All settings of a group', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    GkApi.sample = (a, q) async { if (a == 'post') { sent.add(q); return {'ok': true, 'go': 'https://gokonek.com/groups/new.name'}; } return sample(a, q); };
+    String? back = 'open';
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Builder(builder: (c) => TextButton(onPressed: () async => back = await Navigator.push<String>(c, MaterialPageRoute(builder: (_) => const GroupEditPage('x'))), child: const Text('go')))));
+    Future<void> tap(Finder f) async { await t.ensureVisible(f); await settle(t); await t.tap(f); await settle(t); }
+    Future<void> find_(String s) async { await t.scrollUntilVisible(find.text(s), 200, scrollable: find.byType(Scrollable).first); await settle(t); }
+    await tap(find.text('go'));
+    expect(t.takeException(), isNull);
+    await find_('Web address');
+    await t.enterText(find.widgetWithText(TextField, 'Web address'), 'new name');
+    await tap(find.widgetWithText(FilledButton, 'Save'));
+    expect(sent, isEmpty); // no spaces
+    await t.pump(const Duration(seconds: 5));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Web address'), 'new.name');
+    await find_('Category');
+    await tap(find.text('Category'));
+    await tap(find.text('Local Community').last);
+    await find_('Public');
+    await tap(find.text('Public'));
+    await find_('Approve posts first');
+    await tap(find.text('Approve posts first'));
+    expect(t.takeException(), isNull);
+    await tap(find.widgetWithText(FilledButton, 'Save'));
+    expect(find.textContaining('The 2 people waiting to join become members'), findsOneWidget);
+    await tap(find.text('Make public'));
+    expect(find.textContaining('The post that is waiting will show'), findsOneWidget);
+    expect(sent, isEmpty);
+    await tap(find.text('Turn off'));
+    final p = sent.single;
+    expect(p['path'], '/includes/ajax/modules/create.php?type=group&do=edit&edit=settings&id=4');
+    expect([p['username'], p['privacy'], p['category'], p['country'], p['language'], p['group_publish_enabled']], ['new.name', 'public', '20', '174', '1', 'on']);
+    expect(p.containsKey('group_publish_approval_enabled') || p.containsKey('chatbox_enabled'), isFalse);
+    expect(back, 'new.name');
+    await t.pump(const Duration(seconds: 5));
+    await settle(t);
+    await tap(find.text('go'));
+    await find_('Delete group');
+    await tap(find.text('Delete group'));
+    expect(sent.length, 1); // asks first
+    await tap(find.widgetWithText(FilledButton, 'Delete group'));
+    expect([sent.last['path'], sent.last['handle'], sent.last['id']], ['/includes/ajax/modules/delete.php', 'group', '4']);
+    expect(back, '');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+    GkApi.sample = sample;
   });
 
   testWidgets('Posts to approve in a group', (t) async {
