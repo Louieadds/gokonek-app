@@ -12,6 +12,7 @@ import 'package:gokonek_app/native/api.dart';
 import 'package:gokonek_app/native/ai.dart';
 import 'package:gokonek_app/native/browse.dart';
 import 'package:gokonek_app/native/chat.dart';
+import 'package:gokonek_app/native/courses.dart';
 import 'package:gokonek_app/native/events.dart';
 import 'package:gokonek_app/native/jobs.dart';
 import 'package:gokonek_app/native/notes.dart';
@@ -35,6 +36,7 @@ import 'package:gokonek_app/native/match.dart';
 import 'package:gokonek_app/native/plan.dart';
 import 'package:gokonek_app/native/rooms.dart';
 
+import 'sample_courses.dart';
 import 'sample_rooms.dart';
 
 const long = 'A very long name that does not fit on a small phone at all, really not, Sample Member the Third';
@@ -54,9 +56,10 @@ List<Json> days({bool mine = false}) => [{'id': 'user_1', 'name': long, 'avatar'
 const product = {'name': 'Laptop', 'price': '₱9,000', 'place': 'Tagaytay', 'category': 'Computers', 'status': 'new', 'sold': false};
 
 var extra = RoomSample((_) => '', (_) => long);
+var lessons = CourseSample((_) => long);
 
 Future<Json> sample(String a, Map<String, String> q) async {
-  final more = extra.answer(a, q);
+  final more = lessons.answer(a, q) ?? extra.answer(a, q);
   if (more != null) return more;
   final page = int.parse(q['page'] ?? '0');
   switch (a) {
@@ -179,7 +182,7 @@ void main() {
     expect(find.text('Message seller'), findsOneWidget);
     // what stays on the website, and what opens in the app
     for (final u in ['/signout', '/admincp', '/gomatch/premium', '/chat?create=group', '/?x=1', '/messages/new']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
-    for (final u in ['/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
+    for (final u in ['/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
@@ -601,8 +604,74 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('Courses: enroll, post one from the wallet, and confirm an enrollee', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    lessons = CourseSample((x) => x);
+    GkApi.sample = (a, q) async { if (a == 'post') sent.add(q); return sample(a, q); };
+    Future<void> tap(Finder f) async { await t.ensureVisible(f); await settle(t); await t.tap(f); await settle(t); }
+    Future<void> type(String label, String text) async { final f = find.ancestor(of: find.textContaining(label), matching: find.byType(TextField)); for (var i = 0; i < 12 && f.evaluate().isEmpty; i++) { await t.drag(find.byType(ListView).first, const Offset(0, -250)); await settle(t); } await t.ensureVisible(f.first); await settle(t); await t.enterText(f.first, text); await t.pump(); }
+    Widget page(Widget w) => MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: Navigator(key: Native.nav, onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => w)));
+
+    await t.pumpWidget(page(const CoursePage(800)));
+    await settle(t);
+    await tap(find.widgetWithText(FilledButton, 'Enroll'));
+    await tap(find.widgetWithText(FilledButton, 'Enroll').last);
+    expect(sent, isEmpty); // the place and phone are missing
+    await type('Where you live', 'Silang');
+    await type('Phone', '0900 000 0000');
+    await tap(find.widgetWithText(FilledButton, 'Enroll').last);
+    expect(sent.single['path'], contains('do=apply&post_id=800'));
+    expect(find.text('Your enrollment'), findsOneWidget);
+    expect(find.text('Waiting for confirmation'), findsOneWidget);
+
+    Future<void> fill() async {
+      await type('Course title', 'Basic Welding');
+      await tap(find.ancestor(of: find.text('Category *'), matching: find.byType(InkWell)).first);
+      await tap(find.text('Cooking & Baking'));
+      await type('Location', 'Tagaytay City');
+      await type('Course fee', '1500');
+      await type('About the course', 'Isang araw na klase para sa mga baguhan.');
+      await tap(find.text('Publish'));
+    }
+    sent.clear();
+    lessons.short = true;
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(page(const CourseFormPage()));
+    await settle(t);
+    await fill();
+    expect(find.textContaining('Your wallet needs'), findsOneWidget);
+    expect(sent, isEmpty); // nothing is posted without enough in the wallet
+    lessons.short = false;
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(page(const CourseFormPage()));
+    await settle(t);
+    await fill();
+    expect(sent, isEmpty); // it asks before it takes the money
+    expect(find.textContaining('This course post costs'), findsOneWidget);
+    await tap(find.text('Publish').last);
+    expect(sent.single['category'], '29');
+    expect(sent.single['fees'], '1500');
+    expect(sent.single.containsKey('is_free'), false);
+    expect(find.text('Basic Welding'), findsOneWidget); // the new course opens
+
+    sent.clear();
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(page(const EnrolleesPage(803)));
+    await settle(t);
+    await tap(find.text('Confirm or decline').first);
+    await tap(find.text('Save and notify'));
+    expect(sent.single['status'], 'confirmed');
+    expect(find.text('Confirmed (2)', skipOffstage: false), findsOneWidget);
+    expect(t.takeException(), isNull);
+    lessons = CourseSample((_) => long);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   final pages = <String, Widget>{
     'my tickets': const TicketsPage(), 'entry pass': const PassPage('r1'), 'order': const OrderPage('K7M2'), 'check-in': const CheckInPage(1), 'live': const LivePage(5), 'live ended': const LivePage(9), 'go live': const GoLivePage(),
+    'courses': const CoursesPage(), 'my enrollments': const CoursesPage(at: 1), 'my courses': const CoursesPage(at: 2), 'courses near me': const CoursesPage(filters: {'tab': 'nearby'}), 'course': const CoursePage(800), 'course, enrolled': const CoursePage(802), 'course, mine': const CoursePage(803), 'enroll': const EnrollPage(800), 'post a course': const CourseFormPage(), 'edit a course': const CourseFormPage(id: 803), 'enrollees': const EnrolleesPage(803),
     'gomatch': const MatchPage(), 'gomatch likes': const MatchPage(at: 1), 'gomatch matches': const MatchPage(at: 2), 'gomatch messages': const MatchPage(at: 3), 'gomatch chat': const MatchChatPage(7), 'gomatch profile': const MatchProfilePage(), 'gomatch safety': const MatchSafetyPage(), 'gomatch person': PersonPage(RoomSample((_) => '', (_) => long).people.first, reasons: const {'x': 'y'}),
     'calendar plan': const CalendarPage(), 'budget': const BudgetPage(), 'resume': const ResumePage(), 'portfolio': const ResumePage(at: 1),
     'rooms': const RoomsPage(), 'room': const RoomPage(61), 'channel': const RoomPage(63), 'room info': RoomInfoPage(61, RoomSample((_) => '', (_) => long).room({'do': 'get_chat'})), 'live map': const LiveMapPage(),

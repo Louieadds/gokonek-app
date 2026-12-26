@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
 import 'chat.dart';
+import 'courses.dart';
 import 'extras.dart';
 import 'jobs.dart';
 import 'profile.dart';
@@ -33,6 +34,7 @@ class _PostPageState extends State<PostPage> {
     final p = Map<String, dynamic>.from(j['post'] as Map);
     if (widget.link && p['type'] == 'job') WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => JobPage(widget.id))); });
     if (_post == null) { _post = p; } else { _post!.addAll(p); } // the feed's own copy gets the fresh numbers too
+    if (widget.link && p['type'] == 'course') WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => CoursePage(widget.id))); });
   }
 
   @override
