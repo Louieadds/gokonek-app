@@ -1150,7 +1150,7 @@ void main() {
     expect(find.text('The least you can add is ₱50.00'), findsOneWidget);
     await t.enterText(find.byType(TextField), '500');
     await settle(t);
-    await t.scrollUntilVisible(find.text('Continue to QR Ph'), 200, scrollable: find.byType(Scrollable).last);
+    await t.scrollUntilVisible(find.text('Continue to QR Ph'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('₱510.00'), findsOneWidget); // with the fee of 2%
     await tap(find.text('Continue to QR Ph'));
     expect(paid, ['https://gokonek.com/gkpay/pay.php?ref=SAMPLE']);
