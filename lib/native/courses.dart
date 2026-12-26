@@ -250,6 +250,7 @@ class _CourseCard extends StatelessWidget {
               icon: const Icon(Icons.groups_outlined, size: 20),
               label: FittedBox(fit: BoxFit.scaleDown, child: Text(_n(x['people']) == 0 ? 'No enrollees yet' : '${count(_n(x['people']))} enrollee${_n(x['people']) == 1 ? '' : 's'}${_n(x['fresh']) > 0 ? ' · ${_n(x['fresh'])} new' : ''}')),
             )),
+            SizedBox(width: double.infinity, child: TextButton.icon(onPressed: () => Native.push(CourseFormPage(copy: x['id'] as int)).then((_) => changed()), icon: const Icon(Icons.copy_outlined, size: 18), label: const Text('Copy this course'))),
             SizedBox(width: double.infinity, child: TextButton.icon(onPressed: () => Native.push(LessonsPage(x['id'] as int)).then((_) => changed()), icon: const Icon(Icons.play_circle_outline, size: 19), label: Text(_n(x['lessons']) == 0 ? 'Add online lessons' : 'Lessons (${x['lessons']})'))),
             if (x['pays'] == true) SizedBox(width: double.infinity, child: TextButton.icon(onPressed: () => Native.push(CoursePaymentsPage(x['id'] as int)).then((_) => changed()), icon: const Icon(Icons.receipt_long_outlined, size: 19), label: Text(_n(x['pay_new']) > 0 ? 'Payments (${x['pay_new']} to check)' : 'Payments'))),
           ] else if (!enrolled) Padding(padding: const EdgeInsets.only(top: 9), child: Text(_foot, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.onSurfaceVariant))),
@@ -483,6 +484,7 @@ class _CoursePageState extends State<CoursePage> with _Load {
       case 'edit': await Native.push(CourseFormPage(id: widget.id)); if (mounted) load();
       case 'close': if (await sure(context, 'Close this course?', 'Close', text: 'It leaves the Courses page and nobody can enroll. You can open it again.')) _do('closed_post', 'The course is closed.');
       case 'open': _do('unclosed_post', 'The course is open again.');
+      case 'copy': await Native.push(CourseFormPage(copy: widget.id)); if (mounted) load();
       case 'pays': await Native.push(CoursePaymentsPage(widget.id)); if (mounted) load();
       case 'web': Native.openWeb('${x['url']}');
       case 'report': Native.push(FormPage(modal: 'data/report.php?do=create&handle=post&id=${widget.id}', title: 'Report this course'));
@@ -501,6 +503,7 @@ class _CoursePageState extends State<CoursePage> with _Load {
         if (j != null) IconButton(tooltip: x['saved'] == true ? 'Remove from saved' : 'Save course', icon: Icon(x['saved'] == true ? Icons.bookmark : Icons.bookmark_border), onPressed: _busy ? null : () => _do(x['saved'] == true ? 'unsave_post' : 'save_post', x['saved'] == true ? 'Removed from saved' : 'Saved')),
         if (j != null) PopupMenuButton<String>(tooltip: 'More', onSelected: _menu, itemBuilder: (_) => [
           if (mine) const PopupMenuItem(value: 'edit', child: Text('Edit course')),
+          if (mine) const PopupMenuItem(value: 'copy', child: Text('Copy this course')),
           if (x['pays'] == true) const PopupMenuItem(value: 'pays', child: Text('Payments')),
           if (mine) x['available'] == true ? const PopupMenuItem(value: 'close', child: Text('Close course')) : const PopupMenuItem(value: 'open', child: Text('Open again')),
           if (x['can_delete'] == true) const PopupMenuItem(value: 'delete', child: Text('Delete')),
@@ -641,18 +644,20 @@ class _EnrollPageState extends State<EnrollPage> with _Asks, _Load {
 
 /// A new course, or a change to one. Only the parts with * are needed.
 class CourseFormPage extends StatefulWidget {
-  final int? id;
-  const CourseFormPage({super.key, this.id});
+  /// [copy] = an earlier course: the form opens with all of it but the dates, and its lessons come along.
+  final int? id, copy;
+  const CourseFormPage({super.key, this.id, this.copy});
   @override
   State<CourseFormPage> createState() => _CourseFormPageState();
 }
 
 class _CourseFormPageState extends State<CourseFormPage> with _Asks, _Load {
   @override
-  Future<Json> read() => _get('form', {if (widget.id != null) 'id': '${widget.id}'});
+  Future<Json> read() => _get('form', {if (widget.id != null) 'id': '${widget.id}', if (widget.copy != null) 'copy': '${widget.copy}'});
 
   bool get _iphone => !kIsWeb && StoreRules.active;
   String get _cost => '${j?['cost'] ?? ''}';
+  List get _at => widget.copy == null ? const [] : j?['place'] as List? ?? const [];
 
   @override
   void got() {
@@ -710,7 +715,7 @@ class _CourseFormPageState extends State<CourseFormPage> with _Asks, _Load {
         }
         if (!await sure(context, 'This course post costs $_cost', 'Publish', text: 'It is taken from your wallet. You have ${j!['balance']}.')) return;
       }
-      final body = {for (final n in asks.keys) if (n != 'is_free' && n != 'certificate') n: val(n), if (online) 'location': '', if (free) 'is_free': '1', if (asks['certificate']!['v'] == true) 'certificate': '1'};
+      final body = {for (final n in asks.keys) if (n != 'is_free' && n != 'certificate') n: val(n), if (online) 'location': '', if (free) 'is_free': '1', if (asks['certificate']!['v'] == true) 'certificate': '1', if (widget.copy != null) 'copy_from': '${widget.copy}', if (_at.length == 2 && '${_at[0]}'.isNotEmpty) ...{'handle': '${_at[0]}', 'id': '${_at[1]}'}};
       if (widget.id != null) {
         await GkApi.post('/includes/ajax/posts/edit.php', {...body, 'handle': 'course', 'id': '${widget.id}'});
         if (!mounted) return;
@@ -725,23 +730,30 @@ class _CourseFormPageState extends State<CourseFormPage> with _Asks, _Load {
     });
   }
 
+  Widget _dates(BuildContext context) => _box(context, [_title('Schedule'), const SizedBox(height: 6), for (final n in const ['start_date', 'end_date', 'schedule']) q(n)]);
+
   @override
   Widget build(BuildContext context) {
     final ready = j != null && asks.isNotEmpty, free = asks['is_free']?['v'] == true;
     return Scaffold(
       backgroundColor: pageGrey(context),
-      appBar: AppBar(title: Text(widget.id == null ? 'Post a course' : 'Edit course')),
+      appBar: AppBar(title: Text(widget.copy != null ? 'Copy this course' : widget.id == null ? 'Post a course' : 'Edit course')),
       bottomNavigationBar: ready ? save(widget.id == null ? 'Publish' : 'Save', _go) : null,
       body: !ready ? wait() : ListView(padding: const EdgeInsets.only(bottom: 20), children: [
+        if (widget.copy != null) _box(context, [
+          const Text('Set the new dates, then publish.', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+          Padding(padding: const EdgeInsets.only(top: 4), child: Text('Everything else is already filled in.${_n(j!['lessons']) == 0 ? '' : ' ${j!['lessons']} lesson${_n(j!['lessons']) == 1 ? ' comes' : 's come'} along with the quizzes.'} The enrollees and payments of the old course stay there.', style: const TextStyle(fontSize: 13.5, height: 1.45))),
+        ], pad: const EdgeInsets.all(13)),
+        if (widget.copy != null) _dates(context),
         if (_cost.isNotEmpty) _box(context, [_info(context, Icons.account_balance_wallet_outlined, 'Posting a course costs $_cost, taken from your wallet. You have ${j!['balance']}.', lines: 4)], pad: const EdgeInsets.all(13)),
         Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Text('Only the parts with * are needed.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
         _box(context, [_title('The course'), const SizedBox(height: 6), for (final n in const ['title', 'category', 'mode']) q(n), if (val('mode') != 'online') q('location'), if ((asks['center_id']!['opts'] as List).length > 1) q('center_id'), if (val('center_id').isEmpty) q('provider')]),
         _box(context, [_title('Fee'), const SizedBox(height: 6), if (!free) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: q('fees')), const SizedBox(width: 10), Expanded(child: q('fees_currency'))]), q('is_free'), if (!free) ...[q('pay_info'), q('pay_qr')]]),
-        _box(context, [_title('Schedule'), const SizedBox(height: 6), for (final n in const ['start_date', 'end_date', 'schedule']) q(n)]),
+        if (widget.copy == null) _dates(context),
         _box(context, [_title('Description'), const SizedBox(height: 6), q('description')]),
         _box(context, [Theme(data: Theme.of(context).copyWith(dividerColor: Colors.transparent), child: ExpansionTile(
           maintainState: true,
-          initiallyExpanded: widget.id != null,
+          initiallyExpanded: widget.id != null || widget.copy != null,
           tilePadding: const EdgeInsets.symmetric(horizontal: 16),
           childrenPadding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
           title: const Text('More details', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),

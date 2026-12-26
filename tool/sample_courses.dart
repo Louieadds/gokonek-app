@@ -58,6 +58,8 @@ class CourseSample {
         final l = [if (_mine != null) _mine!, ..._reviews];
         return {'ok': true, 'title': x!['title'], 'stars': 4.5, 'total': l.length, 'can': x['can_review'], 'my': _mine == null ? null : {'id': 9, 'stars': _mine!['stars'], 'text': _mine!['text']}, 'items': l, 'more': false};
       case 'enroll': return {'ok': true, 'title': x!['title'], 'by': x['by'], 'fee': x['fee'], 'free': false, 'name': 'Sample Member', 'phone': '', 'email': 'sample@example.com'};
+      case 'form' when q['copy'] != null:
+        return {...?answer('courses', {'t': 'form', 'id': q['copy']!}), 'cost': '₱100.00', 'copy': 803, 'lessons': 3, 'place': const ['page', 5]};
       case 'form': return {'ok': true, 'web': false, 'now': {'mode': 'inperson', 'fees_currency': '15', if (x != null) ...{'title': x['title'], 'category': '40', 'location': 'Silang', 'fees': '500', 'description': 'Isang araw na klase para sa mga baguhan.'}}, 'cover': '', 'opts': _opts, 'cats': const [['40', 'Information Technology'], ['29', 'Cooking & Baking']], 'centers': [['1', say('Sample Training Center')]], 'currencies': const [['15', '₱ (PHP)']], 'today': '2026-12-26', 'cost': x == null ? '₱100.00' : '', 'balance': short ? '₱20.00' : '₱500.00', 'short': short};
       case 'lessons':
         final t = q['id'] == '803', shut = q['id'] == '800', l = [for (final e in _less) if (t || e['draft'] != true) {...e, if (shut) ...{'locked': e['free'] != true, 'done': false}}];
