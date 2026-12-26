@@ -4,4 +4,4 @@ GoProperty: find the nearest homes, or filter by price.
 New profile design. Share to Facebook, Messenger, Viber and more. My Day: choose 1 hour to 7 days, reply in one tap.
 Groups: all settings and approving posts in the app.
 Courses: lessons with a quiz.
-Faster sign in, Send Money and Add Funds.
+Faster sign in and Send Money.
