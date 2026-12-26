@@ -208,6 +208,7 @@ final List<Json> _high = [{'id': 1, 'title': 'Travel', 'cover': pic('car1'), 'co
 Json _read(Map<String, String> q) {
   Json f(_P p) => {'id': p.id, 'user': p.user, 'name': p.name, 'pic': pic(p.face), 'on': _close.contains(p.id)};
   final s = (q['q'] ?? '').toLowerCase();
+  if (q['import'] == '1') return {'on': true, 'left': 20};
   switch (q['do']) {
     case 'p_viewers': return {'ok': true, 'count': 6, 'poll': q['media_id'] == '11' ? [7, 3] : null, 'question': q['media_id'] == '11' ? 'Ano pa ang itatanim ko?' : null, 'answers': q['media_id'] == '11' ? [{'name': 'Aira Lim', 'url': '$_site/aira.lim', 'text': 'Calamansi! 🍋', 'ago': '20m'}] : [], 'people': [for (final (i, p) in _people.indexed) {'name': p.name, 'url': '$_site/${p.user}', 'pic': pic(p.face), 'react': i < 3 ? _faces[i] : null, 'replied': i == 1, 'ago': '${i * 6 + 2}m'}]};
     case 'p_counts': return {'counts': {'11': 6, '12': 6}};
@@ -226,6 +227,7 @@ Json _write(Map<String, String> q) {
   final path = q['path'] ?? '', act = q['do'] ?? '', id = int.tryParse(q['id'] ?? '') ?? 0;
   if (q['action'] == 'send_message') return {'conversation_key': 'a', 'message': {'role': 'assistant', 'content': 'Sample answer ito para sa mobile view. Sa totoong app, ang **GK AI** ng gokonek.com ang sasagot.'}, 'hits': {'users': [{'name': 'Marites Santos', 'picture': pic('f_marites'), 'url': '$_site/marites.santos'}]}};
   if (q['action'] == 'list_conversations') return {'conversations': [{'title': 'Paano mag-post ng laptop', 'public_key': 'a'}]};
+  if (act == 'import') return {'ok': 1, 'left': 19, 'item': {'name': 'Acer Aspire 5, 8 GB RAM', 'price': 18500, 'status': 'old', 'quantity': 0, 'location': 'Tagaytay City', 'text': 'Isang taon ko lang nagamit, makinis pa.\nMay kasamang charger.', 'several': false, 'cat': 0, 'specs': <String, String>{}, 'else': null, 'photos': <String>[]}};
   if (act == 'p_vote') return {'ok': true, 'poll': q['option'] == '0' ? [12, 7] : [11, 8]};
   if (act == 'p_cf_set') { final f = int.parse(q['friend_id']!); q['on'] == '1' ? _close.add(f) : _close.remove(f); }
   if (act == 'hl_create') _high.insert(0, {'id': _next++, 'title': '${q['title']}'.isEmpty ? 'Highlights' : q['title'], 'cover': pic('party'), 'count': 1});
