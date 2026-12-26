@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import 'api.dart';
 import 'compose.dart';
+import 'groupadmin.dart';
 import 'join.dart';
 import 'lists.dart';
 import 'look.dart';
@@ -194,6 +195,13 @@ class _SpacePageState extends State<SpacePage> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _manage(bool requests) async {
+    await Native.push(requests ? GroupRequestsPage('${_group['url']}'.split('/').last) : GroupRulesPage('${_group['url']}'.split('/').last));
+    if (requests && mounted) await _d.refresh();
+  }
+
+  Json get _group => _d.first['space'] as Json;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: _d,
@@ -202,7 +210,18 @@ class _SpacePageState extends State<SpacePage> {
           return Scaffold(
             backgroundColor: pageGrey(context),
             appBar: AppBar(title: Text('${s?['title'] ?? ''}'), actions: [
-              if (s != null) IconButton(tooltip: s['admin'] == true ? 'Manage on the website' : 'Open on the website', icon: Icon(s['admin'] == true ? Icons.settings_outlined : Icons.open_in_new), onPressed: () => Native.openWeb('${s['url']}${s['admin'] == true ? '/settings' : ''}')),
+              if (s != null && s['admin'] == true && widget.kind == 'group')
+                PopupMenuButton<int>(
+                  tooltip: 'Manage group',
+                  icon: Badge(isLabelVisible: (s['asks'] as int? ?? 0) > 0, label: Text('${s['asks']}'), child: const Icon(Icons.settings_outlined)),
+                  onSelected: (i) => i == 2 ? Native.openWeb('${s['url']}/settings') : _manage(i == 0),
+                  itemBuilder: (_) => [
+                    if (s['privacy'] != 'public') PopupMenuItem(value: 0, child: Text((s['asks'] as int? ?? 0) > 0 ? 'Join requests (${s['asks']})' : 'Join requests')),
+                    const PopupMenuItem(value: 1, child: Text('Rules and questions')),
+                    const PopupMenuItem(value: 2, child: Text('All settings')),
+                  ],
+                )
+              else if (s != null) IconButton(tooltip: s['admin'] == true ? 'Manage on the website' : 'Open on the website', icon: Icon(s['admin'] == true ? Icons.settings_outlined : Icons.open_in_new), onPressed: () => Native.openWeb('${s['url']}${s['admin'] == true ? '/settings' : ''}')),
             ]),
             floatingActionButton: s?['post'] != true ? null : FloatingActionButton.extended(onPressed: () async { final ok = await Native.push<bool>(ComposePage(handle: widget.kind, id: s!['id'] as int, where: '${s['title']}')); if (ok == true) _d.refresh(); }, icon: const Icon(Icons.edit), label: const Text('Post')),
             body: PagedList(_d, header: s == null ? null : _head(context, s), empty: s?['open'] == false ? 'Join this group to see its posts.' : s?['paid'] == true ? 'Subscribe on the website to see the posts.' : 'No posts yet', item: (_, p, __) => FeedItem(p, key: ObjectKey(p), changed: () {})),
@@ -227,6 +246,7 @@ class _SpacePageState extends State<SpacePage> {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${s['title']}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)), Text('${count(s['count'] as int? ?? 0)} ${group ? 'members · ${s['privacy']}' : 'likes'}', style: TextStyle(color: c.onSurfaceVariant))])),
             ]),
             if ('${s['about']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('${s['about']}', maxLines: 6, overflow: TextOverflow.ellipsis)),
+            if ((s['asks'] as int? ?? 0) > 0) Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton.icon(onPressed: () => _manage(true), icon: const Icon(Icons.group_add_outlined, size: 19), label: Text(s['asks'] == 1 ? '1 person wants to join' : '${s['asks']} people want to join'))),
             const SizedBox(height: 12),
             Row(children: [
               Expanded(child: st.isEmpty ? FilledButton(onPressed: _busy ? null : () => _do(s), child: Text(group ? 'Join group' : 'Like')) : OutlinedButton(onPressed: _busy ? null : () => _do(s), child: Text(st == 'asked' ? 'Cancel request' : group ? 'Leave group' : 'Unlike'))),

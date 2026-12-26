@@ -34,7 +34,39 @@ Future<Json> _send(String act, Map<String, String> body) async {
   return j;
 }
 
-const _stepColors = {'new': Color(0xFF1D4ED8), 'confirmed': _green, 'declined': _grey};
+const _stepColors = {'new': Color(0xFF1D4ED8), 'confirmed': _green, 'finished': Color(0xFF7C3AED), 'declined': _grey};
+const _gold = Color(0xFFB45309);
+
+/// Five stars with the average and how many reviews.
+class _Stars extends StatelessWidget {
+  final num avg;
+  final int? n;
+  final double size;
+  const _Stars(this.avg, {this.n, this.size = 16});
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: '$avg of 5 stars${n == null ? '' : ', $n reviews'}',
+        excludeSemantics: true,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 1; i <= 5; i++) Icon(i <= avg.round() ? Icons.star_rounded : Icons.star_outline_rounded, size: size, color: Look.on(context, _gold)),
+          if (n != null) Flexible(child: Text(' ${avg.toStringAsFixed(1)} ($n)', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: size * .8, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurfaceVariant))),
+        ]),
+      );
+}
+
+class _Logo extends StatelessWidget {
+  final String url;
+  final double size;
+  const _Logo(this.url, this.size);
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(size / 4.5), color: Look.on(context, _navy).withValues(alpha: .1), border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
+        child: url.startsWith('http') ? Pic(url, height: size, parts: 5) : Icon(Icons.apartment, size: size * .5, color: Look.on(context, _navy)),
+      );
+}
 
 class _Tag extends StatelessWidget {
   final String t;
@@ -101,6 +133,7 @@ class _CourseCard extends StatelessWidget {
               const SizedBox(height: 2),
               Text('${x['by']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: c.onSurfaceVariant)),
               const SizedBox(height: 4),
+              if (_n(x['reviews']) > 0) Padding(padding: const EdgeInsets.only(bottom: 4), child: _Stars(x['stars'] as num, n: _n(x['reviews']))),
               Text('${x['fee']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: Look.priceOn(context))),
             ])),
           ]),
@@ -116,7 +149,10 @@ class _CourseCard extends StatelessWidget {
           ]),
           if (app != null) ...[
             const Divider(height: 22),
-            if (enrolled) _MyStep(app) else Row(children: [Flexible(child: _step(app)), const SizedBox(width: 8), const Text('Your enrollment', style: TextStyle(fontSize: 12.5))]),
+            if (enrolled) ...[
+              _MyStep(app),
+              if (x['can_review'] == true) Padding(padding: const EdgeInsets.only(top: 10), child: SizedBox(width: double.infinity, child: FilledButton.tonalIcon(onPressed: () => Native.push(ReviewsPage(x['id'] as int)).then((_) => changed()), icon: const Icon(Icons.star_outline, size: 20), label: Text(x['reviewed'] == true ? 'My review' : 'Leave a review')))),
+            ] else Row(children: [Flexible(child: _step(app)), const SizedBox(width: 8), const Text('Your enrollment', style: TextStyle(fontSize: 12.5))]),
           ],
           if (manage) ...[
             const SizedBox(height: 10),
@@ -132,7 +168,30 @@ class _CourseCard extends StatelessWidget {
   }
 }
 
-/// Courses: discover, my enrollments and my courses.
+class _CenterRow extends StatelessWidget {
+  final Json x;
+  final VoidCallback? changed;
+  const _CenterRow(this.x, {this.changed});
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+        clipBehavior: Clip.antiAlias,
+        decoration: Look.card(context),
+        child: Material(type: MaterialType.transparency, child: InkWell(onTap: () => Native.push(CenterPage(x['id'] as int)).then((_) => changed?.call()), child: Padding(padding: const EdgeInsets.all(13), child: Row(children: [
+          _Logo('${x['logo']}', 54),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${x['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w700)),
+            if (_n(x['reviews']) > 0) Padding(padding: const EdgeInsets.only(top: 3), child: _Stars(x['stars'] as num, n: _n(x['reviews']))),
+            Text(['${x['field']}', '${x['place']}'].where((t) => t.isNotEmpty).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ])),
+          const SizedBox(width: 8),
+          _n(x['courses']) == 0 ? const Icon(Icons.chevron_right) : _Tag('${_n(x['courses'])} open', _green),
+        ])))),
+      );
+}
+
+/// Courses: discover, training centers, my enrollments and my courses.
 class CoursesPage extends StatefulWidget {
   final int at;
   final Map<String, String> filters;
@@ -153,8 +212,8 @@ class _CoursesPageState extends State<CoursesPage> {
   String get _words => _q.text.trim();
   bool get _find => _f.isNotEmpty || _words.isNotEmpty;
   Paged _make() => Paged('courses',
-      query: switch (_tab) { 1 => {'t': 'list', 'view': 'enrolled'}, 2 => {'t': 'list', 'view': 'manage'}, _ => {'t': 'list', ..._f, if (_words.isNotEmpty) 'query': _words} },
-      saveAs: _tab == 0 && _find ? null : 'courses_$_tab',
+      query: switch (_tab) { 1 => {'t': 'centers'}, 2 => {'t': 'list', 'view': 'enrolled'}, 3 => {'t': 'list', 'view': 'manage'}, _ => {'t': 'list', ..._f, if (_words.isNotEmpty) 'query': _words} },
+      saveAs: _tab == 0 && _find ? null : 'courses2_$_tab',
       onFirst: (j) { if (j['can_post'] is bool) _can = j['can_post'] as bool; if (_tab == 0) _top = {..._top, ...j}; })
     ..start();
 
@@ -209,6 +268,8 @@ class _CoursesPageState extends State<CoursesPage> {
     _again();
   }
 
+  void _alerts() => Native.push(CourseAlertsPage(fill: {'query': _words, for (final k in const ['category_id', 'place', 'mode', 'level']) if (_f[k] != null) k: _f[k]!, if (_f['tab'] == 'online' && _f['mode'] == null) 'mode': 'online', if (_f['tab'] == 'beginner' && _f['level'] == null) 'level': 'beginner', if (_f['tab'] == 'free') 'free': '1'})).then((_) { if (mounted) _data.refresh(); });
+  Future<void> _newCenter() async { await Native.push(const CenterFormPage()); if (mounted) _data.refresh(); }
   Future<void> _new() async { await Native.push(const CourseFormPage()); if (mounted) _data.refresh(); }
 
   Widget _hero(BuildContext context) {
@@ -233,25 +294,35 @@ class _CoursesPageState extends State<CoursesPage> {
   }
 
   Widget _none() => switch (_tab) {
-        1 => Nothing(icon: Icons.school_outlined, title: 'You have not enrolled in a course yet', button: 'See the latest courses', onTap: () { _tab = 0; _again(); }),
-        2 => Nothing(icon: Icons.menu_book_outlined, title: 'You have no course yet', text: 'Post one and receive enrollments here.', button: _can ? 'Post a course' : null, onTap: _new),
+        1 => Nothing(icon: Icons.apartment, title: 'No training centers yet', text: 'Add yours with its logo, and show it on your courses.', button: _can ? 'Add a training center' : null, onTap: _newCenter),
+        2 => Nothing(icon: Icons.school_outlined, title: 'You have not enrolled in a course yet', button: 'See the latest courses', onTap: () { _tab = 0; _again(); }),
+        3 => Nothing(icon: Icons.menu_book_outlined, title: 'You have no course yet', text: 'Post one and receive enrollments here.', button: _can ? 'Post a course' : null, onTap: _new),
         _ when _data.first['no_place'] == true => Nothing(icon: Icons.near_me_outlined, title: 'Turn on your location to see courses near you', text: 'Your exact location is never shown to other members.', button: 'Use my location', onTap: _here),
-        _ when _find => Nothing(icon: Icons.search_off, title: 'No courses here yet', text: 'Try another word or fewer filters.', button: 'See all courses', onTap: _clear),
+        _ when _find => Nothing(icon: Icons.search_off, title: 'No courses here yet', text: 'Try another word or fewer filters, or get told when there is one.', button: 'Tell me when there is one', onTap: _alerts),
         _ => const Nothing(icon: Icons.school_outlined, title: 'No courses yet', text: 'Be the first to post one.'),
       };
 
   List<Widget> _head(BuildContext context) {
+    if (_tab == 3) {
+      final l = _maps(_data.first['centers']);
+      return [
+        headline('My training centers', all: _can ? 'Add' : null, onAll: _newCenter),
+        for (final x in l) _CenterRow(x, changed: _data.refresh),
+        if (_data.loaded && l.isEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 4), child: Text('Add your training center with its logo, and show it on your courses.', style: TextStyle(fontSize: 13.5, color: Theme.of(context).colorScheme.onSurfaceVariant))),
+        headline('My courses'),
+      ];
+    }
     if (_tab != 0) return [const SizedBox(height: 10)];
     final cats = _maps(_top['cats']), cat = _f['category_id'] ?? '', total = _n(_data.first['total']);
     return [
       _hero(context),
       Pills([for (final (k, t) in _quick) (t, (_f['tab'] ?? '') == k, () => _put('tab', k))]),
-      if (cats.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(10, 2, 10, 2), child: SizedBox(width: double.infinity, child: OutlinedButton.icon(
+      if (cats.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(10, 2, 10, 2), child: Row(children: [Expanded(child: OutlinedButton.icon(
         style: OutlinedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.surface, alignment: Alignment.centerLeft),
         onPressed: () async { final v = await chooseOne(context, 'Category', [['', 'All categories'], for (final x in cats) ['${x['id']}', '${x['name']}${_n(x['count']) > 0 ? ' (${x['count']})' : ''}']], cat); if (v != null && v != cat) _put('category_id', v); },
         icon: const Icon(Icons.grid_view, size: 18),
         label: Text(cat.isEmpty ? 'All categories' : '${cats.where((x) => '${x['id']}' == cat).firstOrNull?['name'] ?? 'Category'}', maxLines: 1, overflow: TextOverflow.ellipsis),
-      ))),
+      )), const SizedBox(width: 8), OutlinedButton.icon(style: OutlinedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.surface), onPressed: _alerts, icon: Icon(_n(_top['alerts']) > 0 ? Icons.notifications_active : Icons.notifications_none, size: 19), label: const Text('Alerts'))])),
       headline('${_find ? 'Results' : 'Latest courses'}${_data.loaded && total > 0 ? ' ($total)' : ''}', all: _find ? 'Clear' : null, onAll: _clear),
     ];
   }
@@ -260,9 +331,9 @@ class _CoursesPageState extends State<CoursesPage> {
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: pageGrey(context),
         appBar: AppBar(title: const Text('Courses')),
-        floatingActionButton: _tab == 1 ? null : FloatingActionButton.extended(onPressed: _new, icon: const Icon(Icons.add), label: const Text('Post a course')),
+        floatingActionButton: _tab == 2 || (_tab == 1 && !_can) ? null : FloatingActionButton.extended(onPressed: _tab == 1 ? _newCenter : _new, icon: const Icon(Icons.add), label: Text(_tab == 1 ? 'Add a center' : 'Post a course')),
         body: Column(children: [
-          TopTabs(const [('Discover', 0), ('Enrolled', 0), ('My courses', 0)], _tab, (i) { if (i == _tab) return; _tab = i; _again(); }),
+          TopTabs(const [('Discover', 0), ('Centers', 0), ('Enrolled', 0), ('Mine', 0)], _tab, (i) { if (i == _tab) return; _tab = i; _again(); }),
           Expanded(child: PagedList(
             _data,
             key: ObjectKey(_data),
@@ -271,7 +342,7 @@ class _CoursesPageState extends State<CoursesPage> {
               ..._head(context),
               if (_data.loaded && _data.items.isEmpty && !_data.busy) _none(),
             ])),
-            item: (_, x, __) => _CourseCard(x, () { if (mounted && _tab != 0) _data.refresh(); }, key: ValueKey('c${x['id']}'), manage: _tab == 2, enrolled: _tab == 1),
+            item: (_, x, __) => _tab == 1 ? _CenterRow(x, changed: _data.refresh) : _CourseCard(x, () { if (mounted && _tab != 0) _data.refresh(); }, key: ValueKey('c${x['id']}'), manage: _tab == 3, enrolled: _tab == 2),
           )),
         ]),
       );
@@ -305,6 +376,7 @@ class _CoursePageState extends State<CoursePage> with _Load {
   @override
   Future<Json> read() => _get('course', {'id': '${widget.id}'});
   Json get _x => _map(j?['course']);
+  void _reviews() => Native.push(ReviewsPage(widget.id)).then((_) { if (mounted) load(); });
 
   Future<void> _do(String a, [String? said]) async {
     if (_busy) return;
@@ -357,7 +429,10 @@ class _CoursePageState extends State<CoursePage> with _Load {
         _box(context, [
           Text('${x['title']}', style: const TextStyle(fontSize: 20, height: 1.25, fontWeight: FontWeight.w800)),
           const SizedBox(height: 3),
-          Text('${x['by']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: c.onSurfaceVariant)),
+          InkWell(onTap: _n(x['center_id']) == 0 ? null : () => Native.push(CenterPage(_n(x['center_id']))), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
+            if ('${x['logo']}'.startsWith('http')) ...[_Logo('${x['logo']}', 30), const SizedBox(width: 9)],
+            Expanded(child: Text('${x['by']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: _n(x['center_id']) == 0 ? c.onSurfaceVariant : c.primary))),
+          ]))),
           const SizedBox(height: 10),
           Text('${x['fee']}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Look.priceOn(context))),
           const SizedBox(height: 10),
@@ -368,7 +443,7 @@ class _CoursePageState extends State<CoursePage> with _Load {
           ]),
         ]),
         if (x['sample'] == true) _box(context, [Text('This is a sample that shows how a course looks. It is not a real class, so you cannot enroll.', style: TextStyle(fontSize: 13.5, height: 1.4, color: Look.on(context, const Color(0xFF92400E))))], pad: const EdgeInsets.all(13)),
-        if (app != null) _box(context, [_title('Your enrollment'), _MyStep(app)]),
+        if (app != null) _box(context, [_title('Your enrollment'), _MyStep(app), if (x['can_review'] == true) Padding(padding: const EdgeInsets.only(top: 12), child: SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _reviews, icon: const Icon(Icons.star_outline, size: 20), label: Text(x['reviewed'] == true ? 'My review' : 'Leave a review'))))]),
         _box(context, [
           _title('Details'),
           for (final f in _opts(x['facts'])) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 4, child: Text('${f[0]}', style: TextStyle(color: c.onSurfaceVariant))), Expanded(flex: 6, child: Text('${f[1]}', style: const TextStyle(fontWeight: FontWeight.w600)))])),
@@ -376,6 +451,7 @@ class _CoursePageState extends State<CoursePage> with _Load {
         for (final (k, t) in const [('text', 'About the course'), ('learn', 'What you will learn'), ('needs', 'What to bring or know first')])
           if ('${x[k]}'.isNotEmpty) _box(context, [_title(t), SelectableText('${x[k]}', style: const TextStyle(fontSize: 15, height: 1.5))]),
         _box(context, [
+          ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14), leading: const Icon(Icons.star_outline), title: Text(_n(x['reviews']) == 0 ? 'No reviews yet' : 'Reviews (${x['reviews']})'), subtitle: _n(x['reviews']) == 0 ? const Text('Members who finish the course can leave one.') : Align(alignment: Alignment.centerLeft, child: _Stars(x['stars'] as num, n: _n(x['reviews']))), trailing: const Icon(Icons.chevron_right), onTap: _reviews),
           ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14), leading: Avatar('${who['avatar']}', 20), title: NameLine(who), subtitle: const Text('Posted this course'), trailing: const Icon(Icons.chevron_right), onTap: () => openPerson(who)),
           ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14), leading: const Icon(Icons.mode_comment_outlined), title: Text(_n(x['comments']) == 0 ? 'Ask in the comments' : 'Comments (${x['comments']})'), trailing: const Icon(Icons.chevron_right), onTap: () => Native.push(PostPage(id: widget.id))),
         ], pad: const EdgeInsets.symmetric(vertical: 4)),
@@ -486,6 +562,7 @@ class _CourseFormPageState extends State<CourseFormPage> with _Asks, _Load {
     ask('category', 'pick', 'Category', v: v('category'), req: true, opts: _opts(j!['cats']));
     ask('mode', 'pick', 'How it is held', v: v('mode'), req: true, opts: _opts(o['mode']));
     ask('location', 'text', 'Location', v: v('location'), req: true, max: 100, hint: 'City, province');
+    ask('center_id', 'pick', 'Training center', v: v('center_id'), opts: [..._opts(j!['centers']), ['', 'Another name']]);
     ask('provider', 'text', 'Training center or teacher', v: v('provider'), max: 100);
     ask('is_free', 'yes', 'This course is free', v: v('is_free') == '1');
     ask('fees', 'number', 'Course fee', v: v('fees'), req: true, hint: '1500');
@@ -551,7 +628,7 @@ class _CourseFormPageState extends State<CourseFormPage> with _Asks, _Load {
       body: !ready ? wait() : ListView(padding: const EdgeInsets.only(bottom: 20), children: [
         if (_cost.isNotEmpty) _box(context, [_info(context, Icons.account_balance_wallet_outlined, 'Posting a course costs $_cost, taken from your wallet. You have ${j!['balance']}.', lines: 4)], pad: const EdgeInsets.all(13)),
         Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Text('Only the parts with * are needed.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
-        _box(context, [_title('The course'), const SizedBox(height: 6), for (final n in const ['title', 'category', 'mode']) q(n), if (val('mode') != 'online') q('location'), q('provider')]),
+        _box(context, [_title('The course'), const SizedBox(height: 6), for (final n in const ['title', 'category', 'mode']) q(n), if (val('mode') != 'online') q('location'), if ((asks['center_id']!['opts'] as List).length > 1) q('center_id'), if (val('center_id').isEmpty) q('provider')]),
         _box(context, [_title('Fee'), const SizedBox(height: 6), if (!free) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: q('fees')), const SizedBox(width: 10), Expanded(child: q('fees_currency'))]), q('is_free')]),
         _box(context, [_title('Schedule'), const SizedBox(height: 6), for (final n in const ['start_date', 'end_date', 'schedule']) q(n)]),
         _box(context, [_title('Description'), const SizedBox(height: 6), q('description')]),
@@ -570,7 +647,7 @@ class _CourseFormPageState extends State<CourseFormPage> with _Asks, _Load {
   }
 }
 
-/// Who enrolled in a course; the owner confirms or declines.
+/// Who enrolled in a course; the owner confirms, declines or marks as finished.
 class EnrolleesPage extends StatefulWidget {
   final int id;
   const EnrolleesPage(this.id, {super.key});
@@ -616,7 +693,7 @@ class _EnrolleesPageState extends State<EnrolleesPage> {
       if ('${a['note']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Your message: ${a['note']}', style: grey)),
       const SizedBox(height: 8),
       Row(children: [
-        Expanded(child: FilledButton(onPressed: () => _set(x), child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Confirm or decline')))),
+        Expanded(child: FilledButton(onPressed: () => _set(x), child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Change status')))),
         if (_data.first['chat'] == true) ...[const SizedBox(width: 8), IconButton.outlined(tooltip: 'Message', onPressed: () => Native.push(ChatPage(to: _n(x['uid']), name: '${x['name']}', avatar: '${x['avatar']}')), icon: const Icon(Icons.chat_bubble_outline))],
       ]),
     ]);
@@ -643,7 +720,7 @@ class _EnrolleesPageState extends State<EnrolleesPage> {
       );
 }
 
-/// Confirms or declines one enrollee, with a message.
+/// Moves one enrollee to another step, with a message.
 class _StepForm extends StatefulWidget {
   final Json x;
   final List<List> steps;
@@ -655,6 +732,7 @@ class _StepForm extends StatefulWidget {
 class _StepFormState extends State<_StepForm> {
   late final Json _a = _map(widget.x['app']);
   late String _s = '${_a['status']}' == 'new' ? 'confirmed' : '${_a['status']}';
+  bool get _over => _a['status'] == 'finished';
   late final Json _note = {'n': 'note', 'type': 'long', 'label': 'Message (optional)', 'v': '${_a['note'] ?? ''}', 'max': 500, 'hint': 'How to pay, where to go, class link'};
   bool _busy = false;
   String? _why;
@@ -673,11 +751,280 @@ class _StepFormState extends State<_StepForm> {
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('${widget.x['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
-          Wrap(spacing: 8, children: [for (final s in widget.steps) ChoiceChip(label: Text('${s[1]}'), selected: _s == '${s[0]}', onSelected: (_) => setState(() => _s = '${s[0]}'))]),
+          Wrap(spacing: 8, children: [for (final s in widget.steps) ChoiceChip(label: Text('${s[1]}'), selected: _s == '${s[0]}', onSelected: _over ? null : (_) => setState(() => _s = '${s[0]}'))]),
           const SizedBox(height: 12),
           if (_s != 'new') Question(_note, key: const ValueKey('note')),
           if (_why != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_why!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
           FilledButton(onPressed: _busy ? null : _go, child: Padding(padding: const EdgeInsets.all(11), child: _busy ? _busyRing(20) : Text(_s == 'new' ? 'Save' : 'Save and notify'))),
         ])),
       ));
+}
+
+/// The reviews of a course. Only members who finished it can leave one; the teacher can answer.
+class ReviewsPage extends StatefulWidget {
+  final int id;
+  const ReviewsPage(this.id, {super.key});
+  @override
+  State<ReviewsPage> createState() => _ReviewsPageState();
+}
+
+class _ReviewsPageState extends State<ReviewsPage> {
+  late final _data = Paged('courses', query: {'t': 'reviews', 'id': '${widget.id}'}, onFirst: _first)..start();
+  final _text = TextEditingController();
+  int _stars = 0;
+  bool _filled = false, _busy = false;
+
+  void _first(Json j) {
+    final m = _map(j['my']);
+    if (_filled || m.isEmpty) return;
+    _filled = true;
+    _stars = _n(m['stars']);
+    _text.text = '${m['text']}';
+  }
+
+  @override
+  void dispose() { _data.dispose(); _text.dispose(); super.dispose(); }
+
+  Future<void> _do(String act, Map<String, String> body, String said) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await _send(act, body);
+      if (!mounted) return;
+      Native.say(context, said);
+      await _data.refresh();
+    } catch (e) { if (mounted) Native.say(context, e); }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  void _save() {
+    FocusScope.of(context).unfocus();
+    if (_stars == 0) return Native.say(context, 'Choose from 1 to 5 stars');
+    _do('review_save', {'post_id': '${widget.id}', 'rating': '$_stars', 'text': _text.text.trim()}, 'Saved. Thank you for your review.');
+  }
+
+  Future<void> _reply(Json x) async {
+    final t = await askText(context, 'Reply', text: '${x['reply']}', max: 1000);
+    if (t != null && mounted) _do('review_reply', {'id': '${x['id']}', 'text': t.trim()}, 'Saved');
+  }
+
+  Future<void> _delete(Json x) async {
+    if (!await sure(context, 'Delete this review?', 'Delete')) return;
+    if (x['mine'] == true) { _stars = 0; _text.clear(); _filled = false; }
+    _do('review_delete', {'id': '${x['id']}'}, 'The review was deleted.');
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: pageGrey(context),
+        appBar: AppBar(title: const Text('Reviews')),
+        body: PagedList(
+          _data,
+          empty: '',
+          header: ListenableBuilder(listenable: _data, builder: (context, _) {
+            final f = _data.first, can = f['can'] == true, total = _n(f['total']);
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (f.isNotEmpty) _box(context, [
+                Text('${f['title'] ?? ''}', style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w800)),
+                if (total > 0) Padding(padding: const EdgeInsets.only(top: 8), child: _Stars(f['stars'] as num, n: total, size: 22)),
+              ]),
+              if (can) _box(context, [
+                _title(_map(f['my']).isEmpty ? 'How was the course?' : 'My review'),
+                Row(children: [for (var i = 1; i <= 5; i++) IconButton(tooltip: '$i star${i == 1 ? '' : 's'}', isSelected: i <= _stars, padding: const EdgeInsets.all(4), onPressed: () => setState(() => _stars = i), icon: Icon(i <= _stars ? Icons.star_rounded : Icons.star_outline_rounded, size: 34, color: Look.on(context, _gold)))]),
+                const SizedBox(height: 8),
+                TextField(controller: _text, minLines: 2, maxLines: 6, maxLength: 1000, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'What did you learn, and how was the teacher? (optional)', counterText: '')),
+                const SizedBox(height: 10),
+                SizedBox(width: double.infinity, height: 46, child: FilledButton(onPressed: _busy ? null : _save, child: _busy ? _busyRing(20) : Text(_map(f['my']).isEmpty ? 'Post review' : 'Save'))),
+              ]),
+              if (_data.loaded && _data.items.isEmpty && !_data.busy && !can) const Nothing(icon: Icons.star_outline, title: 'No reviews yet', text: 'Members who finish the course can leave one.'),
+            ]);
+          }),
+          item: (_, x, __) => _ReviewCard(x, reply: x['can_reply'] == true ? () => _reply(x) : null, delete: x['can_delete'] == true ? () => _delete(x) : null),
+        ),
+      );
+}
+
+class _ReviewCard extends StatelessWidget {
+  final Json x;
+  final bool course;
+  final VoidCallback? reply, delete;
+  const _ReviewCard(this.x, {this.course = false, this.reply, this.delete});
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return _box(context, [
+      Row(children: [
+        InkWell(onTap: () => Native.open('${x['profile']}'), child: Avatar('${x['avatar']}', 19)),
+        const SizedBox(width: 11),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          InkWell(onTap: () => Native.open('${x['profile']}'), child: NameLine(x)),
+          Row(children: [_Stars(x['stars'] as num), const SizedBox(width: 7), Flexible(child: Text(ago(x['ago']), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.onSurfaceVariant)))]),
+        ])),
+      ]),
+      if (course) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${x['course']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.onSurfaceVariant))),
+      if ('${x['text']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${x['text']}', style: const TextStyle(fontSize: 14.5, height: 1.45))),
+      if ('${x['reply']}'.isNotEmpty) Container(width: double.infinity, margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)), child: Text.rich(TextSpan(text: 'Reply of the teacher\n', style: const TextStyle(fontSize: 13.5, height: 1.5, fontWeight: FontWeight.w700), children: [TextSpan(text: '${x['reply']}', style: const TextStyle(fontWeight: FontWeight.w400))]))),
+      if (reply != null || delete != null) Wrap(children: [
+        if (reply != null) TextButton(onPressed: reply, child: Text('${x['reply']}'.isEmpty ? 'Reply' : 'Edit reply')),
+        if (delete != null) TextButton(onPressed: delete, child: const Text('Delete')),
+      ]),
+    ]);
+  }
+}
+
+/// A training center with its open courses and latest reviews.
+class CenterPage extends StatefulWidget {
+  final int id;
+  const CenterPage(this.id, {super.key});
+  @override
+  State<CenterPage> createState() => _CenterPageState();
+}
+
+class _CenterPageState extends State<CenterPage> with _Load {
+  late final _data = Paged('courses', query: {'t': 'list', 'center': '${widget.id}'})..start();
+  @override
+  Future<Json> read() => _get('center', {'id': '${widget.id}'});
+  @override
+  void dispose() { _data.dispose(); super.dispose(); }
+
+  Future<void> _edit() async {
+    final r = await Native.push<String>(CenterFormPage(id: widget.id));
+    if (!mounted || r == null) return;
+    if (r == 'gone') return Navigator.of(context).pop();
+    load();
+    _data.refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme, x = _map(j?['center']), latest = _maps(x['latest']);
+    return Scaffold(
+      backgroundColor: pageGrey(context),
+      appBar: AppBar(title: const Text('Training center'), actions: [if (x['mine'] == true) TextButton.icon(onPressed: _edit, icon: const Icon(Icons.edit_outlined, size: 19), label: const Text('Edit'))]),
+      body: j == null ? wait() : PagedList(
+        _data,
+        empty: '',
+        header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            margin: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+            clipBehavior: Clip.antiAlias,
+            decoration: Look.card(context),
+            child: Stack(children: [
+              Container(height: 74, decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF0B4A94), Color(0xFF0A78CF), Color(0xFF1B8FE0)]))),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 36, 16, 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.surface, width: 3)), child: _Logo('${x['logo']}', 72)),
+                const SizedBox(height: 10),
+                Text('${x['name']}', style: const TextStyle(fontSize: 20, height: 1.25, fontWeight: FontWeight.w800)),
+                if (_n(x['reviews']) > 0) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: _Stars(x['stars'] as num, n: _n(x['reviews']), size: 19)),
+                for (final (i, k) in const [(Icons.sell_outlined, 'field'), (Icons.place_outlined, 'place')]) if ('${x[k]}'.isNotEmpty) _info(context, i, '${x[k]}'),
+                if ('${x['site']}'.isNotEmpty) _info(context, Icons.language, '${x['site_text']}', onTap: () => Native.open('${x['site']}')),
+                if (x['message'] == true) Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: () => Native.push(ChatPage(to: _n(x['uid']), name: '${x['by']}')), icon: const Icon(Icons.chat_bubble_outline, size: 19), label: const Text('Message')))),
+              ])),
+            ]),
+          ),
+          _box(context, [
+            if ('${x['about']}'.isNotEmpty) ...[_title('About'), SelectableText('${x['about']}', style: const TextStyle(fontSize: 15, height: 1.5)), const SizedBox(height: 8)],
+            InkWell(onTap: '${x['by_url']}'.isEmpty ? null : () => Native.open('${x['by_url']}'), child: Text.rich(TextSpan(text: 'Managed by ', style: TextStyle(fontSize: 13.5, color: c.onSurfaceVariant), children: [TextSpan(text: '${x['by']}', style: TextStyle(fontWeight: FontWeight.w600, color: c.primary))]))),
+          ]),
+          if (latest.isNotEmpty) ...[headline('Latest reviews'), for (final r in latest) _ReviewCard(r, course: true)],
+          ListenableBuilder(listenable: _data, builder: (_, __) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [headline('Open courses${_data.loaded && _n(_data.first['total']) > 0 ? ' (${_data.first['total']})' : ''}'), if (_data.loaded && _data.items.isEmpty && !_data.busy) const Nothing(icon: Icons.school_outlined, title: 'No open courses right now')])),
+        ]),
+        item: (_, x, __) => _CourseCard(x, () { if (mounted) _data.refresh(); }, key: ValueKey('c${x['id']}')),
+      ),
+    );
+  }
+}
+
+/// A new training center, or a change to one. Answers 'saved' or 'gone'.
+class CenterFormPage extends StatefulWidget {
+  final int? id;
+  const CenterFormPage({super.key, this.id});
+  @override
+  State<CenterFormPage> createState() => _CenterFormPageState();
+}
+
+class _CenterFormPageState extends State<CenterFormPage> with _Asks, _Load {
+  @override
+  Future<Json> read() => _get('center_form', {if (widget.id != null) 'id': '${widget.id}'});
+  @override
+  void got() {
+    final now = _map(j!['now']);
+    String v(String k) => '${now[k] ?? ''}';
+    ask('name', 'text', 'Name', v: v('name'), req: true, max: 100);
+    ask('logo', 'upload', 'Logo', v: v('logo'), more: const {'handle': 'x-image'});
+    ask('about', 'long', 'About', v: v('about'), max: 3000, hint: 'What do you teach, and since when?');
+    ask('category_id', 'pick', 'Main field', v: v('category_id'), opts: [['', 'None'], ..._opts(j!['cats'])]);
+    ask('location', 'text', 'Location', v: v('location'), max: 100, hint: 'City, province');
+    ask('website', 'url', 'Website', v: v('website'), max: 200, hint: 'www.example.com');
+  }
+
+  void _go() {
+    if (!check({'name': val('name').length < 2 ? 'Enter the name of the training center' : null})) return;
+    submit(() async {
+      final a = await _send('center_save', {'id': '${widget.id ?? ''}', for (final n in asks.keys) n: val(n)}), id = int.tryParse(RegExp(r'center=(\d+)').firstMatch('${a['go'] ?? ''}')?.group(1) ?? '');
+      if (!mounted) return;
+      Native.say(context, 'Saved');
+      Navigator.of(context).pop('saved');
+      if (widget.id == null && id != null) Native.push(CenterPage(id));
+    });
+  }
+
+  Future<void> _delete() async {
+    if (!await sure(context, 'Delete this training center?', 'Delete', text: 'Your courses will stay.')) return;
+    submit(() async { await _send('center_delete', {'id': '${widget.id}'}); if (mounted) { Native.say(context, 'Deleted'); Navigator.of(context).pop('gone'); } });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: pageGrey(context),
+        appBar: AppBar(title: Text(widget.id == null ? 'Add a training center' : 'Edit training center'), actions: [if (widget.id != null && j != null) IconButton(tooltip: 'Delete training center', onPressed: sending ? null : _delete, icon: const Icon(Icons.delete_outline))]),
+        bottomNavigationBar: j == null ? null : save('Save', _go),
+        body: j == null ? wait() : ListView(padding: const EdgeInsets.only(bottom: 20), children: [_box(context, [const SizedBox(height: 4), for (final n in asks.keys) q(n)])]),
+      );
+}
+
+/// The member's course alerts: told when a new course fits.
+class CourseAlertsPage extends StatefulWidget {
+  final Map<String, String> fill;
+  const CourseAlertsPage({super.key, this.fill = const {}});
+  @override
+  State<CourseAlertsPage> createState() => _CourseAlertsPageState();
+}
+
+class _CourseAlertsPageState extends State<CourseAlertsPage> with _Asks, _Load {
+  @override
+  Future<Json> read() => _get('alerts');
+  @override
+  void got() {
+    final o = _map(j!['opts']);
+    String v(String k) => widget.fill[k] ?? '';
+    ask('query', 'text', 'Course or word (optional)', v: v('query'), max: 80, hint: 'Baking');
+    ask('category_id', 'pick', 'Category', v: v('category_id'), opts: [['', 'All categories'], ..._opts(j!['cats'])]);
+    ask('place', 'text', 'City or province (optional)', v: v('place'), max: 80);
+    ask('mode', 'pick', 'How it is held', v: v('mode'), opts: [['', 'Any'], ..._opts(o['mode'])]);
+    ask('level', 'pick', 'Level', v: v('level'), opts: [['', 'Any'], ..._opts(o['level'])]);
+    ask('free', 'yes', 'Free courses only', v: v('free') == '1');
+  }
+
+  Future<void> _change(String act, Map<String, String> body, String said) => submit(() async {
+        final a = await _send(act, body);
+        // a refusal comes as words alone, a change comes with the new list
+        if (a['template'] == null && '${a['message'] ?? ''}'.isNotEmpty) throw GkError('${a['message']}');
+        await load();
+        if (mounted) Native.say(context, said);
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final l = _maps(j?['items']);
+    return Scaffold(
+      backgroundColor: pageGrey(context),
+      appBar: AppBar(title: const Text('Course alerts')),
+      body: j == null ? wait() : ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Text('Get a notification when a new course fits.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
+        if (l.isNotEmpty) _box(context, [Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: _title('My alerts')), for (final x in l) ListTile(leading: const Icon(Icons.notifications_active_outlined), title: Text('${x['text']}'), trailing: IconButton(tooltip: 'Remove ${x['text']}', icon: const Icon(Icons.close), onPressed: sending ? null : () => _change('alert_delete', {'id': '${x['id']}'}, 'The alert was removed.')))], pad: const EdgeInsets.symmetric(vertical: 6)),
+        _box(context, [_title('New alert'), const SizedBox(height: 6), for (final n in asks.keys) q(n), SizedBox(width: double.infinity, height: 46, child: FilledButton(onPressed: sending ? null : () => _change('alert_save', {for (final n in asks.keys) if (n != 'free') n: val(n), if (asks['free']!['v'] == true) 'free': '1'}, 'The alert is on.'), child: sending ? _busyRing(20) : const Text('Turn on this alert')))]),
+      ]),
+    );
+  }
 }

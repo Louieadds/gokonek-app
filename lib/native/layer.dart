@@ -10,6 +10,7 @@ import 'chat.dart';
 import 'compose.dart';
 import 'courses.dart';
 import 'events.dart';
+import 'groupadmin.dart';
 import 'home.dart';
 import 'jobs.dart';
 import 'keep.dart';
@@ -235,6 +236,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
         if (a == 'messages') w = ChatPage(chat: id);
       }
       if (a == 'people' && s.length == 2) w = PeoplePage(at: s[1] == 'sent_requests' ? 2 : 1);
+      if (a == 'groups' && s.length == 4 && s[2] == 'settings') w = switch (s[3]) { 'requests' => GroupRequestsPage(s[1]), 'rules' => GroupRulesPage(s[1]), _ => null };
       if ((a == 'groups' || a == 'pages') && s.length == 2) w = s[1] == 'joined' || s[1] == 'liked' || s[1] == 'manage' ? SpacesPage(a, at: s[1] == 'manage' ? 2 : 1) : s[1] == 'category' ? null : SpacePage(a == 'groups' ? 'group' : 'page', s[1]);
     }
     if (a == 'jobs' && !q.containsKey('page')) {
@@ -265,10 +267,10 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     if (a == 'gomatch' && q.length == 1 && int.tryParse(q['match'] ?? '') != null) w = MatchChatPage(int.parse(q['match']!));
     if (a == 'chat' && q.length == 1 && int.tryParse(q['chat'] ?? '') != null) w = RoomPage(int.parse(q['chat']!));
     if (a == 'courses' && !q.containsKey('page')) {
-      final cat = s.length > 2 && s[1] == 'category' ? int.tryParse(s[2]) : null, at = const {'enrolled': 1, 'manage': 2}[q['view']] ?? 0;
-      w = CoursesPage(at: at, filters: {if (at == 0) ...{...q}..remove('view'), if (cat != null) 'category_id': '$cat', if (s.length > 2 && s[1] == 'search') 'query': s[2]});
+      final cat = s.length > 2 && s[1] == 'category' ? int.tryParse(s[2]) : null, at = const {'centers': 1, 'enrolled': 2, 'manage': 3}[q['view']] ?? 0, ce = int.tryParse(q['center'] ?? '');
+      w = ce != null ? CenterPage(ce) : CoursesPage(at: at, filters: {if (at == 0) ...{...q}..remove('view'), if (cat != null) 'category_id': '$cat', if (s.length > 2 && s[1] == 'search') 'query': s[2]});
     }
-    if (a == 'my' && s.length == 2 && s[1] == 'courses') w = const CoursesPage(at: 2);
+    if (a == 'my' && s.length == 2 && s[1] == 'courses') w = const CoursesPage(at: 3);
     if (a == 'search') w = SearchPage(q: q['query'] ?? (s.length > 2 ? s[2] : ''));
     if (w == null) {
       if (a == 'messages' || a == 'posts' || a == 'groups' || a == 'pages') return false;
