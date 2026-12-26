@@ -83,6 +83,7 @@ class GkApi {
     if (shown != null) throw GkError(_clean(shown));
     final to = RegExp(r"window\.location(?:\.href)?\s*=\s*'([^']+)'").firstMatch(cb)?.group(1);
     if (to != null) return {...Map<String, dynamic>.from(j), 'go': to};
+    if (j['redirect'] is String && '${j['redirect']}'.startsWith('http')) return {...Map<String, dynamic>.from(j), 'go': '${j['redirect']}'};
     if (cb.contains('response.path')) return {...Map<String, dynamic>.from(j), 'go': '${j['path'] ?? ''}'};
     if (j['error'] == true || j['error'] is String) throw GkError(_clean('${j['message'] ?? (j['error'] is String ? j['error'] : 'This could not be done. Please try again.')}'));
     return Map<String, dynamic>.from(j);
@@ -93,7 +94,7 @@ class GkApi {
   /// Any page of the site as plain blocks (gkapp/page.php), or one of its pop-up forms.
   static Future<Json> page({String? path, String? modal}) async {
     if (sample != null) return sample!('page', {'path': path ?? '', 'modal': modal ?? ''});
-    final u = Uri.parse('${AppConfig.site}/gkapp/page.php').replace(queryParameters: {if (path != null) 'path': path, if (modal != null) 'modal': modal});
+    final u = Uri.parse('${AppConfig.site}/gkapp/page.php').replace(queryParameters: {'v': '2', if (path != null) 'path': path, if (modal != null) 'modal': modal});
     final j = _decode(await _send(http.Request('GET', u), seconds: 35));
     if (j is! Json) throw const GkError('No connection. Please try again.');
     if (j['ok'] != true && j.containsKey('signed_in')) Native.off();

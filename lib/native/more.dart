@@ -214,14 +214,14 @@ class _SpacePageState extends State<SpacePage> {
                 PopupMenuButton<int>(
                   tooltip: 'Manage group',
                   icon: Badge(isLabelVisible: (s['asks'] as int? ?? 0) > 0, label: Text('${s['asks']}'), child: const Icon(Icons.settings_outlined)),
-                  onSelected: (i) => i == 2 ? Native.openWeb('${s['url']}/settings') : _manage(i == 0),
+                  onSelected: (i) => i == 2 ? Native.open('${s['url']}/settings') : _manage(i == 0),
                   itemBuilder: (_) => [
                     if (s['privacy'] != 'public') PopupMenuItem(value: 0, child: Text((s['asks'] as int? ?? 0) > 0 ? 'Join requests (${s['asks']})' : 'Join requests')),
                     const PopupMenuItem(value: 1, child: Text('Rules and questions')),
                     const PopupMenuItem(value: 2, child: Text('All settings')),
                   ],
                 )
-              else if (s != null) IconButton(tooltip: s['admin'] == true ? 'Manage on the website' : 'Open on the website', icon: Icon(s['admin'] == true ? Icons.settings_outlined : Icons.open_in_new), onPressed: () => Native.openWeb('${s['url']}${s['admin'] == true ? '/settings' : ''}')),
+              else if (s != null) IconButton(tooltip: s['admin'] == true ? 'Settings' : 'Open on the website', icon: Icon(s['admin'] == true ? Icons.settings_outlined : Icons.open_in_new), onPressed: () => s['admin'] == true ? Native.open('${s['url']}/settings') : Native.openWeb('${s['url']}')),
             ]),
             floatingActionButton: s?['post'] != true ? null : FloatingActionButton.extended(onPressed: () async { final ok = await Native.push<bool>(ComposePage(handle: widget.kind, id: s!['id'] as int, where: '${s['title']}')); if (ok == true) _d.refresh(); }, icon: const Icon(Icons.edit), label: const Text('Post')),
             body: PagedList(_d, header: s == null ? null : _head(context, s), empty: s?['open'] == false ? 'Join this group to see its posts.' : s?['paid'] == true ? 'Subscribe on the website to see the posts.' : 'No posts yet', item: (_, p, __) => FeedItem(p, key: ObjectKey(p), changed: () {})),

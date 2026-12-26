@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../config.dart';
 import 'api.dart';
+import 'extras.dart';
 import 'form.dart';
 import 'join.dart';
 import 'look.dart';
@@ -108,14 +109,16 @@ class Blocks {
     if (b['modal'] is String) { final ok = await Native.push(FormPage(modal: '${b['modal']}', title: '${b['v']}')); if (ok == true) reload(); return; }
     if (b['copy'] is String) { await Clipboard.setData(ClipboardData(text: '${b['copy']}')); if (c.mounted) Native.say(c, 'Link copied'); return; }
     if (b['post'] is String) {
+      if (b['ask'] is String && !await sure(c, '${b['ask']}', '${b['v']}')) return;
       try {
         final d = b['body'] is Map ? _m(b['body']) : const <String, dynamic>{};
         if (d['do'] == 'group-join') {
           if (await joinGroup(c, int.tryParse('${d['id']}') ?? 0) != null) reload();
           return;
         }
-        final a = await GkApi.submit({'kind': '${b['post']}'.contains('/includes/ajax/') ? 'site' : 'api', 'url': b['post']}, {for (final e in _m(b['body']).entries) e.key: ['${e.value}']}, {});
+        final a = await GkApi.submit({'kind': b['kind'] ?? ('${b['post']}'.contains('/includes/ajax/') ? 'site' : 'api'), 'url': b['post']}, {for (final e in _m(b['body']).entries) e.key: ['${e.value}']}, {});
         if (c.mounted) Native.say(c, a['saved'] == true ? 'Saved' : a['saved'] == false ? 'Removed from Saved' : 'Done');
+        if (b['to'] is String) { Native.nav.currentState?.popUntil((r) => r.isFirst); Native.open('${b['to']}'); return; }
         reload();
       } catch (e) {
         if (c.mounted) Native.say(c, e);

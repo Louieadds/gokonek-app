@@ -198,7 +198,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
   /// First words of an address that are not a member's name.
   static const _known = {'admincp', 'modcp', 'ads', 'agarwood', 'ai-chat', 'api', 'apis', 'badge-store', 'blogs', 'boosted', 'connect', 'contacts', 'contests', 'contest', 'courses', 'create_course', 'create_lms', 'course_page', 'course_feed', 'enrolled_course', 'dating', 'developers', 'directory', 'esports', 'events', 'fitness', 'food', 'forums', 'funding', 'games', 'gkapp', 'gkpay', 'gobusiness', 'goevents', 'goauto', 'goproperty', 'goservices', 'goclean', 'gotranslate', 'gomatch', 'gonotes', 'hotels', 'im', 'influencers', 'jobs', 'live', 'live-map', 'lms', 'lms_post', 'market', 'merits', 'movie', 'movies', 'music', 'my', 'my_course', 'offers', 'packages', 'photos', 'portfolio', 'reset', 'revoke', 'services', 'settings', 'share', 'signin', 'signout', 'signup', 'sohbet', 'started', 'static', 'statistics', 'storage', 'support', 'tickets', 'upgraded', 'wallet', 'watch', 'activation', 'content', 'dtr-app', 'android', 'app-login', 'people'};
   /// Pages that only work with their own scripts: payments, live, games, long posting forms.
-  static final _web = RegExp(r'^/(admincp|modcp|sign(in|up|out)|reset|connect|gkpay|gomatch|gonotes|ai-chat|chat|live-map|im|games|music|movies?|contests?|badge-store|goauto/(adcreate|checkout|payment)|goproperty/(map|broker|console)|goservices/(billing|sponsor)|gobusiness/(create|chat|checkout)|market/(new|edit|cart|checkout)|settings/payments)(/|$|\?)');
+  static final _web = RegExp(r'^/(admincp|modcp|sign(in|up|out)|reset|connect|gkpay|gomatch|gonotes|ai-chat|chat|live-map|im|games|music|movies?|contests?|goauto/admin|goproperty/(admin|console|import)|goservices/admin|gobusiness/gopera|market/(new|edit|cart|checkout)|settings/payments)(/|$|\?)');
 
   /// Opens the address in a native screen. False: the website has to show it.
   static bool show(Uri u) {
@@ -251,6 +251,8 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
       if (one && int.tryParse(q['leads'] ?? '') != null && !q.containsKey('export')) w = LeadsPage(int.parse(q['leads']!));
       if (one && !q.containsKey('report') && !q.containsKey('leads')) w = AdsPage(at: q['status'] ?? '');
     }
+    if (a == 'market' && s.length == 2 && s[1] == 'new') w = const SellPage();
+    if (a == 'games' && s.length > 1 && (s[1] == 'played' || s[1] == 'genre')) w = const GamesPage();
     if (a == 'my' && s.length == 2 && s[1] == 'jobs') w = const JobsPage(at: 3);
     if (a == 'goevents' && s.length >= 2) {
       final e = s[1] == 'event' && s.length == 3 ? int.tryParse(s[2].split('-').first) : null;
@@ -284,10 +286,13 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     if (a == 'my' && s.length == 2 && s[1] == 'courses') w = const CoursesPage(at: 3);
     if (a == 'search') w = SearchPage(q: q['query'] ?? (s.length > 2 ? s[2] : ''));
     if (w == null) {
+      // settings and categories of groups and pages are read from the website and drawn here
+      if ((a == 'groups' || a == 'pages') && s.length > 2 && (s[2] == 'settings' || s[1] == 'category')) { Native.push(SitePage(q.isEmpty ? u.path : '${u.path}?${u.query}')); return true; }
+      if (a == 'messages' && s.length == 2 && s[1] == 'new') { Native.goTab(2); return true; }
       if (a == 'messages' || a == 'posts' || a == 'groups' || a == 'pages') return false;
       final path = q.isEmpty ? u.path : '${u.path}?${u.query}';
       if (_web.hasMatch(path) || (a == 'started')) return false;
-      w = !_known.contains(a) && RegExp(r'^[A-Za-z0-9._]+$').hasMatch(a) ? (one ? ProfilePage(username: a) : null) : SitePage(path);
+      w = !_known.contains(a) && RegExp(r'^[A-Za-z0-9._]+$').hasMatch(a) ? (one || s.length == 2 && const {'photos', 'videos', 'reels', 'friends', 'followers', 'followings', 'likes', 'groups', 'events', 'products'}.contains(s[1]) ? ProfilePage(username: a) : null) : SitePage(path);
       if (w == null) return false;
     }
     Native.push(w);
