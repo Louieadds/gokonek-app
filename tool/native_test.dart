@@ -234,7 +234,7 @@ void main() {
     await settle(t);
     await t.tap(find.text('5 viewers  ❤️🔥'));
     await settle(t);
-    expect(find.text('Sexy! 🔥'), findsOneWidget); // the owner reads the reply itself
+    await t.scrollUntilVisible(find.text('Sexy! 🔥'), 120, scrollable: find.byType(Scrollable).last); // the owner reads the reply itself
     await t.drag(find.byType(ListView).last, const Offset(0, -900));
     await settle(t);
     expect(find.text('Only you can see this list.'), findsOneWidget);
