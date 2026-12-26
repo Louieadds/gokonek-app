@@ -154,7 +154,7 @@ class _ShellState extends State<Shell> {
     _ringEvents();
     Native.open = _openFromNative;
     Native.openWeb = (u) => _openFromNative(u, web: true);
-    Native.keepPhoto = (p) => Gal.putImage(p, album: 'GoKonek');
+    Native.keepPhoto = (p) async { if (!await Gal.hasAccess(toAlbum: true)) await Gal.requestAccess(toAlbum: true); await Gal.putImage(p, album: 'GoKonek'); };
     Native.outside = (u) { final p = Uri.tryParse(u); if (p != null && p.scheme == 'https') _external(p); };
     // PayPal has to come back to the same sign-in, or the wallet is not credited: it stays inside the app
     Native.pay = (u) { final p = Uri.tryParse(u); if (p == null) return; if (_inside(p) || _payHost(p)) { _open(u, web: true); } else { _external(p); } };
