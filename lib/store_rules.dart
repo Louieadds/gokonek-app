@@ -5,13 +5,17 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 /// App Store rule 3.1.1 and the Google Play payments rule: digital things may only be sold inside an app with the store's own
 /// billing. GoKonek takes payments by itself, so the apps simply do not show them. The website is unchanged.
 /// iPhone: memberships, badges, boosts, ads, GoMatch Premium, wallet top-ups and paid plans of the modules.
-/// Android: badges, memberships (GoMatch Premium too) and the GoServices plans (owner's choice, Dec 26, 2026).
+/// Android: badges, memberships (GoMatch Premium too), GoServices plans, boosts and GK AI image credits (owner's choice, Dec 26, 2026).
 /// Real-world goods and services (Marketplace items, vehicles, property, GoStay stays, event tickets) stay available.
 class StoreRules {
   /// The iPhone app. Everything else, the mobile view too, follows the Android list.
   static bool iphone = !kIsWeb && Platform.isIOS;
 
+  /// GK AI image credits: used up in the app, bought on the website.
+  static const sellsCredits = false;
+
   static final _android = <RegExp>[
+    RegExp(r'^/boosted(/|$)'),
     RegExp(r'^/(packages|upgraded)(/|$)'),
     RegExp(r'^/badge-store(/|$)'),
     RegExp(r'^/agarwood/badges(/|$)'),
@@ -41,21 +45,27 @@ class StoreRules {
   static bool _bad(Object? url) => url is String && url.isNotEmpty && isBlocked(Uri.tryParse(url) ?? Uri());
 
   /// The blocks of a page read from the website, without the buttons and links that lead to those purchases.
-  static List clean(List l) => [
-        for (final b in l)
-          if (b is! Map) b
-          else if (!_bad(b['url'])) {
-            ...b,
-            if (b['v'] is List) 'v': clean(b['v'] as List),
-            if (b['btn'] is Map && _bad((b['btn'] as Map)['url'])) 'btn': null,
-          },
-      ].where((b) => b is! Map || !(const {'links', 'ul', 'list'}.contains(b['t']) && b['v'] is List && (b['v'] as List).isEmpty)).toList();
+  static List clean(List l) {
+    final out = [];
+    var gone = false; // what stood right under the last heading was taken out
+    void close() { if (gone && out.isNotEmpty && out.last is Map && (out.last as Map)['t'] == 'h') out.removeLast(); gone = false; }
+    for (final b in l) {
+      if (b is! Map) { out.add(b); continue; }
+      final v = b['v'], kept = v is List ? clean(v) : null;
+      if (_bad(b['url']) || (kept != null && kept.isEmpty && (v as List).isNotEmpty)) { gone = true; continue; }
+      if (b['t'] == 'h') { close(); } else { gone = false; }
+      out.add({...b, if (kept != null) 'v': kept, if (b['btn'] is Map && _bad((b['btn'] as Map)['url'])) 'btn': null});
+    }
+    close();
+    return out;
+  }
 
   /// Hides the buttons and links that lead to those purchases (also ones added to the page later).
   static String get css => iphone ? _iphoneCss : _androidCss;
   static const _androidCss = r'''
 a[href*="/packages"], a[href*="/upgraded"], a[href*="/badge-store"], a[href*="/agarwood/badges"], a[href*="/gomatch/premium"],
-a[href*="/goservices/plans"], a[href*="/goservices/sponsor"], a[href*="/goservices/billing"], .bs-btn-checkout
+a[href*="/goservices/plans"], a[href*="/goservices/sponsor"], a[href*="/goservices/billing"], .bs-btn-checkout,
+a[href*="/boosted"], .js_boost-post, .js_boost-page, .js_boost-group, .js_boost-event
 { display: none !important; }
 ''';
   static const _iphoneCss = r'''

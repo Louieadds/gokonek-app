@@ -1129,6 +1129,15 @@ void main() {
     for (final p in const ['/blogs/new', '/agarwood/create', '/goservices/calendar', '/goservices/near', '/goauto/compare', '/gobusiness/mine', '/settings/addresses', '/live', '/live?group_id=4', '/goevents/my/tickets', '/goevents/ticket/r12', '/goevents/order/K7M2', '/goevents/checkin/5?code=AB12', '/settings/security/sessions', '/goproperty/broker', '/goservices/billing', '/goservices/sponsor?listing=4', '/goauto/create-ad', '/goauto/checkout?item=pro', '/gobusiness/create', '/groups/x/settings/members', '/groups/x/settings', '/pages/x/settings/info', '/pages/category/4/food', '/market/new', '/games/genre/3/puzzle', '/some.member/photos', '/ads', '/ads/new?post=7', '/ads/edit/1', '/ads?leads=2', '/ads?report=2']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$p')), isTrue, reason: p); }
   });
 
+  testWidgets('GK AI pictures: no credits for sale in the app', (t) async {
+    small(t);
+    await t.pumpWidget(const MaterialApp(home: AiImagePage()));
+    await settle(t);
+    expect(find.text('Load credits'), findsNothing);
+    expect(find.text('Create the image'), findsOneWidget); // credits they already have still work
+    await gone(t);
+  });
+
   testWidgets('Update: downloads in the background, installs when the app is left and nothing is lost', (t) async {
     const ch = MethodChannel('de.ffuf.in_app_update/methods');
     final calls = <String>[];
@@ -1160,7 +1169,7 @@ void main() {
 
   test('Store rules: no badges, memberships or service plans; goods and the wallet stay', () {
     bool off(String u) => StoreRules.isBlocked(Uri.parse('https://gokonek.com$u'));
-    for (final u in const ['/packages', '/upgraded', '/badge-store', '/badge-store/checkout', '/agarwood/badges?pay=nursery', '/gomatch/premium', '/goservices/plans', '/goservices/billing']) { expect(off(u), true, reason: u); expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); }
+    for (final u in const ['/boosted/posts', '/packages', '/upgraded', '/badge-store', '/badge-store/checkout', '/agarwood/badges?pay=nursery', '/gomatch/premium', '/goservices/plans', '/goservices/billing']) { expect(off(u), true, reason: u); expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); }
     for (final u in const ['/wallet', '/wallet/add', '/ads', '/market', '/agarwood', '/goservices', '/goservices/near', '/goevents/my/tickets', '/settings/membership', '/goproperty/plans']) { expect(off(u), false, reason: u); }
     StoreRules.iphone = true;
     expect(off('/wallet'), true);
@@ -1168,6 +1177,7 @@ void main() {
     final b = StoreRules.clean([
       {'t': 'p', 'v': 'Your plan'}, {'t': 'btn', 'v': 'Upgrade', 'url': 'https://gokonek.com/packages'}, {'t': 'btn', 'v': 'Save', 'post': '/x'},
       {'t': 'card', 'v': [{'t': 'links', 'v': [{'v': 'Badge Store', 'url': 'https://gokonek.com/badge-store'}]}, {'t': 'kv', 'v': [['a', 'b']]}]},
+      {'t': 'h', 'v': 'What you can boost'}, {'t': 'meters', 'v': [{'v': 'Boosted Posts', 'url': 'https://gokonek.com/boosted/posts'}]},
     ]);
     expect(b.length, 3);
     expect(((b[2] as Map)['v'] as List).length, 1);
@@ -2057,9 +2067,7 @@ void main() {
     expect(m.profile, 'https://gokonek.com/sample.member');
     expect([for (final l in m.links) '${l.label}|${l.value}'], ['GoAuto|', 'Membership|Silver', 'Wallet|₱1,045.44', 'Help and support|']);
     final ads = [for (final m in SiteMenu.groups['Advertising'] ?? <Module>[]) if (m.url.contains('/boosted/')) m];
-    expect(ads.length, greaterThan(1));
-    expect(ads.map((m) => m.icon).toSet().length, ads.length); // each its own picture
-    expect(ads.first.label, 'Boost posts');
+    expect(ads, isEmpty); // boosts are not sold in the app
   });
 
   for (final dark in [false, true]) {

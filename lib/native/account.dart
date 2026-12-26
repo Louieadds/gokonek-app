@@ -532,7 +532,7 @@ const _sets = <_Set>[
   (path: '/settings/blocking', title: 'Blocked people', sub: 'See and unblock', icon: Icons.block, color: 0xFFB91C1C, group: 'Privacy and alerts'),
   (path: '/settings/notifications', title: 'Notifications', sub: 'What we tell you about', icon: Icons.notifications_none, color: 0xFFB45309, group: 'Privacy and alerts'),
   (path: '/content/plugins/gk-ai-reply/seller.php', title: 'AI auto-reply', sub: 'Answers buyers while you are offline', icon: Icons.smart_toy_outlined, color: 0xFF7C3AED, group: 'Privacy and alerts'),
-  (path: '/settings/membership', title: 'Membership', sub: 'Your plan and what you can boost', icon: Icons.workspace_premium_outlined, color: 0xFFB45309, group: 'Money'),
+  (path: '/settings/membership', title: 'Membership', sub: 'Your plan', icon: Icons.workspace_premium_outlined, color: 0xFFB45309, group: 'Money'),
   (path: '/settings/monetization', title: 'Earn from my content', sub: 'Paid chat, calls and subscribers', icon: Icons.savings_outlined, color: 0xFF15803D, group: 'Money'),
   (path: '/settings/monetization/coupons', title: 'Coupons', sub: 'Discounts for your subscribers', icon: Icons.local_offer_outlined, color: 0xFFBE185D, group: 'Money'),
   (path: '/settings/monetization/payments', title: 'Withdraw earnings', sub: 'Ask for a payout', icon: Icons.payments_outlined, color: 0xFF0F766E, group: 'Money'),
