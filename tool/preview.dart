@@ -15,6 +15,7 @@ import 'package:gokonek_app/native/form.dart';
 import 'package:gokonek_app/native/layer.dart';
 import 'package:gokonek_app/native/live.dart';
 import 'package:gokonek_app/native/look.dart';
+import 'package:gokonek_app/native/menu.dart';
 import 'package:gokonek_app/native/talk.dart';
 
 import 'sample.dart';
@@ -123,41 +124,16 @@ class _ShellState extends State<_Shell> {
     _send(j.toJS);
   }
 
-  void _sheet(String title, List<(IconData, String, Color, VoidCallback)> l, {List<Widget> more = const []}) => showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (c) => SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              GridView.count(crossAxisCount: 4, shrinkWrap: true, mainAxisSpacing: 10, crossAxisSpacing: 10, physics: const NeverScrollableScrollPhysics(), children: [
-                for (final x in l)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () { Navigator.pop(c); x.$4(); },
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(width: 48, height: 48, decoration: BoxDecoration(color: x.$3.withValues(alpha: .1), borderRadius: BorderRadius.circular(14)), child: Icon(x.$1, color: x.$3, size: 26)), const SizedBox(height: 6), Text(x.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))]),
-                  ),
-              ]),
-              ...more.map((w) => GestureDetector(child: w)),
-            ]),
-          ),
-        ),
-      );
-
-  void _create() => _sheet('Create', [for (final it in createItems) (it.icon, it.label, AppConfig.brand, () {
+  void _create() => showCreate(context, (it) {
         if (it.url != null) return Native.open(it.url!);
         final m = it.modal!;
         Native.push(m.startsWith('posts/publisher') ? const ComposePage() : m.startsWith('posts/story') ? const StoryCompose() : m.startsWith('posts/product') ? const SellPage() : FormPage(modal: m));
-      })]);
+      });
 
-  void _menu() => _sheet('Menu', [for (final g in SiteMenu.groups.values) for (final m in g) (m.icon, m.label, Look.on(context, m.color), () => Native.open(m.url))], more: [
-        const Padding(padding: EdgeInsets.only(top: 18), child: Text('My account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-        for (final l in [const MenuLink('My profile', Icons.person_outline, '${AppConfig.site}/you'), const MenuLink('Saved', Icons.bookmark_border, '${AppConfig.site}/saved'), const MenuLink('Groups', Icons.groups_outlined, '${AppConfig.site}/groups'), ...menuLinks])
-          Builder(builder: (c) => ListTile(contentPadding: EdgeInsets.zero, leading: Icon(l.icon), title: Text(l.label, style: const TextStyle(fontWeight: FontWeight.w600)), trailing: const Icon(Icons.chevron_right, size: 20), onTap: () { Navigator.pop(c); Native.open(l.url); })),
-        ValueListenableBuilder(valueListenable: _dark, builder: (_, d, __) => SwitchListTile(contentPadding: EdgeInsets.zero, secondary: const Icon(Icons.dark_mode_outlined), title: const Text('Dark mode', style: TextStyle(fontWeight: FontWeight.w600)), value: d, onChanged: (v) => _dark.value = v)),
+  /// The same words the website sends to the app, sample amounts.
+  void _menu() => showAppMenu(context, open: Native.open, dark: _dark, onDark: () => _dark.value = !_dark.value, links: const [
+        MenuLink('You', Icons.person_outline, '${AppConfig.site}/you'), MenuLink('Membership : Silver', Icons.person_outline, '${AppConfig.site}/settings/membership'), MenuLink('Creator Studio', Icons.insights_outlined, '${AppConfig.site}/statistics'), MenuLink('Wallet : ₱500.00', Icons.account_balance_wallet_outlined, '${AppConfig.site}/wallet'),
+        MenuLink('support Support Center', Icons.support_agent, '${AppConfig.site}/support'), MenuLink('Badge Store', Icons.verified_outlined, '${AppConfig.site}/badge-store'), MenuLink('Settings', Icons.settings_outlined, '${AppConfig.site}/settings'),
       ]);
 
   @override

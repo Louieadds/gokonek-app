@@ -45,6 +45,7 @@ class GkApi {
 
   /// Automatic tests put sample answers here.
   static Future<Json> Function(String action, Map<String, String> q)? sample;
+  static Map<String, List<String>> submitted = {}; // what a form of a test sent last
 
   static Future<Json> get(String action, [Map<String, String> q = const {}]) async {
     if (sample != null) return sample!(action, q);
@@ -70,6 +71,7 @@ class GkApi {
   static Json _answer(http.Response r) {
     final j = _decode(r);
     if (r.statusCode >= 400 || r.isRedirect) throw const GkError('This could not be done. Please try again.');
+    if (j is num) return {'value': j};
     if (j is! Map) return {};
     final cb = '${j['callback'] ?? ''}';
     if (cb.contains('modal(')) {
@@ -82,7 +84,7 @@ class GkApi {
     final to = RegExp(r"window\.location(?:\.href)?\s*=\s*'([^']+)'").firstMatch(cb)?.group(1);
     if (to != null) return {...Map<String, dynamic>.from(j), 'go': to};
     if (cb.contains('response.path')) return {...Map<String, dynamic>.from(j), 'go': '${j['path'] ?? ''}'};
-    if (j['error'] == true || j['error'] is String) throw GkError('${j['message'] ?? (j['error'] is String ? j['error'] : 'This could not be done. Please try again.')}');
+    if (j['error'] == true || j['error'] is String) throw GkError(_clean('${j['message'] ?? (j['error'] is String ? j['error'] : 'This could not be done. Please try again.')}'));
     return Map<String, dynamic>.from(j);
   }
 
@@ -100,7 +102,7 @@ class GkApi {
 
   /// Sends a form of the site to the address the site gave it. Answers {go: address}, {message: text} or {blocks: ...} (a page).
   static Future<Json> submit(Json form, Map<String, List<String>> values, Map<String, List<String>> files) async {
-    if (sample != null) return {'message': 'Saved'};
+    if (sample != null) { submitted = values; return '${form['url']}'.contains('/ads/') && values['do']?.first == 'potential_reach' ? {'value': 1500} : {'message': 'Saved'}; }
     final u = Uri.parse('${form['url']}');
     if (u.host != Uri.parse(AppConfig.site).host || u.scheme != 'https') throw const GkError('This form cannot be sent.');
     final kind = form['kind'];

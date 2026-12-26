@@ -31,6 +31,7 @@ import 'native/explore.dart';
 import 'native/look.dart';
 import 'native/form.dart';
 import 'native/layer.dart';
+import 'native/menu.dart';
 import 'native/rtc.dart';
 import 'native/talk.dart';
 import 'store_rules.dart';
@@ -770,174 +771,19 @@ class _ShellState extends State<Shell> {
     }
   }
 
-  void _createSheet() {
-    showModalBottomSheet(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Create', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: 4,
-              shrinkWrap: true,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                for (final it in createItems)
-                  _Tile(icon: it.icon, label: it.label, color: AppConfig.brand, onTap: () {
-                    Navigator.pop(ctx);
-                    _create(it);
-                  }),
-              ],
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
+  void _createSheet() => showCreate(context, _create);
 
-  void _menu() {
-    SiteMenu.load();
-    final links = (_memberMenu.isNotEmpty ? _memberMenu : menuLinks)
-        .where((l) => !StoreRules.isBlocked(Uri.tryParse(l.url) ?? Uri())).toList();
-    showModalBottomSheet(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: .75,
-        maxChildSize: .95,
-        builder: (ctx, scroll) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-          for (final g in SiteMenu.groups.entries) ...[
-          Text(g.key, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 10),
-          GridView.count(
-            crossAxisCount: 4,
-            shrinkWrap: true,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              for (final m in g.value)
-                _Tile(icon: m.icon, label: m.label, color: Look.on(ctx, m.color), onTap: () {
-                  Navigator.pop(ctx);
-                  _open(m.url);
-                }),
-            ],
-          ),
-          const SizedBox(height: 18),
-          ],
-          const Text('My account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          for (final l in links)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(l.icon),
-              title: Text(l.label, style: const TextStyle(fontWeight: FontWeight.w600)),
-              trailing: const Icon(Icons.chevron_right, size: 20),
-              onTap: () {
-                Navigator.pop(ctx);
-                _open(l.url);
-              },
-            ),
-          if (!links.any((l) => l.url.contains('/settings')))
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.settings_outlined),
-              title: const Text('Settings', style: TextStyle(fontWeight: FontWeight.w600)),
-              trailing: const Icon(Icons.chevron_right, size: 20),
-              onTap: () {
-                Navigator.pop(ctx);
-                _open('${AppConfig.site}/settings');
-              },
-            ),
-          ValueListenableBuilder<bool>(
-            valueListenable: darkMode,
-            builder: (_, dark, __) => SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: Icon(dark ? Icons.dark_mode : Icons.dark_mode_outlined),
-              title: const Text('Dark mode', style: TextStyle(fontWeight: FontWeight.w600)),
-              value: dark,
-              onChanged: (_) => _toggleDark(),
-            ),
-          ),
-          const Divider(),
-          if (Platform.isAndroid) ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.system_update_outlined),
-            title: const Text('Check for updates'),
-            onTap: () {
-              Navigator.pop(ctx);
-              Updater.check(context, quiet: false, canInterrupt: _canInterrupt);
-            },
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.refresh),
-            title: const Text('Reload page'),
-            onTap: () {
-              Navigator.pop(ctx);
-              if (!_blockedByCall()) _web?.reload();
-            },
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.open_in_browser),
-            title: const Text('Open this page in the browser'),
-            onTap: () async {
-              Navigator.pop(ctx);
-              final u = await _web?.getUrl();
-              if (u != null) _external(u);
-            },
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.privacy_tip_outlined),
-            title: const Text('Privacy policy'),
-            onTap: () {
-              Navigator.pop(ctx);
-              _open('${AppConfig.site}/static/privacy');
-            },
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.support_agent),
-            title: const Text('Help and contact'),
-            onTap: () {
-              Navigator.pop(ctx);
-              _open('${AppConfig.site}/contacts');
-            },
-          ),
-          // App Store rule 5.1.1(v): members can delete their account from inside the app (gokonek.com's own page)
-          if (_signedIn)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.person_remove_outlined, color: Colors.redAccent),
-              title: const Text('Delete my account', style: TextStyle(color: Colors.redAccent)),
-              onTap: () {
-                Navigator.pop(ctx);
-                _open('${AppConfig.site}/settings/delete');
-              },
-            ),
-          if (_signedIn)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.logout, color: Colors.redAccent),
-              title: const Text('Sign out', style: TextStyle(color: Colors.redAccent)),
-              onTap: () {
-                Navigator.pop(ctx);
-                _open('${AppConfig.site}/signout');
-              },
-            ),
-        ]),
-      ),
-    );
-  }
+  void _menu() => showAppMenu(
+        context,
+        links: (_memberMenu.isNotEmpty ? _memberMenu : menuLinks).where((l) => !StoreRules.isBlocked(Uri.tryParse(l.url) ?? Uri())).toList(),
+        open: _open, dark: darkMode, onDark: _toggleDark, signedIn: _signedIn,
+        app: [
+          if (Platform.isAndroid) (Icons.system_update_outlined, 'Check for updates', () => Updater.check(context, quiet: false, canInterrupt: _canInterrupt)),
+          // these two are about the website page on the screen; a native screen is refreshed by pulling it down
+          if (!_showNative) (Icons.refresh, 'Reload page', () { if (!_blockedByCall()) _web?.reload(); }),
+          if (!_showNative) (Icons.open_in_browser, 'Open this page in the browser', () async { final u = await _web?.getUrl(); if (u != null) _external(u); }),
+        ],
+      );
 
   static IconData _iconFor(String label) {
     final l = label.toLowerCase();
@@ -1222,31 +1068,6 @@ class _OfflineScreen extends StatelessWidget {
         const Text('Check your Wi-Fi or mobile data, then try again.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
         const SizedBox(height: 20),
         FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('Try again')),
-      ]),
-    );
-  }
-}
-
-class _Tile extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-  const _Tile({required this.icon, required this.label, required this.color, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Container(
-          width: 48, height: 48,
-          decoration: BoxDecoration(color: color.withValues(alpha: .1), borderRadius: BorderRadius.circular(14)),
-          child: Icon(icon, color: color, size: 26),
-        ),
-        const SizedBox(height: 6),
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
       ]),
     );
   }

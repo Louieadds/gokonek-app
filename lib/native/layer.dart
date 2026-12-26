@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
+import 'ads.dart';
 import 'ai.dart';
 import 'api.dart';
 import 'browse.dart';
@@ -197,7 +198,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
   /// First words of an address that are not a member's name.
   static const _known = {'admincp', 'modcp', 'ads', 'agarwood', 'ai-chat', 'api', 'apis', 'badge-store', 'blogs', 'boosted', 'connect', 'contacts', 'contests', 'contest', 'courses', 'create_course', 'create_lms', 'course_page', 'course_feed', 'enrolled_course', 'dating', 'developers', 'directory', 'esports', 'events', 'fitness', 'food', 'forums', 'funding', 'games', 'gkapp', 'gkpay', 'gobusiness', 'goevents', 'goauto', 'goproperty', 'goservices', 'goclean', 'gotranslate', 'gomatch', 'gonotes', 'hotels', 'im', 'influencers', 'jobs', 'live', 'live-map', 'lms', 'lms_post', 'market', 'merits', 'movie', 'movies', 'music', 'my', 'my_course', 'offers', 'packages', 'photos', 'portfolio', 'reset', 'revoke', 'services', 'settings', 'share', 'signin', 'signout', 'signup', 'sohbet', 'started', 'static', 'statistics', 'storage', 'support', 'tickets', 'upgraded', 'wallet', 'watch', 'activation', 'content', 'dtr-app', 'android', 'app-login', 'people'};
   /// Pages that only work with their own scripts: payments, live, games, long posting forms.
-  static final _web = RegExp(r'^/(admincp|modcp|sign(in|up|out)|reset|connect|gkpay|gomatch|gonotes|ai-chat|chat|live-map|im|games|music|movies?|contests?|badge-store|goauto/(adcreate|checkout|payment)|goproperty/(map|broker|console)|goservices/(billing|sponsor)|gobusiness/(create|chat|checkout)|ads/(new|edit)|market/(new|edit|cart|checkout)|settings/payments)(/|$|\?)');
+  static final _web = RegExp(r'^/(admincp|modcp|sign(in|up|out)|reset|connect|gkpay|gomatch|gonotes|ai-chat|chat|live-map|im|games|music|movies?|contests?|badge-store|goauto/(adcreate|checkout|payment)|goproperty/(map|broker|console)|goservices/(billing|sponsor)|gobusiness/(create|chat|checkout)|market/(new|edit|cart|checkout)|settings/payments)(/|$|\?)');
 
   /// Opens the address in a native screen. False: the website has to show it.
   static bool show(Uri u) {
@@ -242,6 +243,13 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     if (a == 'jobs' && !q.containsKey('page')) {
       final co = int.tryParse(q['company'] ?? ''), cat = s.length > 2 && s[1] == 'category' ? int.tryParse(s[2]) : null, at = const {'companies': 1, 'applied': 2, 'manage': 3}[q['view']] ?? 0;
       w = co != null ? CompanyPage(co) : JobsPage(at: at, filters: {if (at == 0) ...{...q}..remove('view'), if (cat != null) 'category_id': '$cat', if (s.length > 2 && s[1] == 'search') 'query': s[2]});
+    }
+    if (a == 'ads') {
+      final ed = s.length > 2 && s[1] == 'edit' ? int.tryParse(s[2]) : null;
+      if (ed != null) w = AdFormPage(id: ed);
+      if (s.length == 2 && s[1] == 'new') w = AdFormPage(post: q['post'] ?? '', event: q['event'] ?? '', shop: q['gobusiness'] ?? '');
+      if (one && int.tryParse(q['leads'] ?? '') != null && !q.containsKey('export')) w = LeadsPage(int.parse(q['leads']!));
+      if (one && !q.containsKey('report') && !q.containsKey('leads')) w = AdsPage(at: q['status'] ?? '');
     }
     if (a == 'my' && s.length == 2 && s[1] == 'jobs') w = const JobsPage(at: 3);
     if (a == 'goevents' && s.length >= 2) {

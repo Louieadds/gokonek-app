@@ -4,7 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'package:gokonek_app/config.dart';
+import 'package:gokonek_app/native/ads.dart';
 import 'package:gokonek_app/native/ai_image.dart';
+import 'package:gokonek_app/native/menu.dart';
 import 'package:gokonek_app/native/groupadmin.dart';
 import 'package:gokonek_app/native/live.dart';
 import 'package:gokonek_app/native/rtc.dart';
@@ -733,7 +735,91 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  test('ad money and plan', () {
+    expect(adMoney('₱', 1234567.5), '₱1,234,567.50');
+    expect(adMoney('₱', 50), '₱50.00');
+    expect(adPlan(daily: true, ongoing: false, amount: 50, days: 7, each: 4.5), (total: 350.0, many: 77, always: false));
+    expect(adPlan(daily: true, ongoing: true, amount: 50, days: 7, each: 4.5), (total: 50.0, many: 11, always: true));
+    expect(adPlan(daily: false, ongoing: true, amount: 100, days: 7, each: 0), (total: 100.0, many: 0, always: false));
+  });
+
+  testWidgets('create an ad: four steps, asks before it takes money', (t) async {
+    small(t);
+    extra = RoomSample((_) => '', (x) => x);
+    GkApi.sample = sample;
+    GkApi.submitted = {};
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const AdFormPage()));
+    await settle(t);
+    Future<void> tap(Finder f) async { await t.ensureVisible(f); await t.pump(const Duration(milliseconds: 300)); await t.tap(f); await settle(t); }
+    await tap(find.text('A post'));
+    await tap(find.text('Next'));
+    expect(find.text('Step 1 of 4: What to promote'), findsOneWidget); // a post first
+    await tap(find.text('Open today until 6 PM'));
+    await tap(find.text('Next'));
+    expect(find.text('Step 2 of 4: Your ad'), findsOneWidget);
+    await tap(find.text('Next'));
+    await tap(find.text('Next'));
+    expect(find.text('Step 4 of 4: Budget'), findsOneWidget);
+    await tap(find.text('Publish'));
+    expect(find.textContaining('The most you will pay: ₱350.00'), findsOneWidget);
+    expect(GkApi.submitted.containsKey('campaign_title'), false); // nothing is sent before the yes
+    await t.tap(find.text('Publish').last);
+    await settle(t);
+    final s = GkApi.submitted;
+    expect(s['ads_type'], ['post']);
+    expect(s['ads_post_url'], ['https://gokonek.com/posts/101']);
+    expect(s['campaign_mode'], ['auto']);
+    expect(s['campaign_budget_type'], ['daily']);
+    expect(s['campaign_daily_budget'], ['50.0']);
+    expect(s['audience_countries[]'], ['174']);
+    expect(s['campaign_timezone'], ['Asia/Manila']);
+    expect(DateTime.parse(s['campaign_end_date']!.first).difference(DateTime.parse(s['campaign_start_date']!.first)).inDays, 7);
+    expect(t.takeException(), isNull);
+    extra = RoomSample((_) => '', (_) => long);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  test('the menu of the website is tidied', () {
+    final m = tidyMenu(const [
+      MenuLink('Create Live', Icons.abc, 'https://gokonek.com/live'), MenuLink('GoAuto', Icons.abc, 'https://gokonek.com/goauto'), MenuLink('Sample Member', Icons.abc, 'https://gokonek.com/sample.member'), MenuLink('Membership : Silver', Icons.abc, 'https://gokonek.com/settings/membership'),
+      MenuLink('Wallet : ₱1,045.44', Icons.abc, 'https://gokonek.com/wallet'), MenuLink('support Support Center', Icons.abc, 'https://gokonek.com/support'), MenuLink('Sign Out', Icons.abc, 'https://gokonek.com/signout/'),
+    ]);
+    expect(m.name, 'Sample Member');
+    expect(m.profile, 'https://gokonek.com/sample.member');
+    expect([for (final l in m.links) '${l.label}|${l.value}'], ['GoAuto|', 'Membership|Silver', 'Wallet|₱1,045.44', 'Support Center|']);
+  });
+
+  for (final dark in [false, true]) {
+    testWidgets('menu and create ${dark ? 'dark' : 'light'}', (t) async {
+      small(t);
+      final d = ValueNotifier(dark), went = <String>[];
+      await t.pumpWidget(MaterialApp(theme: gkTheme(dark), home: Builder(builder: (c) => Scaffold(body: Column(children: [
+        TextButton(onPressed: () => showAppMenu(c, links: menuLinks, open: went.add, dark: d, onDark: () => d.value = !d.value), child: const Text('open menu')), TextButton(onPressed: () => showCreate(c, (_) => went.add('create')), child: const Text('open create')),
+      ])))));
+      await t.tap(find.text('open menu'));
+      await settle(t);
+      expect(t.takeException(), isNull);
+      await t.dragUntilVisible(find.text('Wallet').last, find.byType(ListView), const Offset(0, -200));
+      await settle(t);
+      await t.dragUntilVisible(find.text('Sign out'), find.byType(ListView), const Offset(0, -200));
+      await settle(t);
+      await t.ensureVisible(find.text('Sign out'));
+      await settle(t);
+      await t.tap(find.text('Sign out'));
+      await settle(t);
+      expect(went, ['https://gokonek.com/signout']);
+      await t.tap(find.text('open create'));
+      await settle(t);
+      await t.tap(find.text('Post'));
+      await settle(t);
+      expect(went.last, 'create');
+      expect(t.takeException(), isNull);
+    });
+  }
+
   final pages = <String, Widget>{
+    'ads': const AdsPage(), 'new ad': const AdFormPage(), 'edit an ad': const AdFormPage(id: 1), 'ad for a post': const AdFormPage(post: '101'), 'ad forms': const LeadsPage(2),
     'ai image': const AiImagePage(), 'my tickets': const TicketsPage(), 'entry pass': const PassPage('r1'), 'order': const OrderPage('K7M2'), 'check-in': const CheckInPage(1), 'live': const LivePage(5), 'live ended': const LivePage(9), 'go live': const GoLivePage(),
     'courses': const CoursesPage(), 'training centers': const CoursesPage(at: 1), 'my enrollments': const CoursesPage(at: 2), 'my courses': const CoursesPage(at: 3), 'course, finished': const CoursePage(804), 'reviews': const ReviewsPage(800), 'leave a review': const ReviewsPage(804), 'training center': const CenterPage(1), 'training center form': const CenterFormPage(id: 1), 'course alerts': const CourseAlertsPage(), 'courses near me': const CoursesPage(filters: {'tab': 'nearby'}), 'course': const CoursePage(800), 'course, enrolled': const CoursePage(802), 'course, mine': const CoursePage(803), 'enroll': const EnrollPage(800), 'post a course': const CourseFormPage(), 'edit a course': const CourseFormPage(id: 803), 'enrollees': const EnrolleesPage(803),
     'gomatch': const MatchPage(), 'gomatch likes': const MatchPage(at: 1), 'gomatch matches': const MatchPage(at: 2), 'gomatch messages': const MatchPage(at: 3), 'gomatch chat': const MatchChatPage(7), 'gomatch profile': const MatchProfilePage(), 'gomatch safety': const MatchSafetyPage(), 'gomatch person': PersonPage(RoomSample((_) => '', (_) => long).people.first, reasons: const {'x': 'y'}),
