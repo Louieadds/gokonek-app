@@ -140,7 +140,7 @@ class _NotesPageState extends State<NotesPage> {
     return Scaffold(
       backgroundColor: pageGrey(context),
       appBar: AppBar(title: const Text('GoNotes'), actions: [
-        PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => Native.openWeb('${AppConfig.site}/gonotes#/$v'), itemBuilder: (_) => const [PopupMenuItem(value: 'board', child: Text('Board')), PopupMenuItem(value: 'calendar', child: Text('GoCalendar')), PopupMenuItem(value: 'budget', child: Text('GoBudget')), PopupMenuItem(value: 'resume', child: Text('GoResume')), PopupMenuItem(value: 'settings', child: Text('Settings'))]),
+        PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => (v == 'board' || v == 'settings' ? Native.openWeb : Native.open)('${AppConfig.site}/gonotes#/$v'), itemBuilder: (_) => const [PopupMenuItem(value: 'board', child: Text('Board')), PopupMenuItem(value: 'calendar', child: Text('GoCalendar')), PopupMenuItem(value: 'budget', child: Text('GoBudget')), PopupMenuItem(value: 'resume', child: Text('GoResume')), PopupMenuItem(value: 'settings', child: Text('Settings'))]),
       ]),
       floatingActionButton: FloatingActionButton.extended(onPressed: _new, icon: const Icon(Icons.add), label: Text(const ['New note', 'New task', 'New reminder'][_tab])),
       body: Column(children: [

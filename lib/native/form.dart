@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../config.dart';
 import 'api.dart';
 import 'extras.dart';
+import 'pick_map.dart';
 import 'widgets.dart';
 
 /// One question. [f] is what the site's own form says about it; the answer is kept in f['v'].
@@ -220,6 +221,8 @@ class _QuestionState extends State<Question> {
           const SizedBox(width: 8),
           FilledButton.tonalIcon(onPressed: _busy ? null : _file, icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(has > 0 ? Icons.check : Icons.photo_outlined), label: Text(has > 1 ? '$has photos' : has == 1 ? 'Change photo' : 'Choose photo')),
         ]);
+      case 'point':
+        w = PointPick(label, f['v'] is List ? f['v'] as List : null, _set, bad: f['bad'] as String?);
       case 'date' || 'time' || 'datetime-local':
         w = TextField(controller: _t, readOnly: true, onTap: _date, decoration: deco.copyWith(suffixIcon: Icon(type == 'time' ? Icons.schedule : Icons.calendar_today, size: 20)));
       case 'suggest':
@@ -374,19 +377,23 @@ class _SiteFormState extends State<SiteForm> {
       if (yes != true || !mounted) return;
     }
     final values = <String, List<String>>{}, files = <String, List<String>>{};
+    final also = <String, String>{}; // the website keeps some answers under a second name too
     for (final f in _fields.where((f) => f['type'] == 'hidden').followedBy(_fields.where((f) => f['type'] != 'hidden'))) {
       final n = '${f['n']}', v = f['v'];
       if (f['type'] == 'head' || !_shown(f)) continue;
+      for (final a in (f['also'] as List? ?? [])) { also['$a'] = f['type'] == 'yes' ? (v == true ? '1' : '0') : '${v ?? ''}'; }
       switch (f['type']) {
         case 'yes': if (v == true) values[n] = ['${f['on'] ?? 'on'}'];
         case 'many': if (v is List && v.isNotEmpty) values[n.endsWith('[]') ? n : '$n[]'] = [for (final x in v) '$x'];
         case 'file': if (v is List && v.isNotEmpty) files[n] = [for (final x in v) '$x'];
         case 'gallery' || 'areas': if (v is List && v.isNotEmpty) values[n] = [for (final x in v) '${(x as List)[0]}'];
+        case 'point': if (v is List) { values[n] = ['${v[0]}']; values['${f['n2']}'] = ['${v[1]}']; }
         default:
-          final t = f['rich'] == true ? '${v ?? ''}'.trim().split(RegExp(r'\n+')).where((l) => l.trim().isNotEmpty).map((l) => '<p>${const HtmlEscape(HtmlEscapeMode.element).convert(l)}</p>').join() : '${v ?? ''}';
+          final t = f['tags'] == true ? jsonEncode([for (final x in '${v ?? ''}'.split(',')) if (x.trim().isNotEmpty) {'value': x.trim()}]) : f['rich'] == true ? '${v ?? ''}'.trim().split(RegExp(r'\n+')).where((l) => l.trim().isNotEmpty).map((l) => '<p>${const HtmlEscape(HtmlEscapeMode.element).convert(l)}</p>').join() : '${v ?? ''}';
           n.contains('[]') ? (values[n] ??= []).add(t) : values[n] = [t];
       }
     }
+    also.forEach((k, v) => values[k] = [v]);
     if ('${b['n'] ?? ''}'.isNotEmpty) values['${b['n']}'] = ['${b['v'] ?? ''}'];
     if (get) {
       final q = [for (final e in values.entries) for (final v in e.value) if (v.isNotEmpty) '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(v)}'].join('&');

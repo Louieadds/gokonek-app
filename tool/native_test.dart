@@ -178,7 +178,7 @@ void main() {
     await settle(t);
     expect(find.text('Message seller'), findsOneWidget);
     // what stays on the website, and what opens in the app
-    for (final u in ['/signout', '/admincp', '/packages', '/gomatch/premium', '/chat?create=group', '/?x=1', '/messages/new']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
+    for (final u in ['/signout', '/admincp', '/gomatch/premium', '/chat?create=group', '/?x=1', '/messages/new']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
     for (final u in ['/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
@@ -549,6 +549,7 @@ void main() {
     await t.pumpWidget(over(const TicketsPage()));
     await settle(t);
     expect(find.text('Finish your order'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
     await t.pumpWidget(over(const CheckInPage(1)));
     await settle(t);
     expect(find.text('1 of 6'), findsOneWidget);
@@ -567,7 +568,7 @@ void main() {
   });
 
   test('Addresses of live, tickets and check-in open native screens', () {
-    for (final p in const ['/live', '/live?group_id=4', '/goevents/my/tickets', '/goevents/ticket/r12', '/goevents/order/K7M2', '/goevents/checkin/5?code=AB12']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$p')), isTrue, reason: p); }
+    for (final p in const ['/packages', '/blogs/new', '/agarwood/create', '/goservices/calendar', '/goservices/near', '/goauto/compare', '/gobusiness/mine', '/settings/addresses', '/live', '/live?group_id=4', '/goevents/my/tickets', '/goevents/ticket/r12', '/goevents/order/K7M2', '/goevents/checkin/5?code=AB12']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$p')), isTrue, reason: p); }
   });
 
   testWidgets('Joining a group: rules, questions, agree', (t) async {

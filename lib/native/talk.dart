@@ -84,7 +84,7 @@ class Talk extends ChangeNotifier {
     } catch (e) { if (n == _n) _over(e is GkError ? e.message : 'The call could not connect. Check your internet and try again.'); }
   }
 
-  Timer? _ring;
+  Timer? _ring, _late;
   bool _asking = false;
   final _gone = <int>{};
   /// Is someone calling me on GoMatch right now?
@@ -101,7 +101,7 @@ class Talk extends ChangeNotifier {
       buzz();
       _ring = Timer.periodic(const Duration(milliseconds: 1600), (_) => buzz());
       _beat = Timer.periodic(const Duration(seconds: 3), (_) => _state(n));
-      Future.delayed(Duration(seconds: c['ring_left'] as int? ?? 45), () { if (n == _n && kind == 'ring') _over(''); });
+      _late = Timer(Duration(seconds: c['ring_left'] as int? ?? 45), () { if (n == _n && kind == 'ring') _over(''); });
     } catch (_) {/* next time */} finally { _asking = false; }
   }
 
@@ -168,7 +168,7 @@ class Talk extends ChangeNotifier {
     });
   }
 
-  void _quiet() { _ring?.cancel(); _beat?.cancel(); _ring = _beat = null; }
+  void _quiet() { _ring?.cancel(); _beat?.cancel(); _late?.cancel(); _ring = _beat = _late = null; }
 
   /// Hang up, or leave the room.
   void end([String why = '']) {

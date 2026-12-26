@@ -5,6 +5,7 @@ import '../config.dart';
 import 'api.dart';
 import 'form.dart';
 import 'join.dart';
+import 'look.dart';
 import 'video.dart';
 import 'widgets.dart';
 
@@ -188,6 +189,26 @@ class Blocks {
         final x = (v as List).whereType<Map>().toList();
         if (x.length <= 8 && !x.every((e) => '${e['url']}'.contains('/settings/')) && x.every((e) => '${e['v']}'.length < 28)) return _buttons(context, [for (final e in x) {'v': e['v'], 'url': e['url']}]);
         return _gap(_card(c, Column(children: [for (final e in x) ListTile(title: Text('${e['v']}'), trailing: const Icon(Icons.chevron_right), onTap: () => Native.open('${e['url']}'))])));
+      case 'cal':
+        final days = (v as List).whereType<Map>().toList();
+        return _gap(_box(c, Column(children: [
+          Row(children: [for (final d in const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) Expanded(child: Text(d, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.onSurfaceVariant)))]),
+          for (var i = 0; i < days.length; i += 7) Row(children: [for (final d in days.skip(i).take(7)) Expanded(child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () async {
+              final u = Uri.parse('${d['url']}');
+              try { final j = await GkApi.page(path: '${u.path}?${u.query}'); if (j['blocks'] is List) { onPage(j); } } catch (e) { if (context.mounted) Native.say(context, e); }
+            },
+            child: Container(
+              height: 48, margin: const EdgeInsets.all(2), alignment: Alignment.center,
+              decoration: BoxDecoration(color: d['on'] == true ? c.primary : d['off'] == true ? c.surfaceContainerHighest : null, borderRadius: BorderRadius.circular(10), border: d['today'] == true ? Border.all(color: c.primary, width: 1.5) : null),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('${d['n']}', style: TextStyle(fontWeight: FontWeight.w600, decoration: d['off'] == true ? TextDecoration.lineThrough : null, color: d['on'] == true ? c.onPrimary : d['out'] == true ? c.outline : null)),
+                Text((d['c'] as int? ?? 0) > 0 ? '● ${d['c']}' : '', style: TextStyle(fontSize: 10.5, height: 1.2, fontWeight: FontWeight.w700, color: d['on'] == true ? c.onPrimary : d['bad'] == true ? c.error : Look.on(context, const Color(0xFFC2410C)))),
+              ]),
+            ),
+          ))]),
+        ])));
       case 'table':
         return _table(context, (v as List).whereType<Map>().toList(), c);
       case 'list':

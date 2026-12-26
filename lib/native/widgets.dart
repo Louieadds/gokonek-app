@@ -391,26 +391,7 @@ class _PostCardState extends State<PostCard> {
     return showDialog<String>(context: context, builder: (d) => AlertDialog(title: Text(title), content: TextField(controller: t, autofocus: true, minLines: 3, maxLines: 8, textCapitalization: TextCapitalization.sentences), actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, t.text.trim()), child: Text(button))]));
   }
 
-  Future<void> _share() async {
-    final p = widget.post, open = p['privacy'] == 'public' || '${p['group']}'.isNotEmpty;
-    final pick = await showModalBottomSheet<String>(context: context, useRootNavigator: true, showDragHandle: true, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-      if (open) ListTile(leading: const Icon(Icons.reply, textDirection: TextDirection.rtl), title: const Text('Share on my timeline'), onTap: () => Navigator.pop(ctx, 'time')),
-      ListTile(leading: const Icon(Icons.link), title: const Text('Copy link'), onTap: () => Navigator.pop(ctx, 'link')),
-      ListTile(leading: const Icon(Icons.groups_outlined), title: const Text('To a page, group or chat'), onTap: () => Navigator.pop(ctx, 'web')),
-    ])));
-    if (!mounted || pick == null) return;
-    if (pick == 'web') return Native.openWeb('${p['url']}');
-    if (pick == 'link') { await Clipboard.setData(ClipboardData(text: '${p['url']}')); if (mounted) Native.say(context, 'Link copied'); return; }
-    final t = await _ask('Say something (optional)', '', 'Share');
-    if (t == null) return;
-    try {
-      await GkApi.post('/includes/ajax/posts/share.php?do=publish&post_id=${p['id']}', {'share_to': 'timeline', 'message': t});
-      p['shares'] = (p['shares'] as int? ?? 0) + 1;
-      if (mounted) { Native.say(context, 'Shared on your timeline'); _changed(); }
-    } catch (e) {
-      if (mounted) Native.say(context, e);
-    }
-  }
+  Future<void> _share() => sharePost(context, widget.post, _changed);
 
   @override
   Widget build(BuildContext context) {
@@ -754,4 +735,26 @@ class _PhotoListState extends State<PhotoList> {
           ]),
         ),
       );
+}
+
+/// Shares a post: on my timeline, as a link, or to a page, group or event (the website's own form).
+Future<void> sharePost(BuildContext context, Json p, VoidCallback changed) async {
+  final open = p['privacy'] == 'public' || '${p['group']}'.isNotEmpty;
+  final pick = await showModalBottomSheet<String>(context: context, useRootNavigator: true, showDragHandle: true, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    if (open) ListTile(leading: const Icon(Icons.reply, textDirection: TextDirection.rtl), title: const Text('Share on my timeline'), onTap: () => Navigator.pop(ctx, 'time')),
+    if (open) ListTile(leading: const Icon(Icons.groups_outlined), title: const Text('To a page, group or event'), onTap: () => Navigator.pop(ctx, 'to')),
+    ListTile(leading: const Icon(Icons.link), title: const Text('Copy link'), onTap: () => Navigator.pop(ctx, 'link')),
+  ])));
+  if (!context.mounted || pick == null) return;
+  if (pick == 'link') { await Clipboard.setData(ClipboardData(text: '${p['url']}')); if (context.mounted) Native.say(context, 'Link copied'); return; }
+  if (pick == 'to') { final ok = await Native.push(FormPage(modal: 'posts/share.php?do=create&post_id=${p['id']}', title: 'Share')); if (ok == true) { p['shares'] = (p['shares'] as int? ?? 0) + 1; changed(); } return; }
+  final t = await askText(context, 'Say something (optional)', button: 'Share');
+  if (t == null) return;
+  try {
+    await GkApi.post('/includes/ajax/posts/share.php?do=publish&post_id=${p['id']}', {'share_to': 'timeline', 'message': t});
+    p['shares'] = (p['shares'] as int? ?? 0) + 1;
+    if (context.mounted) { Native.say(context, 'Shared on your timeline'); changed(); }
+  } catch (e) {
+    if (context.mounted) Native.say(context, e);
+  }
 }

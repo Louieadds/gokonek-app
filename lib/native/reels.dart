@@ -149,7 +149,7 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
               _side('${x['mine']}'.isEmpty ? const Icon(Icons.favorite_border, color: Colors.white, size: 32) : Text(reactions[x['mine']] ?? '❤️', style: const TextStyle(fontSize: 28)), count(x['likes'] as int? ?? 0), 'Like',
                   () => doReact(context, x, '${x['mine']}'.isEmpty ? 'love' : '${x['mine']}', () { if (mounted) setState(() {}); })),
               if (x['comments_off'] != true) _side(const Icon(Icons.mode_comment_outlined, color: Colors.white, size: 30), count(x['comments'] as int? ?? 0), 'Comments', () => Native.push(PostPage(id: x['id'] as int, post: x))),
-              _side(const Icon(Icons.reply, textDirection: TextDirection.rtl, color: Colors.white, size: 32), count(x['shares'] as int? ?? 0), 'Share', () => Native.openWeb('${x['url']}')),
+              _side(const Icon(Icons.reply, textDirection: TextDirection.rtl, color: Colors.white, size: 32), count(x['shares'] as int? ?? 0), 'Share', () => sharePost(context, x, () { if (mounted) setState(() {}); })),
             ]),
           ),
       ]),
