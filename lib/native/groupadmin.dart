@@ -107,6 +107,70 @@ class _GroupRequestsPageState extends State<GroupRequestsPage> {
   }
 }
 
+/// Posts that wait for an answer, for the admins and moderators of a group.
+class GroupPendingPage extends StatefulWidget {
+  final String name;
+  const GroupPendingPage(this.name, {super.key});
+  @override
+  State<GroupPendingPage> createState() => _GroupPendingPageState();
+}
+
+class _GroupPendingPageState extends State<GroupPendingPage> {
+  late final _d = Paged('group_pending', query: {'u': widget.name})..start();
+  final _busy = <int>{};
+
+  @override
+  void dispose() {
+    _d.dispose();
+    super.dispose();
+  }
+
+  Future<void> _answer(Json p, bool yes) async {
+    final id = p['id'] as int;
+    if (!yes && !await sure(context, 'Decline this post?', 'Decline', text: 'The post will be deleted. This cannot be undone.')) return;
+    if (!mounted) return;
+    setState(() => _busy.add(id));
+    try {
+      await GkApi.postAction(yes ? 'approve_post' : 'delete_post', id);
+      _d.items.remove(p);
+      _d.changed();
+      if (mounted) Native.say(context, yes ? 'Approved. The group can see it now.' : 'Post declined');
+      if (_d.items.isEmpty) await _d.refresh(); // the next ones moved up
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
+    if (mounted) setState(() => _busy.remove(id));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: pageGrey(context),
+        appBar: AppBar(title: const Text('Posts to approve')),
+        body: PagedList(
+          _d,
+          empty: '',
+          header: ListenableBuilder(
+            listenable: _d,
+            builder: (_, __) => _d.loaded && _d.items.isEmpty && !_d.busy ? const Nothing(icon: Icons.fact_check_outlined, title: 'No posts are waiting', text: 'Posts that need your approval will show here.') : const SizedBox(),
+          ),
+          item: (_, p, __) {
+            final wait = _busy.contains(p['id']);
+            return Column(key: ValueKey(p['id']), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              FeedItem(p, changed: () {}),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
+                child: Row(children: [
+                  Expanded(child: OutlinedButton(onPressed: wait ? null : () => _answer(p, false), child: const Text('Decline'))),
+                  const SizedBox(width: 10),
+                  Expanded(child: FilledButton(onPressed: wait ? null : () => _answer(p, true), child: const Text('Approve'))),
+                ]),
+              ),
+            ]);
+          },
+        ),
+      );
+}
+
 /// Declining a request, with a reason if the admin wants to give one. Answers the reason ('' for none) and whether to block them too, or null for Cancel.
 class DeclineSheet extends StatefulWidget {
   final String name;
