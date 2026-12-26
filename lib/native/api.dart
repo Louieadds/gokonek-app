@@ -83,6 +83,8 @@ class GkApi {
     if (shown != null) throw GkError(_clean(shown));
     final to = RegExp(r"window\.location(?:\.href)?\s*=\s*'([^']+)'").firstMatch(cb)?.group(1);
     if (to != null) return {...Map<String, dynamic>.from(j), 'go': to};
+    final pay = RegExp(r'window\.location(?:\.href)?\s*=\s*"(https:[^"]+)"').firstMatch(cb)?.group(1); // the page of a payment
+    if (pay != null) return {...Map<String, dynamic>.from(j), 'link': pay};
     if (j['redirect'] is String && '${j['redirect']}'.startsWith('http')) return {...Map<String, dynamic>.from(j), 'go': '${j['redirect']}'};
     if (cb.contains('response.path')) return {...Map<String, dynamic>.from(j), 'go': '${j['path'] ?? ''}'};
     if (j['error'] == true || j['error'] is String) throw GkError(_clean('${j['message'] ?? (j['error'] is String ? j['error'] : 'This could not be done. Please try again.')}'));
@@ -94,7 +96,7 @@ class GkApi {
   /// Any page of the site as plain blocks (gkapp/page.php), or one of its pop-up forms.
   static Future<Json> page({String? path, String? modal}) async {
     if (sample != null) return sample!('page', {'path': path ?? '', 'modal': modal ?? ''});
-    final u = Uri.parse('${AppConfig.site}/gkapp/page.php').replace(queryParameters: {'v': '2', if (path != null) 'path': path, if (modal != null) 'modal': modal});
+    final u = Uri.parse('${AppConfig.site}/gkapp/page.php').replace(queryParameters: {'v': '3', if (path != null) 'path': path, if (modal != null) 'modal': modal});
     final j = _decode(await _send(http.Request('GET', u), seconds: 35));
     if (j is! Json) throw const GkError('No connection. Please try again.');
     if (j['ok'] != true && j.containsKey('signed_in')) Native.off();
@@ -157,6 +159,19 @@ class GkApi {
         if (photo != null) 'photo': jsonEncode(photo),
         if (voice != null) 'voice_note': jsonEncode(voice),
       });
+
+  /// Settings > Storage > Free up space: the list of the member's files, or delete some of them.
+  static Future<Json> storage(String action, {List<int> ids = const [], List<int> whole = const []}) async {
+    if (sample != null) return sample!('storage', {'do': action, 'ids': ids.join(',')});
+    for (var again = false; ; again = true) {
+      final body = {'secret': await _uploadKey(again), 'action': action, for (final (i, x) in ids.indexed) 'ids[$i]': '$x', for (final (i, x) in whole.indexed) 'whole[$i]': '$x'};
+      final r = await _send(http.Request('POST', Uri.parse('${AppConfig.site}/content/plugins/gk-storage/ajax.php'))..bodyFields = body, seconds: 130), j = _decode(r);
+      if (r.statusCode == 403 && !again) continue; // the key of an older visit
+      if (j is! Map) throw const GkError('No connection. Please try again.');
+      if (j['ok'] != true) throw GkError(_clean('${j['message'] ?? 'Something went wrong. Please try again.'}'));
+      return Map<String, dynamic>.from(j);
+    }
+  }
 
   static String _key = '';
 
@@ -381,6 +396,10 @@ class Native {
   static void Function(String url) open = (_) {};
   /// Opens the page in the web view, even when a native screen exists.
   static void Function(String url) openWeb = (_) {};
+  /// The page where a payment is finished (QR Ph, GCash, PayPal...).
+  static void Function(String url) pay = (_) {};
+  /// Goes up when money or stored files changed: an open wallet or storage page reads itself again.
+  static final money = ValueNotifier<int>(0);
   /// The camera that reads QR codes (the app fills it; the mobile view has none).
   static Widget Function(void Function(String) seen)? scanner;
   static void Function(int createItem) create = (_) {};

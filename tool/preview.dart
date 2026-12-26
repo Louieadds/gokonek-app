@@ -16,10 +16,12 @@ import 'package:gokonek_app/native/layer.dart';
 import 'package:gokonek_app/native/live.dart';
 import 'package:gokonek_app/native/look.dart';
 import 'package:gokonek_app/native/menu.dart';
+import 'package:gokonek_app/native/sign.dart';
 import 'package:gokonek_app/native/talk.dart';
 
 import 'sample.dart';
 import 'sample_rooms.dart';
+import 'sample_wallet.dart';
 
 @JS('gkSend')
 external void _send(JSString json);
@@ -67,13 +69,22 @@ class _ShellState extends State<_Shell> {
     super.initState();
     Native.open = (u) { if (!u.startsWith(AppConfig.site) || !NativeLayerState.show(Uri.parse(u))) _web(u); };
     Native.openWeb = _web;
+    Native.pay = (u) => _note('Payment', 'In the app the QR code or the page of the payment opens here. No money moves in this view.');
     Native.goTab = (t) { _layer.currentState?.root(); setState(() => _tab = t); };
     Native.call = (_, name, __, video) => _note('${video ? 'Video call' : 'Call'} to $name', 'In the app the call screen opens here.');
     _onOpen = ((JSString s) => _go(s.toDart)).toJS;
     Timer.periodic(const Duration(milliseconds: 350), (_) => _tell());
   }
 
-  void _web(String u) => _note('Website page', 'In the app this opens on gokonek.com inside the app:\n\n${Uri.tryParse(u)?.path ?? u}');
+  /// Signing out shows the native sign-in page; any answer signs back in.
+  void _signIn() {
+    late final MaterialPageRoute<void> r;
+    void close() { if (r.isActive) _top.currentState?.removeRoute(r); }
+    r = MaterialPageRoute(builder: (_) => SignPage(send: (_, __) async => '{"callback":"window.location.reload();"}', ask: () async => WalletSample((_) => '', (s) => s).signUp, social: (_) => close(), web: close, done: close));
+    _top.currentState?.push(r);
+  }
+
+  void _web(String u) => u.contains('/signout') || u.contains('/signin') ? _signIn() : _note('Website page', 'In the app this opens on gokonek.com inside the app:\n\n${Uri.tryParse(u)?.path ?? u}');
   void _note(String t, String s) => showDialog<void>(context: _top.currentContext!, builder: (d) => AlertDialog(title: Text(t), content: Text(s), actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('OK'))]));
 
   /// The page around the phone asks for a screen.

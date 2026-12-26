@@ -31,7 +31,14 @@ class _SitePageState extends State<SitePage> {
   @override
   void initState() {
     super.initState();
+    if (RegExp(r'^/(wallet|settings/storage)').hasMatch(widget.path)) Native.money.addListener(_load);
     _start();
+  }
+
+  @override
+  void dispose() {
+    Native.money.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _start() async {
@@ -109,14 +116,20 @@ class Blocks {
     if (b['modal'] is String) { final ok = await Native.push(FormPage(modal: '${b['modal']}', title: '${b['v']}')); if (ok == true) reload(); return; }
     if (b['copy'] is String) { await Clipboard.setData(ClipboardData(text: '${b['copy']}')); if (c.mounted) Native.say(c, 'Link copied'); return; }
     if (b['post'] is String) {
-      if (b['ask'] is String && !await sure(c, '${b['ask']}', '${b['v']}')) return;
+      String? word;
+      if (b['pass'] is String) {
+        word = await _password(c, '${b['ask']}', '${b['v']}');
+        if (word == null) return;
+      } else if (b['ask'] is String && !await sure(c, '${b['ask']}', '${b['v']}')) {
+        return;
+      }
       try {
         final d = b['body'] is Map ? _m(b['body']) : const <String, dynamic>{};
         if (d['do'] == 'group-join') {
           if (await joinGroup(c, int.tryParse('${d['id']}') ?? 0) != null) reload();
           return;
         }
-        final a = await GkApi.submit({'kind': b['kind'] ?? ('${b['post']}'.contains('/includes/ajax/') ? 'site' : 'api'), 'url': b['post']}, {for (final e in _m(b['body']).entries) e.key: ['${e.value}']}, {});
+        final a = await GkApi.submit({'kind': b['kind'] ?? ('${b['post']}'.contains('/includes/ajax/') ? 'site' : 'api'), 'url': b['post']}, {for (final e in d.entries) e.key: ['${e.value}'], if (word != null) '${b['pass']}': [word]}, {});
         if (c.mounted) Native.say(c, a['saved'] == true ? 'Saved' : a['saved'] == false ? 'Removed from Saved' : 'Done');
         if (b['to'] is String) { Native.nav.currentState?.popUntil((r) => r.isFirst); Native.open('${b['to']}'); return; }
         reload();
@@ -126,6 +139,24 @@ class Blocks {
       return;
     }
     if ('${b['url'] ?? ''}'.isNotEmpty) Native.open('${b['url']}');
+  }
+
+  /// Something that cannot be undone and that the site asks the password for.
+  static Future<String?> _password(BuildContext c, String title, String yes) {
+    final t = TextEditingController();
+    var hide = true;
+    return showDialog<String>(context: c, builder: (d) => StatefulBuilder(builder: (d, set) => AlertDialog(
+      title: Text(title),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('This cannot be undone. Your profile, posts, photos, messages and wallet go with it.'),
+        const SizedBox(height: 14),
+        TextField(controller: t, obscureText: hide, autocorrect: false, enableSuggestions: false, decoration: InputDecoration(labelText: 'Your password', border: const OutlineInputBorder(), suffixIcon: IconButton(tooltip: hide ? 'Show password' : 'Hide password', icon: Icon(hide ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => set(() => hide = !hide)))),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: Theme.of(d).colorScheme.error, foregroundColor: Theme.of(d).colorScheme.onError), onPressed: () { if (t.text.isNotEmpty) Navigator.pop(d, t.text); }, child: Text(yes)),
+      ],
+    )));
   }
 
   List<Widget> build(BuildContext context) {

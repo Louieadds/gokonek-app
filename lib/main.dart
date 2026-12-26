@@ -33,6 +33,7 @@ import 'native/form.dart';
 import 'native/layer.dart';
 import 'native/menu.dart';
 import 'native/rtc.dart';
+import 'native/sign.dart';
 import 'native/talk.dart';
 import 'store_rules.dart';
 import 'updater.dart';
@@ -106,6 +107,12 @@ class _ShellState extends State<Shell> {
   String? _pendingModal;          // a create window to open once the home page has loaded
   List<MenuLink> _memberMenu = [];  // the member's own gokonek.com menu, sent by the page
   bool _signedIn = false;
+  bool _signedOut = false;          // the site says nobody is signed in here
+  bool _signWeb = false;            // the member chose the website's own sign-in page
+  String _webPath = '/';
+  final _signKey = GlobalKey();
+  static const _signPaths = {'', '/', '/signin', '/signin/', '/signup', '/signup/', '/reset', '/reset/'};
+  bool get _showSign => _signedOut && !_signWeb && !_offline && !_showNative && _signPaths.contains(_webPath);
   bool _immersive = false;          // Reels: full screen, no bottom menu, no pull-to-refresh
   bool _pushReady = false;
   String? _pushUser;
@@ -142,6 +149,8 @@ class _ShellState extends State<Shell> {
     _ringEvents();
     Native.open = _openFromNative;
     Native.openWeb = (u) => _openFromNative(u, web: true);
+    // PayPal has to come back to the same sign-in, or the wallet is not credited: it stays inside the app
+    Native.pay = (u) { final p = Uri.tryParse(u); if (p == null) return; if (_inside(p) || _payHost(p)) { _open(u, web: true); } else { _external(p); } };
     Rtc.make = AgoraRtc.new;
     Rtc.allow = AgoraRtc.ask;
     Rtc.hold = _callSvc;
@@ -326,8 +335,26 @@ class _ShellState extends State<Shell> {
 
   bool _inside(Uri u) => (u.scheme == 'https' || u.scheme == 'http') && AppConfig.insideHosts.contains(u.host);
 
+  static bool _payHost(Uri u) => u.scheme == 'https' && RegExp(r'(^|\.)paypal\.com$').hasMatch(u.host);
+
+  /// Runs a piece of script with values inside the page of gokonek.com.
+  Future<String> _inPage(String js, [Map<String, dynamic> args = const {}]) async {
+    for (var i = 0; i < 40 && (_web == null || !_pageReady); i++) { await Future.delayed(const Duration(milliseconds: 250)); }
+    final r = await _web?.callAsyncJavaScript(functionBody: js, arguments: args).timeout(const Duration(seconds: 40));
+    if (r == null || r.error != null || r.value is! String) throw const GkError('No connection. Please try again.');
+    return r.value as String;
+  }
+
+  /// Signed in on the native page: the site opens, says who it is, and the native Home comes up.
+  Future<void> _signDone() async {
+    await _web?.loadUrl(urlRequest: URLRequest(url: WebUri(tabs[0].url)));
+    // the site did not say who is signed in: show the site itself rather than wait
+    Future.delayed(const Duration(seconds: 20), () { if (mounted && _signedOut) setState(() => _signWeb = true); });
+  }
+
   void _syncTab(Uri? u) {
     if (u == null || !_inside(u)) return;
+    if (_webPath != u.path) setState(() => _webPath = u.path);
     var i = -1; // nothing lit for module pages; Home for the feed
     if (u.path == '/' || u.path.isEmpty) i = 0;
     for (var t = 0; t < tabs.length; t++) {
@@ -354,6 +381,8 @@ class _ShellState extends State<Shell> {
   /// Push notifications (Firebase Cloud Messaging, no cost): ask once, then link this phone to the signed-in member.
   void _onUser(Map j) {
     final uid = j['user_id'];
+    final out = j.containsKey('user_id') && uid == null;
+    if (out != _signedOut && mounted) setState(() { _signedOut = out; _signWeb = false; });
     _layerKey.currentState?.userChanged(uid is int ? uid : int.tryParse('$uid'));
     final on = (j['push'] ?? '').toString() == 'fcm';
     if (Firebase.apps.isEmpty) return;
@@ -712,6 +741,7 @@ class _ShellState extends State<Shell> {
     if (Talk.now.on && !Talk.now.small) { if (Talk.now.kind == 'ring') { Talk.now.decline(); } else { Talk.now.toggleSmall(true); } return; }
     if (_blockedByCall()) return;
     final web = _web;
+    if (_showSign && signBack(_signKey)) return;
     if (_showNative) {
       if (_layerKey.currentState?.back() == true) return;
       if (_nativeTab != 0) return setState(() => _nativeTab = 0);
@@ -957,7 +987,7 @@ class _ShellState extends State<Shell> {
                   _say(StoreRules.notice);
                   return NavigationActionPolicy.CANCEL;
                 }
-                if (_inside(u)) return NavigationActionPolicy.ALLOW;
+                if (_inside(u) || _payHost(u)) return NavigationActionPolicy.ALLOW;
                 // tel:, mailto:, sms:, viber:, whatsapp:, maps and other websites open outside the app
                 await _external(u);
                 return NavigationActionPolicy.CANCEL;
@@ -995,6 +1025,15 @@ class _ShellState extends State<Shell> {
                 right: 0,
                 child: LinearProgressIndicator(value: _progress, minHeight: 2.5, color: AppConfig.brand, backgroundColor: Colors.transparent),
               ),
+            if (_showSign)
+              Positioned.fill(child: SignPage(
+                key: _signKey,
+                send: (path, body) => _inPage(signSend, {'path': path, 'body': body}),
+                ask: () async => Map<String, dynamic>.from(jsonDecode(await _inPage(signAsk)) as Map),
+                social: (p) => _socialSignIn(Uri.parse('${AppConfig.site}/connect/$p')),
+                web: () => setState(() => _signWeb = true),
+                done: _signDone,
+              )),
             if (_offline) _OfflineScreen(onRetry: _retry),
             Positioned.fill(
               child: Offstage(
@@ -1009,7 +1048,7 @@ class _ShellState extends State<Shell> {
             ),
           ]),
         ),
-        bottomNavigationBar: _immersive && !_showNative ? null : NavigationBar(
+        bottomNavigationBar: _showSign || (_immersive && !_showNative) ? null : NavigationBar(
           selectedIndex: bar < 0 ? 0 : bar,
           height: 64,
           backgroundColor: Theme.of(context).colorScheme.surface,

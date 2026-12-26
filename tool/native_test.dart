@@ -39,6 +39,8 @@ import 'package:gokonek_app/native/lists.dart';
 import 'package:gokonek_app/native/post.dart';
 import 'package:gokonek_app/native/profile.dart';
 import 'package:gokonek_app/native/widgets.dart';
+import 'package:gokonek_app/native/sign.dart';
+import 'package:gokonek_app/native/wallet.dart';
 import 'package:gokonek_app/native/livemap.dart';
 import 'package:gokonek_app/native/match.dart';
 import 'package:gokonek_app/native/plan.dart';
@@ -46,6 +48,7 @@ import 'package:gokonek_app/native/rooms.dart';
 
 import 'sample_courses.dart';
 import 'sample_rooms.dart';
+import 'sample_wallet.dart';
 
 const long = 'A very long name that does not fit on a small phone at all, really not, Sample Member the Third';
 Json post(int id, [Json more = const {}]) => {
@@ -196,7 +199,7 @@ void main() {
     expect(find.text('Message seller'), findsOneWidget);
     // what stays on the website, and what opens in the app
     for (final u in ['/signout', '/admincp', '/gomatch/premium', '/chat?create=group', '/courses?verify=', '/?x=1', '/goproperty/admin', '/market/cart']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
-    for (final u in ['/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?view=centers', '/courses?center=1', '/courses?payments=803', '/courses?verify=7KQ2MXW9PA', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
+    for (final u in ['/wallet/send', '/wallet/add', '/settings/storage?free=1', '/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?view=centers', '/courses?center=1', '/courses?payments=803', '/courses?verify=7KQ2MXW9PA', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
@@ -1029,6 +1032,139 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  test('answers of the sign-in pages', () {
+    expect(signAnswer('{"callback":"window.location.reload();"}').ok, true);
+    final bad = signAnswer('{"error":true,"message":"The password you entered is <b>incorrect<\\/b>"}');
+    expect((bad.ok, bad.error), (false, 'The password you entered is incorrect'));
+    final two = signAnswer(jsonEncode({'callback': "modal('#two-factor-authentication', {user_id: '5', remember: '1', method: 'Email', connecting_account: ''});"}));
+    expect((two.next, two.data['user_id'], two.data['method']), ('two-factor-authentication', '5', 'Email'));
+    final code = signAnswer(jsonEncode({'callback': "modal('#forget-password-confirm', {email: 'a@b.co'})"}));
+    expect((code.next, code.data['email']), ('forget-password-confirm', 'a@b.co'));
+    expect(signAnswer(jsonEncode({'callback': "modal('#modal-success', {title: 'Done', message: 'Your password has been changed'})"})).next, 'modal-success');
+    expect(signAnswer(jsonEncode({'callback': "modal('#modal-message', {title: 'Error', message: 'Not allowed'})"})).error, 'Not allowed');
+    expect(signAnswer('<html>').ok, false);
+    expect(signAnswer('[]').ok, false);
+    expect(signAnswer('{}').ok, false);
+  });
+
+  test('amounts and whole posts', () {
+    expect([for (final s in ['250', '1,250.50', '₱ 20', '0', '-5', '5.555', 'abc', '10.', '']) readAmount(s)], [250, 1250.5, 20, 0, 0, 0, 0, 10, 0]);
+    expect(wholePosts([{'act': 'post', 'post': 1}, {'act': 'photo', 'post': 2, 'n': 2}]), [1]);
+    expect(wholePosts([{'act': 'photo', 'post': 2, 'n': 2}, {'act': 'photo', 'post': 2, 'n': 2}]), [2]);
+    expect(fileSize(88080384), '84 MB');
+  });
+
+  testWidgets('send money, add funds, free up space', (t) async {
+    small(t);
+    extra = RoomSample((_) => '', (s) => s);
+    final paid = <String>[];
+    Native.pay = paid.add;
+    Future<void> tap(Finder f) async { await t.ensureVisible(f.first); await settle(t); await t.tap(f.first); await settle(t); }
+    Widget app(Widget w) => MaterialApp(theme: gkTheme(false), home: Builder(builder: (c) => Scaffold(body: Center(child: TextButton(onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => w)), child: const Text('open'))))));
+    await t.pumpWidget(app(const SendMoneyPage()));
+    await tap(find.text('open'));
+    await tap(find.text('Choose a member'));
+    await t.enterText(find.byType(TextField), 'paolo');
+    await settle(t);
+    await tap(find.text('Paolo Sample'));
+    await t.enterText(find.byType(TextField), '5000');
+    await settle(t);
+    expect(find.textContaining('You only have ₱1,250.50'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '250.50');
+    await settle(t);
+    await tap(find.widgetWithText(FilledButton, 'Send'));
+    expect(find.text('Send ₱250.50 to Paolo Sample?'), findsOneWidget);
+    expect(extra.wallet.sent, null); // nothing moves before the yes
+    await t.tap(find.widgetWithText(FilledButton, 'Send').last);
+    await settle(t);
+    expect((extra.wallet.sent!['send_to_id'], extra.wallet.sent!['amount'], extra.wallet.balance), ('43', '250.50', 1000));
+    expect(find.text('open'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+
+    await t.pumpWidget(app(const AddFundsPage()));
+    await tap(find.text('open'));
+    await t.enterText(find.byType(TextField), '20');
+    await settle(t);
+    expect(find.text('The least you can add is ₱50.00'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '500');
+    await settle(t);
+    expect(find.text('₱510.00'), findsOneWidget); // with the fee of 2%
+    await tap(find.text('Continue to QR Ph'));
+    expect(paid, ['https://gokonek.com/gkpay/pay.php?ref=SAMPLE']);
+    await t.pumpWidget(const SizedBox());
+
+    await t.pumpWidget(app(const FreeSpacePage()));
+    await tap(find.text('open'));
+    await tap(find.text('Select these'));
+    expect(find.text('1 file · about 3 MB'), findsOneWidget);
+    await tap(find.text('Delete'));
+    expect(find.textContaining('cannot be undone'), findsOneWidget);
+    expect(extra.wallet.files.length, 5);
+    await tap(find.text('Delete forever'));
+    expect([for (final f in extra.wallet.files) f['id']], [1, 2, 3, 5]);
+    expect(t.takeException(), isNull);
+    Native.pay = (_) {};
+    extra = RoomSample((_) => '', (_) => long);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('sign in, sign up, code, forgotten password', (t) async {
+    small(t);
+    final sent = <(String, Map<String, String>)>[];
+    var done = 0, answer = '{"error":true,"message":"Wrong password"}';
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: SignPage(send: (p, b) async { sent.add((p, b)); return answer; }, ask: () async => WalletSample((_) => '', (s) => s).signUp, social: (_) {}, web: () {}, done: () => done++)));
+    await settle(t);
+    Future<void> tap(Finder f) async { await t.ensureVisible(f.first); await settle(t); await t.tap(f.first); await settle(t); }
+    await tap(find.text('Sign in'));
+    expect(sent, isEmpty);
+    await t.enterText(find.byType(TextField).at(0), ' ana ');
+    await t.enterText(find.byType(TextField).at(1), 'sample-1');
+    await tap(find.text('Sign in'));
+    expect((sent.last.$1, sent.last.$2['username_email'], sent.last.$2['password']), ('signin.php', 'ana', 'sample-1'));
+    expect(find.text('Wrong password'), findsOneWidget);
+    answer = jsonEncode({'callback': "modal('#two-factor-authentication', {user_id: '5', remember: '1', method: 'Email'})"});
+    await tap(find.text('Sign in'));
+    expect(find.text('Type the code from your Email.'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '123456');
+    answer = '{"callback":"window.location.reload();"}';
+    await t.tap(find.text('Continue'));
+    await settle(t);
+    expect((sent.last.$1, sent.last.$2['user_id'], sent.last.$2['two_factor_key'], done), ('two_factor_authentication.php', '5', '123456', 1));
+    await t.pumpWidget(const SizedBox());
+
+    answer = '{"error":true,"message":"This email is taken"}';
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: SignPage(key: const ValueKey('up'), send: (p, b) async { sent.add((p, b)); return answer; }, ask: () async => WalletSample((_) => '', (s) => s).signUp, social: (_) {}, web: () {}, done: () => done++)));
+    await settle(t);
+    await tap(find.text('Create an account'));
+    final before = sent.length;
+    await tap(find.text('Sign up'));
+    expect(sent.length, before);
+    expect(find.text('Please check the parts marked in red.'), findsOneWidget);
+    for (var i = 0; i < 5; i++) { await t.ensureVisible(find.byType(TextField).at(i)); await t.enterText(find.byType(TextField).at(i), 'answer$i'); }
+    await tap(find.byType(Switch));
+    await tap(find.text('Sign up'));
+    expect((sent.last.$1, sent.last.$2['username'], sent.last.$2['gender'], sent.last.$2['privacy_agree'], sent.last.$2['field1']), ('signup.php', 'answer2', '1', 'on', ''));
+    expect(find.text('This email is taken'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a button that asks the password', (t) async {
+    small(t);
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Scaffold(body: Builder(builder: (c) => ListView(children: Blocks(const [{'t': 'btn', 'v': 'Delete My Account', 'post': 'https://gokonek.com/includes/ajax/users/delete.php', 'body': {}, 'pass': 'password_check', 'ask': 'Delete your account?'}], reload: () {}, web: () {}, onPage: (_) {}).build(c))))));
+    GkApi.submitted = {};
+    await t.tap(find.text('Delete My Account'));
+    await settle(t);
+    await t.tap(find.text('Delete My Account').last); // no password yet: nothing happens
+    await settle(t);
+    expect(GkApi.submitted, isEmpty);
+    await t.enterText(find.byType(TextField), 'sample-1');
+    await t.tap(find.text('Delete My Account').last);
+    await settle(t);
+    expect(GkApi.submitted, {'password_check': ['sample-1']});
+    await t.pump(const Duration(seconds: 5));
+  });
+
   test('the menu of the website is tidied', () {
     final m = tidyMenu(const [
       MenuLink('Create Live', Icons.abc, 'https://gokonek.com/live'), MenuLink('GoAuto', Icons.abc, 'https://gokonek.com/goauto'), MenuLink('Sample Member', Icons.abc, 'https://gokonek.com/sample.member'), MenuLink('Membership : Silver', Icons.abc, 'https://gokonek.com/settings/membership'),
@@ -1067,6 +1203,8 @@ void main() {
   }
 
   final pages = <String, Widget>{
+    'send money': const SendMoneyPage(), 'add funds': const AddFundsPage(), 'choose a member': const PickMember(), 'free up space': const FreeSpacePage(),
+    'sign in': SignPage(send: (_, __) async => '{}', ask: () async => extra.wallet.signUp, social: (_) {}, web: () {}, done: () {}),
     'ads': const AdsPage(), 'new ad': const AdFormPage(), 'edit an ad': const AdFormPage(id: 1), 'ad for a post': const AdFormPage(post: '101'), 'ad forms': const LeadsPage(2),
     'ai image': const AiImagePage(), 'my tickets': const TicketsPage(), 'entry pass': const PassPage('r1'), 'order': const OrderPage('K7M2'), 'check-in': const CheckInPage(1), 'live': const LivePage(5), 'live ended': const LivePage(9), 'go live': const GoLivePage(),
     'courses': const CoursesPage(), 'training centers': const CoursesPage(at: 1), 'my enrollments': const CoursesPage(at: 2), 'my courses': const CoursesPage(at: 3), 'course, finished': const CoursePage(804), 'reviews': const ReviewsPage(800), 'leave a review': const ReviewsPage(804), 'training center': const CenterPage(1), 'training center form': const CenterFormPage(id: 1), 'course alerts': const CourseAlertsPage(), 'pay a course': const CoursePayPage(1), 'check a payment': const CoursePayPage(2), 'course payments': const CoursePaymentsPage(803), 'certificate': const CertificatePage('7KQ2MXW9PA'), 'cancelled certificate': const CertificatePage('OLD'), 'give a certificate': const CertFormPage(2), 'courses near me': const CoursesPage(filters: {'tab': 'nearby'}), 'course': const CoursePage(800), 'course, enrolled': const CoursePage(802), 'course, mine': const CoursePage(803), 'enroll': const EnrollPage(800), 'post a course': const CourseFormPage(), 'edit a course': const CourseFormPage(id: 803), 'enrollees': const EnrolleesPage(803),

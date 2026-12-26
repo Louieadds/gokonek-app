@@ -31,6 +31,7 @@ import 'rooms.dart';
 import 'site.dart';
 import 'talk.dart';
 import 'tickets.dart';
+import 'wallet.dart';
 
 /// The native part of the app: Home, Reels and Messages with their own page stack, drawn over the web view.
 /// The web view stays loaded behind it for everything that has no native screen yet, and for calls.
@@ -252,6 +253,8 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
       if (one && int.tryParse(q['leads'] ?? '') != null && !q.containsKey('export')) w = LeadsPage(int.parse(q['leads']!));
       if (one && !q.containsKey('report') && !q.containsKey('leads')) w = AdsPage(at: q['status'] ?? '');
     }
+    if (a == 'wallet' && s.length == 2) w = s[1] == 'send' ? const SendMoneyPage() : s[1] == 'add' ? const AddFundsPage() : null;
+    if (a == 'settings' && s.length == 2 && s[1] == 'storage' && q['free'] == '1') w = const FreeSpacePage();
     if (a == 'market' && s.length == 2 && s[1] == 'new') w = const SellPage();
     if (a == 'market' && one && q['many'] == '1') w = const ManyPage();
     if (a == 'games' && s.length > 1 && (s[1] == 'played' || s[1] == 'genre')) w = const GamesPage();
