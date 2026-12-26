@@ -19,6 +19,18 @@ class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var pending: List<Uri> = emptyList()
     private var words: String = ""
+    // the app itself opened another screen (gallery, camera, payment, link): an update must not restart it then
+    private var opened = false
+
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        opened = true
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        opened = false
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // reopened from the recent apps list: the old share was already handled
@@ -60,6 +72,8 @@ class MainActivity : FlutterActivity() {
                 } catch (e: Exception) {
                     result.success(false)
                 }
+            } else if (call.method == "opened") {
+                result.success(opened)
             } else if (call.method != "take") {
                 result.notImplemented()
             } else {

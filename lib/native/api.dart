@@ -26,6 +26,13 @@ class GkError implements Exception {
 class GkApi {
   static final _client = http.Client();
 
+  /// Posts, files and videos being sent now: the app is not restarted for an update while this is not 0.
+  static int sending = 0;
+  static Future<T> _hold<T>(Future<T> Function() f) async {
+    sending++;
+    try { return await f(); } finally { sending--; }
+  }
+
   static Future<http.Response> _send(http.BaseRequest r, {int seconds = 25, bool ajax = true}) async {
     final cookies = await CookieManager.instance().getCookies(url: WebUri(AppConfig.site));
     r.headers['Cookie'] = cookies.map((c) => '${c.name}=${c.value}').join('; ');
@@ -33,7 +40,8 @@ class GkApi {
     if (ajax) r.headers['X-Requested-With'] = 'XMLHttpRequest';
     r.headers['Referer'] = '${AppConfig.site}/';
     r.followRedirects = false; // the cookies never travel to another address
-    return http.Response.fromStream(await _client.send(r).timeout(Duration(seconds: seconds)));
+    Future<http.Response> go() async => http.Response.fromStream(await _client.send(r).timeout(Duration(seconds: seconds)));
+    return r is http.MultipartRequest ? _hold(go) : go();
   }
 
   static dynamic _decode(http.Response r) {
@@ -264,7 +272,8 @@ class GkApi {
 
   /// Sends a video straight to the video service in parts that can go on after a lost signal, and answers its address on the site.
   /// The site prepares it for playing after that. [stop] is asked between parts.
-  static Future<String> sendVideo(String path, String name, {ValueChanged<double>? onProgress, bool Function()? stop}) async {
+  static Future<String> sendVideo(String path, String name, {ValueChanged<double>? onProgress, bool Function()? stop}) => _hold(() => _sendVideo(path, name, onProgress: onProgress, stop: stop));
+  static Future<String> _sendVideo(String path, String name, {ValueChanged<double>? onProgress, bool Function()? stop}) async {
     if (sample != null) { onProgress?.call(1); return 'videos/sample.m3u8'; }
     final file = File(path), size = await file.length(), rnd = Random.secure();
     if (size == 0) throw const GkError('This file is empty.');

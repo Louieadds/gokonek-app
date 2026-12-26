@@ -2,12 +2,14 @@ import 'dart:io';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'package:gokonek_app/config.dart';
 import 'package:gokonek_app/store_rules.dart';
+import 'package:gokonek_app/updater.dart';
 import 'package:gokonek_app/native/account.dart';
 import 'package:gokonek_app/native/ads.dart';
 import 'package:gokonek_app/native/ai_image.dart';
@@ -1107,6 +1109,35 @@ void main() {
 
   test('Addresses of live, tickets and check-in open native screens', () {
     for (final p in const ['/blogs/new', '/agarwood/create', '/goservices/calendar', '/goservices/near', '/goauto/compare', '/gobusiness/mine', '/settings/addresses', '/live', '/live?group_id=4', '/goevents/my/tickets', '/goevents/ticket/r12', '/goevents/order/K7M2', '/goevents/checkin/5?code=AB12', '/settings/security/sessions', '/goproperty/broker', '/goservices/billing', '/goservices/sponsor?listing=4', '/goauto/create-ad', '/goauto/checkout?item=pro', '/gobusiness/create', '/groups/x/settings/members', '/groups/x/settings', '/pages/x/settings/info', '/pages/category/4/food', '/market/new', '/games/genre/3/puzzle', '/some.member/photos', '/ads', '/ads/new?post=7', '/ads/edit/1', '/ads?leads=2', '/ads?report=2']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$p')), isTrue, reason: p); }
+  });
+
+  testWidgets('Update: downloads in the background, installs when the app is left and nothing is lost', (t) async {
+    const ch = MethodChannel('de.ffuf.in_app_update/methods');
+    final calls = <String>[];
+    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(const MethodChannel('de.ffuf.in_app_update/stateEvents'), (_) async => null);
+    m.setMockMethodCallHandler(ch, (c) async {
+      calls.add(c.method);
+      return c.method == 'checkForUpdate' ? {'updateAvailability': 2, 'immediateAllowed': true, 'flexibleAllowed': true, 'immediateAllowedPreconditions': <int>[], 'flexibleAllowedPreconditions': <int>[], 'availableVersionCode': 9, 'installStatus': 0, 'packageName': 'x', 'clientVersionStalenessDays': 1, 'updatePriority': 0} : null;
+    });
+    late BuildContext at;
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (c) { at = c; return const SizedBox(); }))));
+    await Updater.testPlay(at);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(calls, ['checkForUpdate', 'startFlexibleUpdate']); // never the full-screen update
+    expect(find.text('The update is ready.'), findsOneWidget);
+    var safe = false;
+    Updater.idle = () async => safe;
+    Updater.left();
+    await t.pump(const Duration(seconds: 4));
+    expect(calls.contains('completeFlexibleUpdate'), false); // something is still being written or sent
+    Updater.back();
+    safe = true;
+    Updater.left();
+    await t.pump(const Duration(seconds: 4));
+    expect(calls.last, 'completeFlexibleUpdate');
+    await t.pump(const Duration(minutes: 2));
+    m.setMockMethodCallHandler(ch, null);
   });
 
   test('Store rules: no badges, memberships or service plans; goods and the wallet stay', () {
