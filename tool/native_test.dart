@@ -272,6 +272,26 @@ void main() {
     await t.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('Posts: hold React for Superlike and more', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    GkApi.sample = (a, q) async { if (a == 'post' && '${q['path']}'.endsWith('/posts/reaction.php')) sent.add(q); return sample(a, q); };
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const PostPage(id: 1)));
+    await settle(t);
+    await t.scrollUntilVisible(find.text('React'), 200, scrollable: find.byType(Scrollable).first);
+    await settle(t);
+    await t.longPress(find.text('React'));
+    await settle(t);
+    for (final n in ['Like', 'Love', 'Superlike', 'Fire', 'Cool']) { expect(find.byTooltip(n), findsOneWidget); }
+    await t.tap(find.byTooltip('Superlike'));
+    await settle(t);
+    expect(find.text('Superlike'), findsOneWidget);
+    expect('${sent.single['do']} ${sent.single['reaction']}', 'react_post super');
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('My Day: seen or new', (t) async {
     small(t);
     Json day(Map extra, {bool mine = false}) => {...days(mine: mine).first, 'items': [for (final m in days().first['items'] as List) {...(m as Map), 'id': (m['id'] as int) + 900}], 'extra': extra};

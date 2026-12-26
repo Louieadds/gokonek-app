@@ -180,7 +180,7 @@ class _PostPageState extends State<PostPage> {
                 Text(ago(x['ago']), style: TextStyle(fontSize: 12, color: c.onSurfaceVariant)),
                 GestureDetector(
                   onLongPress: () => pickReaction(context, (r) { if (x['mine'] != r) doReact(context, x, r, () { if (mounted) setState(() {}); }, comment: true); }),
-                  child: link(mine.isEmpty ? 'Like' : '${reactions[mine] ?? ''} ${mine[0].toUpperCase()}${mine.substring(1)}', () => doReact(context, x, mine.isEmpty ? 'like' : mine, () { if (mounted) setState(() {}); }, comment: true), color: mine.isEmpty ? null : c.primary),
+                  child: link(mine.isEmpty ? 'Like' : '${reactions[mine] ?? ''} ${reactionName(mine)}', () => doReact(context, x, mine.isEmpty ? 'like' : mine, () { if (mounted) setState(() {}); }, comment: true), color: mine.isEmpty ? null : c.primary),
                 ),
                 if (!reply && _post?['comments_off'] != true) link('Reply', () { setState(() => _to = x); _focus.requestFocus(); }),
                 if (x['can_delete'] == true || x['can_edit'] == true)

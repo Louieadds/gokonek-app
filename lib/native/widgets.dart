@@ -16,7 +16,11 @@ import 'profile.dart';
 import 'site.dart';
 import 'video.dart';
 
-const reactions = {'like': '👍', 'love': '❤️', 'haha': '😂', 'yay': '🥳', 'wow': '😮', 'sad': '😢', 'angry': '😡'};
+/// The same list as includes/gk-reactions.php on the website.
+const reactions = {'like': '👍', 'love': '❤️', 'super': '🌟', 'haha': '😂', 'yay': '🥳', 'wow': '😮', 'sad': '😢', 'angry': '😡', 'fire': '🔥', 'clap': '👏', 'adore': '😍', 'care': '🤗', 'pray': '🙏', 'hundred': '💯', 'cool': '😎'};
+
+/// "Love", "Superlike", "Thank you".
+String reactionName(String k) => const {'super': 'Superlike', 'pray': 'Thank you', 'hundred': '100'}[k] ?? (k.isEmpty ? 'React' : '${k[0].toUpperCase()}${k.substring(1)}');
 
 String ago(dynamic v) {
   final s = v is int ? v : 0;
@@ -146,14 +150,13 @@ void pickReaction(BuildContext context, ValueChanged<String> onPick) => showModa
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
-          child: Row(children: [
+          child: Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
             for (final e in reactions.entries)
-              Expanded(
-                child: IconButton(
-                  tooltip: e.key,
-                  icon: FittedBox(child: Text(e.value, style: const TextStyle(fontSize: 30))),
-                  onPressed: () { Navigator.pop(ctx); onPick(e.key); },
-                ),
+              IconButton(
+                tooltip: reactionName(e.key),
+                style: IconButton.styleFrom(minimumSize: const Size(52, 52), padding: EdgeInsets.zero),
+                icon: Text(e.value, style: const TextStyle(fontSize: 30)),
+                onPressed: () { Navigator.pop(ctx); onPick(e.key); },
               ),
           ]),
         ),
@@ -423,7 +426,7 @@ class _PostCardState extends State<PostCard> {
         Row(children: [
           _action(
             mine.isEmpty ? const Icon(Icons.emoji_emotions_outlined, size: 20) : Text(reactions[mine] ?? '👍', style: const TextStyle(fontSize: 18)),
-            mine.isEmpty ? 'React' : '${mine[0].toUpperCase()}${mine.substring(1)}',
+            reactionName(mine),
             mine.isEmpty ? null : c.primary,
             () => doReact(context, p, mine.isEmpty ? 'like' : mine, _changed),
             onLong: () => pickReaction(context, (r) { if (p['mine'] != r) doReact(context, p, r, _changed); }),
