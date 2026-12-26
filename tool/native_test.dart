@@ -373,6 +373,7 @@ void main() {
     await open(const SitePage('/support'));
     expect(find.text('I cannot add funds with GCash'), findsOneWidget);
     final solved = find.widgetWithText(ChoiceChip, 'Solved');
+    await t.dragUntilVisible(solved, find.ancestor(of: find.widgetWithText(ChoiceChip, 'Open'), matching: find.byType(ListView)).first, const Offset(-60, 0)); await settle(t);
     await t.ensureVisible(solved); await settle(t);
     await t.tap(solved); await settle(t);
     expect(find.text('No tickets here'), findsOneWidget);
