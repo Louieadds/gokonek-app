@@ -380,6 +380,55 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('My profile: My Day, about, friends, highlights, photos and reels', (t) async {
+    small(t);
+    GkApi.sample = (a, q) async {
+      if (a != 'profile') return sample(a, q);
+      if (q['f'] == 'reel') return {'ok': true, 'more': false, 'posts': [post(20, {'video': {'thumb': '', 'src': '', 'kind': 'reel', 'vid': 1}})]};
+      final j = await sample(a, q);
+      return {...j, 'user': {...(j['user'] as Map), 'rel': 'me', 'about': [['work', 'Owner at', long], ['city', 'Lives in', 'Tagaytay City'], ['date', 'Joined', 'October 2026']], 'people': [for (var i = 1; i < 6; i++) {'id': i, 'title': long, 'image': ''}], 'day': {...days(mine: true).first, 'uid': 9}, 'story': plus}};
+    };
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(true), home: const ProfilePage(id: 9)));
+    await settle(t);
+    expect(t.takeException(), isNull);
+    for (final x in ['Change cover', 'Change photo']) { expect(find.byTooltip(x), findsOneWidget); }
+    await t.tap(find.byKey(const ValueKey('face')));
+    await settle(t);
+    await t.tap(find.text('See My Day'));
+    await settle(t);
+    expect(find.byType(StoryPage), findsOneWidget);
+    await t.tap(find.byTooltip('Close'));
+    await settle(t);
+    final all = find.byType(Scrollable).first;
+    for (final x in ['About', 'Friends', 'Highlights', "What's on your mind?"]) { await t.scrollUntilVisible(find.text(x), 80, scrollable: all); }
+    await t.drag(all, const Offset(0, 3000));
+    await settle(t);
+    await t.ensureVisible(find.text('Reels'));
+    await t.tap(find.text('Reels'));
+    await settle(t);
+    await t.scrollUntilVisible(find.byIcon(Icons.play_circle_fill), 80, scrollable: find.byType(Scrollable).first);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await settle(t);
+    await t.ensureVisible(find.text('Photos'));
+    await t.tap(find.text('Photos'));
+    await settle(t);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Menu: one Settings', (t) async {
+    small(t);
+    late BuildContext at;
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Builder(builder: (c) { at = c; return const Scaffold(); })));
+    showAppMenu(at, links: const [MenuLink('Settings', Icons.settings, 'https://gokonek.com/settings/')], open: (_) {}, dark: ValueNotifier(false), onDark: () {});
+    await settle(t);
+    await t.scrollUntilVisible(find.text('Settings'), 120, scrollable: find.byType(Scrollable).last);
+    expect(find.text('Settings'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('A picture has a Download button', (t) async {
     small(t);
     GkApi.sample = sample;

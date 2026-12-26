@@ -90,7 +90,8 @@ Future<void> showAppMenu(BuildContext context, {required List<MenuLink> links, r
         card([
           head('My account'),
           for (final l in me.links) row(l.icon, l.label, () => go(l.url), color: l.color, value: l.value),
-          if (!me.links.any((l) => l.url.endsWith('/settings'))) row(Icons.settings_outlined, 'Settings', () => go('${AppConfig.site}/settings'), color: const Color(0xFF475569)),
+          // the website's own list mostly has it already, under one address or another
+          if (!me.links.any((l) => l.label.toLowerCase() == 'settings' || Uri.parse(l.url).path == '/settings')) row(Icons.settings_outlined, 'Settings', () => go('${AppConfig.site}/settings'), color: const Color(0xFF475569)),
         ]),
         card([
           head('App'),

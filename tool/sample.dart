@@ -149,7 +149,11 @@ Future<Json> sample(String a, Map<String, String> q) async {
     case 'who': return {'ok': true, 'more': false, 'items': [for (final (i, p) in _people.indexed) {..._row(p, 'friends'), 'reaction': ['like', 'love', 'haha', 'wow', 'like', 'love'][i]}]};
     case 'profile':
       final p = id > 0 ? _who(id) : [_me, ..._people].firstWhere((x) => x.user == q['u'], orElse: () => _people.first);
-      return {'ok': true, 'more': false, 'user': {'id': p.id, 'username': p.user, ..._by(p), 'cover': pic(p.id.isEven ? 'party' : 'home2'), 'bio': 'Sample member', 'friends': 128, 'followers': 1240, 'posts': 36, 'rel': p.id == 1 ? 'me' : p.id == 3 ? 'none' : 'friends', 'friends_on': true, 'following': true, 'chat_web': false, 'url': '$_site/${p.user}'}, 'posts': [for (final x in _posts) if (x['uid'] == p.id) x]};
+      if (q['f'] == 'reel') return {'ok': true, 'more': false, 'posts': [for (final x in _posts) if (x['uid'] == p.id && x['video'] != null) x]};
+      final day = _days.where((d) => p.id == 1 ? d['mine'] == true : d['name'] == p.name).firstOrNull;
+      return {'ok': true, 'more': false, 'user': {'about': [['work', 'Owner at', 'Green Leaf Nursery'], ['city', 'Lives in', 'Tagaytay City'], ['home', 'From', 'Silang, Cavite'], ['date', 'Joined', 'October 2026']],
+        'people': [for (final x in _people) if (x.id != p.id) {'id': x.id, 'title': x.name, 'image': pic(x.face)}], if (day != null) 'day': day, if (day != null) 'story': {'key': 'k', 'can': _can, 'faces': _faces, 'quick': ['Ang ganda! 😍']},
+        'id': p.id, 'username': p.user, ..._by(p), 'cover': pic(p.id.isEven ? 'party' : 'home2'), 'bio': 'Sample member', 'friends': 128, 'followers': 1240, 'posts': 36, 'rel': p.id == 1 ? 'me' : p.id == 3 ? 'none' : 'friends', 'friends_on': true, 'following': true, 'chat_web': false, 'url': '$_site/${p.user}'}, 'posts': [for (final x in _posts) if (x['uid'] == p.id) x]};
     case 'chats': return {'ok': true, 'items': _copy(_chats), 'more': false};
     case 'chat':
       final to = int.tryParse(q['uid'] ?? '') ?? 0, cid = id > 0 ? id : 200 + to;
