@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'extras.dart';
 import 'look.dart';
 import 'people.dart';
 import 'profile.dart';
@@ -25,10 +28,12 @@ class _GroupRequestsPageState extends State<GroupRequestsPage> {
   }
 
   Future<void> _answer(Json x, bool yes) async {
-    final id = x['id'] as int;
+    final id = x['id'] as int, group = _d.first['id'] as int;
+    final why = yes ? '' : await showModalBottomSheet<String>(context: context, useRootNavigator: true, isScrollControlled: true, showDragHandle: true, useSafeArea: true, builder: (_) => DeclineSheet('${x['name']}', [for (final r in _d.first['reasons'] as List? ?? []) '$r']));
+    if (why == null || !mounted) return;
     setState(() => _busy.add(id));
     try {
-      await GkApi.connect(yes ? 'group-accept' : 'group-decline', _d.first['id'] as int, uid: id);
+      yes ? await GkApi.connect('group-accept', group, uid: id) : await GkApi.post('/includes/ajax/modules/gk-group.php?do=decline&id=$group&uid=$id', {'app': '1', 'reason': why});
       _d.items.remove(x);
       _d.changed();
       if (mounted) Native.say(context, yes ? '${x['name']} is now a member' : 'Request declined');
@@ -97,6 +102,170 @@ class _GroupRequestsPageState extends State<GroupRequestsPage> {
           const SizedBox(width: 10),
           Expanded(child: FilledButton(onPressed: wait ? null : () => _answer(x, true), child: const Text('Approve'))),
         ]),
+      ]),
+    );
+  }
+}
+
+/// Declining a request, with a reason if the admin wants to give one. Answers the reason ('' for none), or null for Cancel.
+class DeclineSheet extends StatefulWidget {
+  final String name;
+  final List<String> reasons;
+  const DeclineSheet(this.name, this.reasons, {super.key});
+  @override
+  State<DeclineSheet> createState() => _DeclineSheetState();
+}
+
+class _DeclineSheetState extends State<DeclineSheet> {
+  final _t = TextEditingController();
+
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Decline ${widget.name}?', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Text('With a reason, they get a notification. Without one, the request is declined quietly.', style: TextStyle(fontSize: 13.5, color: c.onSurfaceVariant)),
+                const SizedBox(height: 10),
+                for (final r in widget.reasons)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(_t.text == r ? Icons.radio_button_checked : Icons.radio_button_off, color: _t.text == r ? c.primary : c.onSurfaceVariant),
+                    title: Text(r, style: const TextStyle(fontSize: 14.5)),
+                    onTap: () => setState(() => _t.text = _t.text == r ? '' : r),
+                  ),
+                const SizedBox(height: 8),
+                TextField(controller: _t, onChanged: (_) => setState(() {}), minLines: 2, maxLines: 4, maxLength: 200, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'Reason (optional)')),
+              ]),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+            child: Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))),
+              const SizedBox(width: 10),
+              Expanded(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: c.error, foregroundColor: c.onError), onPressed: () => Navigator.pop(context, _t.text.trim()), child: Text(_t.text.trim().isEmpty ? 'Decline' : 'Decline and tell'))),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The members of a group, admins first: find someone, make them an admin, or take them out.
+class GroupMembersPage extends StatefulWidget {
+  final String name;
+  const GroupMembersPage(this.name, {super.key});
+  @override
+  State<GroupMembersPage> createState() => _GroupMembersPageState();
+}
+
+class _GroupMembersPageState extends State<GroupMembersPage> {
+  late Paged _d = _find('');
+  final _busy = <int>{};
+  Timer? _wait;
+
+  Paged _find(String q) => Paged('group_members', query: {'u': widget.name, if (q.isNotEmpty) 'q': q})..start();
+
+  void _type(String q) {
+    _wait?.cancel();
+    _wait = Timer(const Duration(milliseconds: 450), () {
+      if (!mounted) return;
+      final old = _d;
+      setState(() => _d = _find(q.trim()));
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    });
+  }
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    _d.dispose();
+    super.dispose();
+  }
+
+  Future<void> _do(Json x, String what) async {
+    final id = x['id'] as int, name = '${x['name']}', d = _d;
+    final ok = await switch (what) {
+      'group-admin-addation' => sure(context, 'Make $name an admin?', 'Make admin', text: 'Admins can approve requests, edit the rules, and remove members.'),
+      'group-admin-remove' => sure(context, 'Remove $name as admin?', 'Remove as admin', text: 'They stay in the group as a member.'),
+      _ => sure(context, 'Remove $name from the group?', 'Remove', text: 'They can ask to join again.'),
+    };
+    if (!ok || !mounted) return;
+    setState(() => _busy.add(id));
+    try {
+      await GkApi.connect(what, d.first['id'] as int, uid: id);
+      if (what == 'group-member-remove') {
+        d.items.remove(x);
+        d.first['count'] = ((d.first['count'] as int? ?? 1) - 1).clamp(0, 1 << 31);
+        if (d.more) await d.refresh(); // the next page moved up by one
+      } else {
+        x['admin'] = what == 'group-admin-addation';
+      }
+      d.changed();
+      if (mounted) Native.say(context, switch (what) { 'group-admin-addation' => '$name is now an admin', 'group-admin-remove' => '$name is no longer an admin', _ => '$name was removed' });
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
+    if (mounted) setState(() => _busy.remove(id));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return Scaffold(
+      backgroundColor: c.surface,
+      appBar: AppBar(title: const Text('Members')),
+      body: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 4), child: TextField(onChanged: _type, textInputAction: TextInputAction.search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Find a member', isDense: true))),
+        Expanded(
+          child: PagedList(
+            _d,
+            key: ObjectKey(_d),
+            empty: 'No member with that name',
+            header: ListenableBuilder(
+              listenable: _d,
+              builder: (_, __) => _d.first['count'] is! int || _d.query.containsKey('q') ? const SizedBox() : Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: Text('${count(_d.first['count'] as int)} member${_d.first['count'] == 1 ? '' : 's'}', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: c.onSurfaceVariant))),
+            ),
+            item: (context, x, __) {
+              final own = x['owner'] == true, admin = x['admin'] == true;
+              return ListTile(
+                key: ValueKey(x['id']),
+                leading: Avatar('${x['image']}', 22),
+                title: NameLine(x),
+                subtitle: Text(own ? 'Owner' : admin ? 'Admin · @${x['username']}' : '@${x['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: own || admin ? c.primary : c.onSurfaceVariant)),
+                onTap: () => Native.push(ProfilePage(id: x['id'] as int)),
+                trailing: own || x['id'] == _d.first['uid']
+                    ? null
+                    : PopupMenuButton<String>(
+                        tooltip: 'Manage member',
+                        enabled: !_busy.contains(x['id']),
+                        onSelected: (w) => _do(x, w),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(value: admin ? 'group-admin-remove' : 'group-admin-addation', child: Text(admin ? 'Remove as admin' : 'Make admin')),
+                          PopupMenuItem(value: 'group-member-remove', child: Text('Remove from group', style: TextStyle(color: c.error))),
+                        ],
+                      ),
+              );
+            },
+          ),
+        ),
       ]),
     );
   }

@@ -195,9 +195,10 @@ class _SpacePageState extends State<SpacePage> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _manage(bool requests) async {
-    await Native.push(requests ? GroupRequestsPage('${_group['url']}'.split('/').last) : GroupRulesPage('${_group['url']}'.split('/').last));
-    if (requests && mounted) await _d.refresh();
+  Future<void> _manage(int i) async {
+    final name = '${_group['url']}'.split('/').last;
+    await Native.push(switch (i) { 0 => GroupRequestsPage(name), 1 => GroupRulesPage(name), _ => GroupMembersPage(name) });
+    if (i != 1 && mounted) await _d.refresh();
   }
 
   Json get _group => _d.first['space'] as Json;
@@ -214,9 +215,10 @@ class _SpacePageState extends State<SpacePage> {
                 PopupMenuButton<int>(
                   tooltip: 'Manage group',
                   icon: Badge(isLabelVisible: (s['asks'] as int? ?? 0) > 0, label: Text('${s['asks']}'), child: const Icon(Icons.settings_outlined)),
-                  onSelected: (i) => i == 2 ? Native.open('${s['url']}/settings') : _manage(i == 0),
+                  onSelected: (i) => i == 2 ? Native.open('${s['url']}/settings') : _manage(i),
                   itemBuilder: (_) => [
                     if (s['privacy'] != 'public') PopupMenuItem(value: 0, child: Text((s['asks'] as int? ?? 0) > 0 ? 'Join requests (${s['asks']})' : 'Join requests')),
+                    const PopupMenuItem(value: 3, child: Text('Members')),
                     const PopupMenuItem(value: 1, child: Text('Rules and questions')),
                     const PopupMenuItem(value: 2, child: Text('All settings')),
                   ],
@@ -246,7 +248,7 @@ class _SpacePageState extends State<SpacePage> {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${s['title']}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)), Text('${count(s['count'] as int? ?? 0)} ${group ? 'members · ${s['privacy']}' : 'likes'}', style: TextStyle(color: c.onSurfaceVariant))])),
             ]),
             if ('${s['about']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('${s['about']}', maxLines: 6, overflow: TextOverflow.ellipsis)),
-            if ((s['asks'] as int? ?? 0) > 0) Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton.icon(onPressed: () => _manage(true), icon: const Icon(Icons.group_add_outlined, size: 19), label: Text(s['asks'] == 1 ? '1 person wants to join' : '${s['asks']} people want to join'))),
+            if ((s['asks'] as int? ?? 0) > 0) Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton.icon(onPressed: () => _manage(0), icon: const Icon(Icons.group_add_outlined, size: 19), label: Text(s['asks'] == 1 ? '1 person wants to join' : '${s['asks']} people want to join'))),
             const SizedBox(height: 12),
             Row(children: [
               Expanded(child: st.isEmpty ? FilledButton(onPressed: _busy ? null : () => _do(s), child: Text(group ? 'Join group' : 'Like')) : OutlinedButton(onPressed: _busy ? null : () => _do(s), child: Text(st == 'asked' ? 'Cancel request' : group ? 'Leave group' : 'Unlike'))),
