@@ -1,5 +1,5 @@
 New: share a screenshot or text from any app to GoKonek, then sell it or post it.
-Chat: Like button, quick emoji, share location; hold a message to react.
+Chat: Like button, quick emoji, share location; hold a message to react, unsend, delete, report or block.
 GoProperty: tap the map pin for the nearest homes, or filter by price and bedrooms.
 My Day: choose 1 hour to 7 days, and reply in one tap.
 Groups: all settings and approving posts in the app.

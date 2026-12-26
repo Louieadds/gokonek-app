@@ -313,6 +313,43 @@ void main() {
     await t.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('Chat: unsend, delete for me, delete all, report spam, block, links', (t) async {
+    small(t);
+    final sent = <String>[], opened = <String>[];
+    GkApi.sample = (a, q) async {
+      if (a == 'chat') return {...await sample(a, q), 'key': 'k', 'tools': true, 'chat': {'id': 1, 'name': 'Ana', 'avatar': '', 'group': false, 'uid': 9, 'online': true, 'web': false, 'link': 'https://gokonek.com/messages/1'}, 'messages': [message(1), message(2, {'unsend': 4102444800}), message(3, {'text': 'https://gokonek.com/market'})]};
+      if (a == 'post' && '${q['path']}'.endsWith('/chat/actions.php') && q['action'] != null) { sent.add('${q['do']} ${q['action']} ${q['message_id'] ?? ''}'.trim()); return {'gb_ok': true}; }
+      return sample(a, q);
+    };
+    Native.open = opened.add;
+    Future<void> open() async { await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const Scaffold())); final n = t.state<NavigatorState>(find.byType(Navigator)); n.push(MaterialPageRoute<void>(builder: (_) => const ChatPage(chat: 1, to: 9, name: 'Ana'))); await settle(t); }
+    Future<void> hold(String text, String pick, [String? yes]) async {
+      await t.longPress(find.text(text)); await settle(t);
+      await t.ensureVisible(find.text(pick)); await t.tap(find.text(pick)); await settle(t);
+      if (yes != null) { await t.tap(find.widgetWithText(FilledButton, yes)); await settle(t); }
+    }
+    await open();
+    await t.tap(find.text('https://gokonek.com/market', findRichText: true));
+    expect(opened, ['https://gokonek.com/market']);
+    await t.longPress(find.text('Message 2')); await settle(t);
+    expect(find.text('Report spam'), findsNothing); // your own
+    expect(find.text('Block'), findsNothing);
+    await t.tap(find.text('Unsend for everyone')); await settle(t);
+    await hold('Message 1', 'Report spam', 'Report');
+    await hold('Message 1', 'Delete for me');
+    await open();
+    await hold('Message 1', 'Block', 'Block');
+    expect(find.byType(ChatPage), findsNothing);
+    await open();
+    await hold('Message 1', 'Delete all', 'Delete all');
+    expect(find.byType(ChatPage), findsNothing);
+    expect(sent, ['gb_privacy unsend 2', 'gk_message report 1', 'gk_message hide 1', 'gb_privacy block', 'gk_message clear']);
+    expect(t.takeException(), isNull);
+    Native.open = (_) {};
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('Posts: hold React for Superlike and more', (t) async {
     small(t);
     final sent = <Map<String, String>>[];

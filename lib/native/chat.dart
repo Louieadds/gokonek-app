@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart' show XTypeGroup, openFile;
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -116,6 +117,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   List<Json> _m = [];
   final List<Json> _out = []; // on their way
   Json _chat = {};
+  bool _tools = false; // the website can delete for me, delete all and take spam reports
   List _faces = const []; // [key, emoji, name]: the reactions the website offers
   String _typing = '', _seen = '', _key = '';
   DateTime _told = DateTime(2000);
@@ -180,8 +182,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           if (mounted) Navigator.of(context).pop();
         case 'delete':
           if (!await sure(context, 'Delete this chat?', 'Delete', text: 'It is removed from your messages. The other person keeps theirs.')) return;
-          await GkApi.post('/includes/ajax/chat/actions.php', {'do': 'delete', 'conversation_id': '$_id'});
+          await (_tools ? _tool('clear') : GkApi.post('/includes/ajax/chat/actions.php', {'do': 'delete', 'conversation_id': '$_id'}));
           if (mounted) Navigator.of(context).pop();
+        case 'block':
+          await _block();
         case 'web':
           Native.openWeb('${_chat['link'] ?? '${AppConfig.site}/messages'}');
       }
@@ -190,12 +194,23 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
+  Future<Json> _tool(String action, [Json? m]) => GkApi.post('/includes/ajax/chat/actions.php', {'do': 'gk_message', 'token': _key, 'action': action, 'conversation_id': '$_id', if (m != null) 'message_id': '${m['id']}'});
+
+  Future<void> _block() async {
+    if (!await sure(context, 'Block ${_chat['name'] ?? _name}?', 'Block', text: 'You will not get messages from each other, and you will no longer be friends.')) return;
+    await GkApi.post('/includes/ajax/chat/actions.php', {'do': 'gb_privacy', 'token': _key, 'action': 'block', 'conversation_id': '$_id'});
+    if (!mounted) return;
+    Native.say(context, 'Blocked');
+    Navigator.of(context).pop();
+  }
+
   Future<void> _hold(Json m) async {
     final text = '${m['text'] ?? ''}', left = (m['unsend'] as int? ?? 0) * 1000 - DateTime.now().millisecondsSinceEpoch, can = m['me'] == true && m['id'] != null && _key.isNotEmpty && left > 0;
     final face = m['id'] != null && m['locked'] != true && _faces.isNotEmpty;
-    if (text.isEmpty && !can && !face) return;
+    final tools = _tools && m['id'] != null && _key.isNotEmpty, theirs = tools && m['me'] != true;
+    if (text.isEmpty && !can && !face && !tools) return;
     HapticFeedback.selectionClick();
-    final pick = await showModalBottomSheet<String>(context: context, useRootNavigator: true, showDragHandle: true, isScrollControlled: true, builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    final pick = await showModalBottomSheet<String>(context: context, useRootNavigator: true, showDragHandle: true, isScrollControlled: true, builder: (c) => SafeArea(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
       if (face)
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -211,9 +226,33 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         ),
       if (text.isNotEmpty) ListTile(leading: const Icon(Icons.copy), title: const Text('Copy'), onTap: () => Navigator.pop(c, 'copy')),
       if (can) ListTile(leading: const Icon(Icons.undo), title: const Text('Unsend for everyone'), onTap: () => Navigator.pop(c, 'unsend')),
-    ])));
+      if (tools) ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Delete for me'), onTap: () => Navigator.pop(c, 'hide')),
+      if (theirs) ListTile(leading: const Icon(Icons.flag_outlined), title: const Text('Report spam'), onTap: () => Navigator.pop(c, 'report')),
+      if (theirs && _chat['group'] != true) ListTile(leading: const Icon(Icons.block), title: const Text('Block'), onTap: () => Navigator.pop(c, 'block')),
+      if (tools) ListTile(leading: Icon(Icons.delete_sweep_outlined, color: Theme.of(c).colorScheme.error), title: Text('Delete all', style: TextStyle(color: Theme.of(c).colorScheme.error)), onTap: () => Navigator.pop(c, 'clear')),
+    ]))));
     if (pick == 'copy') { await Clipboard.setData(ClipboardData(text: text)); if (mounted) Native.say(context, 'Copied'); }
     if (pick != null && pick.startsWith('react:')) return _react(m, pick.substring(6));
+    if (!mounted) return;
+    try {
+      switch (pick) {
+        case 'hide':
+          await _tool('hide', m);
+          if (mounted) setState(() => _m.remove(m));
+        case 'report':
+          if (!await sure(context, 'Report this message as spam?', 'Report', text: 'The GoKonek team will read this message. The sender will not know it was you.')) return;
+          await _tool('report', m);
+          if (mounted) Native.say(context, 'Thank you. The GoKonek team will check it.');
+        case 'block':
+          await _block();
+        case 'clear':
+          if (!await sure(context, 'Delete all messages?', 'Delete all', text: 'They are removed from your account only. The other person keeps theirs. This cannot be undone.')) return;
+          await _tool('clear');
+          if (mounted) Navigator.of(context).pop();
+      }
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
     if (pick != 'unsend') return;
     try {
       await GkApi.post('/includes/ajax/chat/actions.php', {'do': 'gb_privacy', 'token': _key, 'action': 'unsend', 'conversation_id': '$_id', 'message_id': '${m['id']}'});
@@ -269,6 +308,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         if (_page == 0) _more = j['more'] == true;
         _key = '${j['key'] ?? ''}';
         _faces = j['reacts'] as List? ?? const [];
+        _tools = j['tools'] == true;
         _typing = '${j['typing'] ?? ''}';
         _seen = '${j['seen'] ?? ''}';
         _loaded = true;
@@ -391,6 +431,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             PopupMenuButton<String>(tooltip: 'More', onSelected: _menu, itemBuilder: (_) => [
               if (group) const PopupMenuItem(value: 'name', child: Text('Rename group')),
               if (group) const PopupMenuItem(value: 'leave', child: Text('Leave group')),
+              if (!group && _key.isNotEmpty) const PopupMenuItem(value: 'block', child: Text('Block')),
               const PopupMenuItem(value: 'delete', child: Text('Delete chat')),
               const PopupMenuItem(value: 'web', child: Text('Open on the website')),
             ]),
@@ -479,7 +520,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                   decoration: BoxDecoration(color: me ? AppConfig.brand.withValues(alpha: sending ? .55 : 1) : c.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)),
-                  child: Text(text, style: TextStyle(fontSize: 15.5, height: 1.3, color: me ? Colors.white : c.onSurface)),
+                  child: _Words(text, TextStyle(fontSize: 15.5, height: 1.3, color: me ? Colors.white : c.onSurface)),
                 ),
               ),
             if (place != null) card(Icons.location_on, me ? 'My location' : 'Shared location', failed != null ? 'Tap to try again' : 'Open in Maps', () => failed != null ? _send(again: m) : Native.open(place)),
@@ -521,5 +562,38 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         )),
       ),
     );
+  }
+}
+
+/// The text of a message; the links in it open.
+class _Words extends StatefulWidget {
+  final String text;
+  final TextStyle style;
+  const _Words(this.text, this.style);
+  @override
+  State<_Words> createState() => _WordsState();
+}
+
+class _WordsState extends State<_Words> {
+  static final _link = RegExp(r'https?://[^\s<>"]*[^\s<>".,;:!?)\]]', caseSensitive: false);
+  final _taps = <String, TapGestureRecognizer>{};
+  @override
+  void dispose() {
+    for (final t in _taps.values) { t.dispose(); }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.text, parts = <TextSpan>[];
+    var at = 0;
+    for (final m in _link.allMatches(t)) {
+      final u = m.group(0)!;
+      if (m.start > at) parts.add(TextSpan(text: t.substring(at, m.start)));
+      parts.add(TextSpan(text: u, style: const TextStyle(decoration: TextDecoration.underline), recognizer: _taps[u] ??= TapGestureRecognizer()..onTap = () => Native.open(u)));
+      at = m.end;
+    }
+    if (parts.isEmpty) return Text(t, style: widget.style);
+    return Text.rich(TextSpan(children: [...parts, if (at < t.length) TextSpan(text: t.substring(at))]), style: widget.style);
   }
 }
