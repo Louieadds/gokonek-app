@@ -1,3 +1,5 @@
-New: online lessons in Courses. Teachers add videos, files and text; enrollees open them anytime, continue where they stopped, and see how many they finished.
-Marketplace: Import Many makes product drafts from screenshots or one long text. You now have 500 imports every month.
-Group admins can mute members for 1, 7 or 30 days, block people from a group and see the history of what the admins did.
+New: sign in, sign up, Send Money, Add Funds and Free up space now open right away inside the app.
+Tickets: the QR reader works from the first scan, also with a weak signal.
+Courses: online lessons with videos and files. Continue where you stopped.
+Marketplace: Import Many, 500 imports every month.
+Group admins can mute or block members and see the history of what was done.

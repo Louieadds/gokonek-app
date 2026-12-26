@@ -141,7 +141,7 @@ class _SignPageState extends State<SignPage> {
             else ...[
               for (final f in _fields) Question(f, key: ValueKey('${f['n']}$_round')),
               Padding(padding: const EdgeInsets.only(bottom: 12), child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Text('By signing up you agree to our ', style: TextStyle(fontSize: 13, color: c.onSurfaceVariant)),
+                Text('Read our ', style: TextStyle(fontSize: 13, color: c.onSurfaceVariant)),
                 InkWell(onTap: () => Native.openWeb('${AppConfig.site}/static/terms'), child: Text('Terms', style: TextStyle(fontSize: 13, color: c.primary, fontWeight: FontWeight.w700))),
                 Text(' and ', style: TextStyle(fontSize: 13, color: c.onSurfaceVariant)),
                 InkWell(onTap: () => Native.openWeb('${AppConfig.site}/static/privacy'), child: Text('Privacy Policy', style: TextStyle(fontSize: 13, color: c.primary, fontWeight: FontWeight.w700))),
