@@ -351,8 +351,8 @@ void main() {
 
   testWidgets('Seller Dashboard, badges, bank transfers and blocking', (t) async {
     small(t);
-    final sent = <Map<String, String>>[];
-    GkApi.sample = (a, q) async { if (a == 'post') sent.add(q); return a == 'page' ? accountSample(q['path']!) ?? await sample(a, q) : sample(a, q); };
+    GkApi.submitted = {};
+    GkApi.sample = (a, q) async { return a == 'page' ? accountSample(q['path']!) ?? await sample(a, q) : sample(a, q); };
     for (final (p, x) in const [('/market?mine=1', 'Mark as sold'), ('/sample/badges', 'Post 100 times'), ('/settings/bank', 'Added to wallet'), ('/settings/blocking', 'Unblock')]) {
       await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(true), home: SitePage(p)));
       await settle(t);
@@ -363,7 +363,7 @@ void main() {
     await t.enterText(find.byType(TextField), 'ana'); await t.testTextInput.receiveAction(TextInputAction.search); await settle(t);
     await t.ensureVisible(find.text('Block')); await t.tap(find.text('Block')); await settle(t);
     await t.tap(find.text('Block').last); await settle(t);
-    expect(sent.isNotEmpty, isTrue);
+    expect(GkApi.submitted['do'], ['block']);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 6));
