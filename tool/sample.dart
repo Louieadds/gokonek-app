@@ -24,7 +24,7 @@ Json _post(int id, int by, int ago, String text, [Json more = const {}]) => {
       'id': id, 'type': '', 'url': '$_site/posts/$id', ..._by(_who(by)), 'ago': ago, 'privacy': 'public', 'locked': false, 'text': text, 'photos': <String>[], 'video': null, 'card': null, 'group': '', 'origin': null,
       'likes': 12 + id * 7 % 90, 'top': ['like', 'love'], 'mine': '', 'comments': 4, 'shares': id % 4, 'comments_off': false, 'saved': false, 'own': by == 1, ...more,
     };
-Json _product(String name, String price, String place, String cat, [String st = 'old']) => {'name': name, 'price': price, 'place': place, 'category': cat, 'status': st, 'sold': false};
+Json _product(String name, String price, String place, String cat, [String st = 'old']) => {'name': name, 'price': price, 'place': place, 'category': cat, 'status': st, 'sold': false, 'store': 'https://gokonek.com/market?seller=sample'};
 
 final List<Json> _posts = [
   _post(101, 2, 480, 'Good morning mga ka-GoKonek! ☕ Bukas na ulit ang shop namin sa Tagaytay. Dala na ang mga laptop na mabagal, libre ang check-up hanggang Sabado.', {'photos': [pic('laptopfix')], 'feel': 'is Feeling Happy', 'place': 'Tagaytay City'}),
