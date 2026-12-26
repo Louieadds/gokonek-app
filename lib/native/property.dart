@@ -24,6 +24,10 @@ class Place {
   final String label;
   const Place(this.lat, this.lng, this.label);
   String get short => label.split(',').first.trim();
+  @override
+  bool operator ==(Object other) => other is Place && other.lat == lat && other.lng == lng && other.label == label;
+  @override
+  int get hashCode => Object.hash(lat, lng, label);
 
   /// The website and the app remember the same place: the cookie gp_loc.
   static final now = ValueNotifier<Place?>(null);
