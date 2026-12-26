@@ -282,11 +282,11 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     if (a == 'gomatch' && q.length == 1 && int.tryParse(q['match'] ?? '') != null) w = MatchChatPage(int.parse(q['match']!));
     if (a == 'chat' && q.length == 1 && int.tryParse(q['chat'] ?? '') != null) w = RoomPage(int.parse(q['chat']!));
     if (a == 'courses' && !q.containsKey('page')) {
-      final cat = s.length > 2 && s[1] == 'category' ? int.tryParse(s[2]) : null, at = const {'centers': 1, 'enrolled': 2, 'manage': 3}[q['view']] ?? 0, ce = int.tryParse(q['center'] ?? ''), pays = int.tryParse(q['payments'] ?? '');
+      final cat = s.length > 2 && s[1] == 'category' ? int.tryParse(s[2]) : null, at = const {'centers': 1, 'enrolled': 2, 'manage': 3}[q['view']] ?? 0, ce = int.tryParse(q['center'] ?? ''), pays = int.tryParse(q['payments'] ?? ''), ls = int.tryParse(q['lessons'] ?? ''), one1 = int.tryParse(q['lesson'] ?? '');
       final code = (q['verify'] ?? '').trim();
       // an empty form to check a certificate stays on the website
       if (q.containsKey('verify') && code.isEmpty) return false;
-      w = code.isNotEmpty ? CertificatePage(code) : pays != null ? CoursePaymentsPage(pays) : ce != null ? CenterPage(ce) : CoursesPage(at: at, filters: {if (at == 0) ...{...q}..remove('view'), if (cat != null) 'category_id': '$cat', if (s.length > 2 && s[1] == 'search') 'query': s[2]});
+      w = code.isNotEmpty ? CertificatePage(code) : ls != null ? (one1 != null ? LessonPage(one1) : LessonsPage(ls)) : pays != null ? CoursePaymentsPage(pays) : ce != null ? CenterPage(ce) : CoursesPage(at: at, filters: {if (at == 0) ...{...q}..remove('view'), if (cat != null) 'category_id': '$cat', if (s.length > 2 && s[1] == 'search') 'query': s[2]});
     }
     if (a == 'my' && s.length == 2 && s[1] == 'courses') w = const CoursesPage(at: 3);
     if (a == 'search') w = SearchPage(q: q['query'] ?? (s.length > 2 ? s[2] : ''));
