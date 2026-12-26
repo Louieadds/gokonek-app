@@ -271,6 +271,20 @@ class GkApi {
     }
   }
 
+  /// GK AI pictures: the member's credits, packs and pictures; making one takes up to two minutes.
+  static Future<Json> aiImage(String action, [Map<String, String> body = const {}]) async {
+    if (sample != null) return sample!('ai_image', {'do': action, ...body});
+    for (var i = 0; ; i++) {
+      if (roomKey.isEmpty) await _secret('rooms');
+      try {
+        return _answer(await _send(http.Request('POST', Uri.parse('${AppConfig.site}/content/plugins/gk-ai/image-ajax.php'))..bodyFields = {'do': action, 'secret': roomKey, ...body}, seconds: action == 'generate' ? 180 : 25));
+      } on GkError catch (e) {
+        if (i > 0 || !e.message.contains('I-refresh')) rethrow;
+        roomKey = '';
+      }
+    }
+  }
+
   static String _notes = '';
   /// GoNotes: every request is a POST with its own token, which the site renews by itself.
   static Future<Json> notes(String action, [Map<String, String> body = const {}, String? file]) async {

@@ -6,6 +6,7 @@ import '../config.dart';
 import 'api.dart';
 import 'day.dart';
 import 'extras.dart';
+import 'form.dart' show chooseOne;
 import 'look.dart';
 import 'people.dart';
 import 'widgets.dart';
@@ -28,7 +29,7 @@ class _NotesPageState extends State<NotesPage> {
   final _q = TextEditingController();
   late int _tab = widget.at;
   String _view = 'all', _tasks = 'open', _sort = 'updated';
-  int _folder = 0, _tag = 0, _run = 0;
+  int _folder = 0, _tag = 0, _board = 0, _run = 0;
   Json _side = {}, _j = {};
   bool _busy = false;
   String? _error;
@@ -51,7 +52,7 @@ class _NotesPageState extends State<NotesPage> {
     setState(() { _busy = true; _error = null; });
     try {
       final j = await switch (_tab) {
-        0 => GkApi.notes('list', {'view': _view, 'sort': _sort, if (_q.text.trim().isNotEmpty) 'q': _q.text.trim(), if (_folder > 0) 'folder': '$_folder', if (_tag > 0) 'tag': '$_tag'}),
+        0 => GkApi.notes('list', {'view': _view, 'sort': _sort, if (_q.text.trim().isNotEmpty) 'q': _q.text.trim(), if (_folder > 0) 'folder': '$_folder', if (_tag > 0) 'tag': '$_tag', if (_board > 0) 'board': '$_board'}),
         1 => GkApi.notes('tasks', {'view': _tasks, if (_q.text.trim().isNotEmpty) 'q': _q.text.trim()}),
         _ => GkApi.notes('reminders'),
       };
@@ -68,7 +69,7 @@ class _NotesPageState extends State<NotesPage> {
     final run = _run, page = (_j['page'] as int? ?? 1) + 1;
     setState(() => _busy = true);
     try {
-      final j = await GkApi.notes('list', {'view': _view, 'sort': _sort, 'page': '$page', if (_q.text.trim().isNotEmpty) 'q': _q.text.trim(), if (_folder > 0) 'folder': '$_folder', if (_tag > 0) 'tag': '$_tag'});
+      final j = await GkApi.notes('list', {'view': _view, 'sort': _sort, 'page': '$page', if (_q.text.trim().isNotEmpty) 'q': _q.text.trim(), if (_folder > 0) 'folder': '$_folder', if (_tag > 0) 'tag': '$_tag', if (_board > 0) 'board': '$_board'});
       if (mounted && run == _run) setState(() => _j = {...j, 'notes': [..._maps(_j['notes']), ..._maps(j['notes'])]});
     } catch (e) {
       if (mounted) Native.say(context, e);
@@ -140,7 +141,7 @@ class _NotesPageState extends State<NotesPage> {
     return Scaffold(
       backgroundColor: pageGrey(context),
       appBar: AppBar(title: const Text('GoNotes'), actions: [
-        PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => (v == 'board' || v == 'settings' ? Native.openWeb : Native.open)('${AppConfig.site}/gonotes#/$v'), itemBuilder: (_) => const [PopupMenuItem(value: 'board', child: Text('Board')), PopupMenuItem(value: 'calendar', child: Text('GoCalendar')), PopupMenuItem(value: 'budget', child: Text('GoBudget')), PopupMenuItem(value: 'resume', child: Text('GoResume')), PopupMenuItem(value: 'settings', child: Text('Settings'))]),
+        PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => v == 'board' ? _boards() : (v == 'settings' ? Native.openWeb : Native.open)('${AppConfig.site}/gonotes#/$v'), itemBuilder: (_) => const [PopupMenuItem(value: 'board', child: Text('Boards')), PopupMenuItem(value: 'calendar', child: Text('GoCalendar')), PopupMenuItem(value: 'budget', child: Text('GoBudget')), PopupMenuItem(value: 'resume', child: Text('GoResume')), PopupMenuItem(value: 'settings', child: Text('Settings'))]),
       ]),
       floatingActionButton: FloatingActionButton.extended(onPressed: _new, icon: const Icon(Icons.add), label: Text(const ['New note', 'New task', 'New reminder'][_tab])),
       body: Column(children: [
@@ -159,12 +160,39 @@ class _NotesPageState extends State<NotesPage> {
     );
   }
 
+  void _toBoard(int id) { _board = id; _view = id > 0 ? 'board' : 'all'; _folder = 0; _tag = 0; }
+
+  /// Boards: a page of notes that belong together.
+  Future<void> _boards() async {
+    final l = _maps(_side['boards']);
+    final v = await chooseOne(context, 'Boards', [for (final b in l) ['${b['id']}', '${b['name']}'], ['new', '+ New board'], if (_board > 0) ['name', 'Rename this board'], if (_board > 0) ['gone', 'Delete this board']], '$_board');
+    if (v == null || !mounted) return;
+    try {
+      if (v == 'new' || v == 'name') {
+        final n = await askText(context, v == 'new' ? 'New board' : 'Rename board', text: v == 'new' ? '' : '${l.where((b) => b['id'] == _board).firstOrNull?['name'] ?? ''}', lines: 1, max: 80);
+        if (n == null || n.isEmpty || !mounted) return;
+        final j = await GkApi.notes('board_save', {'id': v == 'new' ? '0' : '$_board', 'name': n});
+        if (!mounted) return;
+        setState(() { _side = {..._side, ...j}; _tab = 0; _toBoard(int.tryParse('${j['id']}') ?? _board); _j = {}; });
+      } else if (v == 'gone') {
+        if (!await sure(context, 'Delete this board?', 'Delete', text: 'The notes on it are kept.')) return;
+        final j = await GkApi.notes('board_delete', {'id': '$_board'});
+        if (!mounted) return;
+        setState(() { _side = {..._side, ...j}; _toBoard(0); _j = {}; });
+      } else {
+        setState(() { _tab = 0; _toBoard(int.parse(v)); _j = {}; });
+      }
+      _load();
+    } catch (e) { if (mounted) Native.say(context, e); }
+  }
+
   List<Widget> _notes() {
     final l = _maps(_j['notes']);
     void go(VoidCallback f) { setState(f); _load(); }
     return [
       Pills([
-        for (final (k, t) in const [('all', 'All'), ('favorites', 'Favorites'), ('saved', 'Saved posts'), ('archived', 'Archived'), ('trash', 'Trash')]) (_n(k) > 0 && k != 'all' ? '$t (${_n(k)})' : t, _view == k && _folder == 0 && _tag == 0, () => go(() { _view = k; _folder = 0; _tag = 0; })),
+        for (final (k, t) in const [('all', 'All'), ('favorites', 'Favorites'), ('saved', 'Saved posts'), ('archived', 'Archived'), ('trash', 'Trash')]) (_n(k) > 0 && k != 'all' ? '$t (${_n(k)})' : t, _view == k && _folder == 0 && _tag == 0, () => go(() { _view = k; _folder = 0; _tag = 0; _board = 0; })),
+        for (final f in _maps(_side['boards'])) ('▦ ${f['name']}', _board == f['id'], () => go(() => _toBoard(_board == f['id'] ? 0 : f['id'] as int))),
         for (final f in _maps(_side['folders'])) ('📁 ${f['name']}', _folder == f['id'], () => go(() { _folder = _folder == f['id'] ? 0 : f['id'] as int; })),
         for (final f in _maps(_side['tags'])) ('#${f['name']}', _tag == f['id'], () => go(() { _tag = _tag == f['id'] ? 0 : f['id'] as int; })),
       ]),
@@ -354,6 +382,19 @@ class _NotePageState extends State<NotePage> {
     try { await GkApi.notes('bulk', {'ids': '$_id', 'op': op}); if (!mounted) return; Native.say(context, said); Navigator.of(context).pop(); } catch (e) { if (mounted) Native.say(context, e); }
   }
 
+  Future<void> _onBoard() async {
+    if (!await _save() || _id == 0 || !mounted) return;
+    try {
+      final l = _maps((await GkApi.notes('side'))['boards']);
+      if (!mounted) return;
+      final v = await chooseOne(context, 'Put on a board', [for (final b in l) ['${b['id']}', '${b['name']}'], ['0', 'Not on a board']], '${_n['board'] ?? 0}');
+      if (v == null) return;
+      await GkApi.notes('bulk', {'ids': '$_id', 'op': 'board', 'value': v});
+      _n['board'] = int.parse(v);
+      if (mounted) Native.say(context, 'Moved');
+    } catch (e) { if (mounted) Native.say(context, e); }
+  }
+
   Future<void> _remind() async {
     if (!await _save() || _id == 0 || !mounted) return Native.say(context, 'Write something first.');
     final d = await pickTime(context, days: 365);
@@ -385,7 +426,7 @@ class _NotePageState extends State<NotePage> {
         ] : [
           IconButton(tooltip: fav ? 'Remove from favorites' : 'Favorite', onPressed: () => _meta({'favorite': fav ? '0' : '1'}), icon: Icon(fav ? Icons.star : Icons.star_border)),
           IconButton(tooltip: 'Remind me', onPressed: _remind, icon: const Icon(Icons.alarm_add_outlined)),
-          PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => switch (v) { 'pin' => _meta({'pinned': pin ? '0' : '1'}), 'web' => Native.openWeb('${AppConfig.site}/gonotes#/note/$_id'), 'archive' => _bulk('archive', 'Archived'), _ => _bulk('trash', 'Moved to the Trash') }, itemBuilder: (_) => [PopupMenuItem(value: 'pin', child: Text(pin ? 'Unpin' : 'Pin to the top')), const PopupMenuItem(value: 'archive', child: Text('Archive')), if (_id > 0) const PopupMenuItem(value: 'web', child: Text('Open on the website')), const PopupMenuItem(value: 'trash', child: Text('Move to the Trash'))]),
+          PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => switch (v) { 'pin' => _meta({'pinned': pin ? '0' : '1'}), 'web' => Native.openWeb('${AppConfig.site}/gonotes#/note/$_id'), 'archive' => _bulk('archive', 'Archived'), 'board' => _onBoard(), _ => _bulk('trash', 'Moved to the Trash') }, itemBuilder: (_) => [PopupMenuItem(value: 'pin', child: Text(pin ? 'Unpin' : 'Pin to the top')), const PopupMenuItem(value: 'board', child: Text('Put on a board')), const PopupMenuItem(value: 'archive', child: Text('Archive')), if (_id > 0) const PopupMenuItem(value: 'web', child: Text('Open on the website')), const PopupMenuItem(value: 'trash', child: Text('Move to the Trash'))]),
         ]),
         body: !ready
             ? Center(child: _error == null ? const CircularProgressIndicator() : TextButton(onPressed: _load, child: Text(_error!)))

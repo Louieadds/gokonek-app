@@ -185,5 +185,13 @@ class RoomSample {
   }
   static bool ringing = false;
 
-  Json? answer(String a, Map<String, String> q) => _jobs.answer(a, q) ?? switch (a) { 'live' => livePage(q), 'tickets' => tickets(q), 'post' => liveSend(q), 'match' when '${q['do']}'.startsWith('call_') => _callOf(q), 'gomatch' => matchPage(q), 'match' => match(q), 'rooms' => rooms(), 'room' => room(q), 'livemap' => mapPage(), 'map' => map(q), 'notes' => plan(q), _ => null };
+  int _credits = 5;
+  late final List<Json> _made = [{'id': 1, 'prompt': say('Agarwood seedlings sa umaga, malambot na liwanag'), 'url': pic('plant')}];
+  Json aiImage(Map<String, String> q) {
+    if (q['do'] == 'generate') { _credits -= q['hd'] == '1' ? 4 : 1; _made.insert(0, {'id': _n++, 'prompt': q['prompt'], 'url': pic('party')}); }
+    if (q['do'] == 'buy') _credits += 30;
+    return {'ok': true, if (q['do'] == 'generate') 'image': _made.first, 'images': [..._made], 'status': {'demo': true, 'free_left': 0, 'free_week': 0, 'credits': _credits, 'hd_credits': 4, 'wallet': 120.5, 'staff': false, 'packs': [{'id': 'starter', 'name': 'Starter', 'credits': 10, 'price': 30}, {'id': 'silver', 'name': 'Silver', 'credits': 30, 'price': 75}]}};
+  }
+
+  Json? answer(String a, Map<String, String> q) => _jobs.answer(a, q) ?? switch (a) { 'ai_image' => aiImage(q), 'live' => livePage(q), 'tickets' => tickets(q), 'post' => liveSend(q), 'match' when '${q['do']}'.startsWith('call_') => _callOf(q), 'gomatch' => matchPage(q), 'match' => match(q), 'rooms' => rooms(), 'room' => room(q), 'livemap' => mapPage(), 'map' => map(q), 'notes' => plan(q), _ => null };
 }
