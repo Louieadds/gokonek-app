@@ -1228,6 +1228,8 @@ void main() {
     expect(st(21), 'active'); // asks first
     await tap(find.text('Mark as sold'));
     expect(st(21), 'sold');
+    await t.drag(find.byType(CustomScrollView), const Offset(0, 900)); // back to the top
+    await settle(t);
     await t.scrollUntilVisible(find.text('Draft (2)'), 120, scrollable: find.descendant(of: find.byType(Pills), matching: find.byType(Scrollable)).first);
     await tap(find.text('Draft (2)'));
     await tap(find.text('Publish all (2)'));
