@@ -36,7 +36,8 @@ class SiteMenu {
     final o = <String, List<Module>>{};
     for (final (g, l, u) in now.value) {
       if (g == 'News Feed' || StoreRules.isBlocked(Uri.tryParse(u) ?? Uri())) continue;
-      final (i, c) = _look(Uri.tryParse(u)?.path ?? '', '${Uri.tryParse(u)?.fragment}'), b = RegExp(r'/boosted/(posts|pages|groups|events)/?$').firstMatch(u)?.group(1);
+      final (i, c) = _look(Uri.tryParse(u)?.path ?? '', '${Uri.tryParse(u)?.fragment}');
+      final b = RegExp(r'/boosted/(posts|pages|groups|events)/?$').firstMatch(u)?.group(1);
       (o[g.isEmpty ? 'More' : g[0].toUpperCase() + g.substring(1).toLowerCase()] ??= []).add(Module(b == null ? l : 'Boost $b', i, u, c)); // the website says only "Posts" under Boosted
     }
     return o;
