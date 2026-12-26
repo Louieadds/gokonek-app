@@ -44,7 +44,7 @@ Json? accountSample(String path) {
       ]);
     case '/support' || '/support/tickets' || '/support/tickets/find':
       final st = q['status'] ?? '', find = p.endsWith('find');
-      return ok('Support Center', [
+      return ok('Help and support', [
         if (!find) {'t': 'hero', 'icon': 'headset', 'color': '#0369A1', 'v': 'How can we help?', 'sub': 'Send us a ticket. We answer here and you get a notification.', 'btn': {'v': 'New ticket', 'url': '$_site/support/tickets/new'}},
         if (!find) {'t': 'chips', 'v': [for (final x in const [('All', ''), ('Open', 'opened'), ('In progress', 'in_progress'), ('Solved', 'solved')]) {'v': x.$1, 'url': '$_site/support/tickets${x.$2.isEmpty ? '' : '?status=${x.$2}'}', 'on': st == x.$2}]},
         {'t': 'find', 'v': 'Search by subject or ticket number', 'url': '$_site/support/tickets/find', 'n': 'query', 'now': q['query'] ?? ''},

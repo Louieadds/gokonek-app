@@ -24,6 +24,7 @@ typedef AccountLink = ({String label, String value, String url, IconData icon, C
     if (w.length > 1 && w[0] == w[0].toLowerCase() && w[1].toLowerCase() == w[0]) t = w.skip(1).join(' ');
     final m = RegExp(r'^(.+?) ?: ?(.+)$').firstMatch(t);
     if (m != null) { t = m[1]!.trim(); v = m[2]!.trim(); }
+    if (path == '/support') t = 'Help and support'; // tickets, and writing to the team, in one place
     final at = _known.where((k) => path == k.$1).firstOrNull;
     if (at == null && profile.isEmpty && RegExp(r'^/[A-Za-z0-9._]+$').hasMatch(path) && !const {'/support', '/search', '/people'}.contains(path) && !modules.any((m) => Uri.parse(m.url).path.startsWith(path))) { profile = x.url; name = t; continue; }
     out.add((label: t, value: v, url: x.url, icon: at?.$2 ?? x.icon, color: Color(at?.$3 ?? 0xFF2563EB)));
@@ -99,7 +100,8 @@ Future<void> showAppMenu(BuildContext context, {required List<MenuLink> links, r
           ValueListenableBuilder<bool>(valueListenable: dark, builder: (_, on, __) => SwitchListTile(dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 10), secondary: Container(width: 36, height: 36, decoration: BoxDecoration(color: c.onSurfaceVariant.withValues(alpha: .13), borderRadius: BorderRadius.circular(11)), child: Icon(on ? Icons.dark_mode : Icons.dark_mode_outlined, size: 20, color: c.onSurfaceVariant)), title: const Text('Dark mode', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), value: on, onChanged: (_) => onDark())),
           for (final a in app) row(a.$1, a.$2, () { Navigator.pop(ctx); a.$3(); }),
           row(Icons.privacy_tip_outlined, 'Privacy policy', () => go('${AppConfig.site}/static/privacy')),
-          row(Icons.help_outline, 'Help and contact', () => go('${AppConfig.site}/contacts')),
+          // members have it above, as Help and support; the form stays for who cannot open a ticket
+          if (!me.links.any((l) => l.label == 'Help and support')) row(Icons.help_outline, 'Help and contact', () => go('${AppConfig.site}/contacts')),
           // App Store rule 5.1.1(v): members can delete their account from inside the app (gokonek.com's own page)
           if (signedIn) row(Icons.person_remove_outlined, 'Delete my account', () => go('${AppConfig.site}/settings/delete'), red: true),
           if (signedIn) row(Icons.logout, 'Sign out', () => go('${AppConfig.site}/signout'), red: true),

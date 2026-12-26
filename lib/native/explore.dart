@@ -36,8 +36,8 @@ class SiteMenu {
     final o = <String, List<Module>>{};
     for (final (g, l, u) in now.value) {
       if (g == 'News Feed' || StoreRules.isBlocked(Uri.tryParse(u) ?? Uri())) continue;
-      final (i, c) = _look(Uri.tryParse(u)?.path ?? '', '${Uri.tryParse(u)?.fragment}');
-      (o[g.isEmpty ? 'More' : g[0].toUpperCase() + g.substring(1).toLowerCase()] ??= []).add(Module(l, i, u, c));
+      final (i, c) = _look(Uri.tryParse(u)?.path ?? '', '${Uri.tryParse(u)?.fragment}'), b = RegExp(r'/boosted/(posts|pages|groups|events)/?$').firstMatch(u)?.group(1);
+      (o[g.isEmpty ? 'More' : g[0].toUpperCase() + g.substring(1).toLowerCase()] ??= []).add(Module(b == null ? l : 'Boost $b', i, u, c)); // the website says only "Posts" under Boosted
     }
     return o;
   }
@@ -52,7 +52,7 @@ class SiteMenu {
     ('calendar', Icons.calendar_month_outlined, 0xFF2563EB), ('budget', Icons.savings_outlined, 0xFF15803D), ('resume', Icons.badge_outlined, 0xFF7C3AED), ('gonotes', Icons.sticky_note_2_outlined, 0xFFB45309),
     ('my/blogs', Icons.edit_note, 0xFF6B4F2A), ('my/products', Icons.inventory_2_outlined, 0xFF0369A1), ('my/jobs', Icons.work_outline, 0xFF0F766E), ('my/courses', Icons.menu_book_outlined, 0xFF7C3AED), ('statistics', Icons.insights, 0xFFC2185B),
     ('agarwood', Icons.park_outlined, 0xFF8A5532), ('goproperty', Icons.home_work_outlined, 0xFF0E7A43), ('goauto', Icons.garage_outlined, 0xFF8E1230), ('goservices', Icons.handyman_outlined, 0xFF4D61CF), ('gobusiness', Icons.storefront_outlined, 0xFF3F4FB8),
-    ('saved', Icons.bookmark_border, 0xFF2563EB), ('scheduled', Icons.schedule, 0xFF5B21B6), ('memories', Icons.history, 0xFFB45309), ('boosted', Icons.rocket_launch_outlined, 0xFFC2185B), ('ads', Icons.campaign_outlined, 0xFFB45309), ('wallet', Icons.account_balance_wallet_outlined, 0xFF15803D),
+    ('saved', Icons.bookmark_border, 0xFF2563EB), ('scheduled', Icons.schedule, 0xFF5B21B6), ('memories', Icons.history, 0xFFB45309), ('boosted/posts', Icons.rocket_launch_outlined, 0xFFC2185B), ('boosted/pages', Icons.flag_outlined, 0xFFB4491F), ('boosted/groups', Icons.groups_outlined, 0xFF0369A1), ('boosted/events', Icons.event_outlined, 0xFF7C3AED), ('boosted', Icons.rocket_launch_outlined, 0xFFC2185B), ('ads', Icons.campaign_outlined, 0xFFB45309), ('wallet', Icons.account_balance_wallet_outlined, 0xFF15803D),
     ('people', Icons.person_search_outlined, 0xFF2563EB), ('pages', Icons.flag_outlined, 0xFFB4491F), ('groups', Icons.groups_outlined, 0xFF0369A1), ('events', Icons.event_outlined, 0xFFB4491F), ('ai-chat', Icons.smart_toy_outlined, 0xFF7C3AED), ('live-map', Icons.map_outlined, 0xFF0F766E), ('chat', Icons.forum_outlined, 0xFF2563EB),
     ('gomatch', Icons.favorite, 0xFFC2185B), ('reels', Icons.slow_motion_video, 0xFFC2185B), ('watch', Icons.ondemand_video_outlined, 0xFFB91C1C), ('blogs', Icons.article_outlined, 0xFF6B4F2A), ('jobs', Icons.work_outline, 0xFF0F766E), ('courses', Icons.school_outlined, 0xFF7C3AED), ('games', Icons.sports_esports_outlined, 0xFF5B21B6), ('developers', Icons.code, 0xFF475569), ('gostay', Icons.hotel_outlined, 0xFF0369A1),
   ];

@@ -2053,7 +2053,11 @@ void main() {
     ]);
     expect(m.name, 'Sample Member');
     expect(m.profile, 'https://gokonek.com/sample.member');
-    expect([for (final l in m.links) '${l.label}|${l.value}'], ['GoAuto|', 'Membership|Silver', 'Wallet|₱1,045.44', 'Support Center|']);
+    expect([for (final l in m.links) '${l.label}|${l.value}'], ['GoAuto|', 'Membership|Silver', 'Wallet|₱1,045.44', 'Help and support|']);
+    final ads = [for (final m in SiteMenu.groups['Advertising'] ?? <Module>[]) if (m.url.contains('/boosted/')) m];
+    expect(ads.length, greaterThan(1));
+    expect(ads.map((m) => m.icon).toSet().length, ads.length); // each its own picture
+    expect(ads.first.label, 'Boost posts');
   });
 
   for (final dark in [false, true]) {
