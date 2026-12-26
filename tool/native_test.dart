@@ -70,6 +70,8 @@ List<Json> days({bool mine = false}) => [{'id': 'user_1', 'name': long, 'avatar'
   'extra': {'1': {'mine': mine, 'close': true, 'st': {'poll': {'q': long, 'a': long, 'b': 'No'}, 'question': {'q': long}, 'mention': [{'u': 'ana'}], 'link': {'url': 'https://example.com', 'label': long}}, 'song': {'title': long, 'artist': long, 'src': '', 'at': 0}}, '2': {'st': []}}}];
 const product = {'name': 'Laptop', 'price': '₱9,000', 'place': 'Tagaytay', 'category': 'Computers', 'status': 'new', 'sold': false};
 
+const faces = [['like', '👍', 'Like'], ['love', '❤️', 'Love'], ['super', '🌟', 'Superlike'], ['haha', '😂', 'Haha'], ['wow', '😮', 'Wow'], ['sad', '😢', 'Sad'], ['angry', '😡', 'Angry'], ['yay', '🥳', 'Yay'], ['fire', '🔥', 'Fire'], ['clap', '👏', 'Clap'], ['adore', '😍', 'Adore'], ['care', '🤗', 'Care'], ['pray', '🙏', 'Thank you'], ['hundred', '💯', '100'], ['cool', '😎', 'Cool']];
+
 var extra = RoomSample((_) => '', (_) => long);
 var lessons = CourseSample((_) => long);
 
@@ -91,7 +93,7 @@ Future<Json> sample(String a, Map<String, String> q) async {
       };
     case 'reels': return {'ok': true, 'items': [post(20, {'video': {'thumb': '', 'src': '', 'kind': 'reel', 'vid': 1}}), {'type': 'ad', 'ad': 5, 'token': 'r', 'name': 'Shop', 'avatar': '', 'title': 'T', 'text': 'x', 'url': 'https://example.com', 'video': {'src': '', 'thumb': ''}, 'cta': 'Shop Now'}], 'more': false};
     case 'chats': return {'ok': true, 'items': [for (var i = 1; i < 4; i++) {'id': i, 'name': long, 'avatar': '', 'group': i == 3, 'uid': 9, 'online': true, 'unread': i == 1, 'last': long, 'ago': 90, 'web': false, 'link': 'https://gokonek.com/messages/$i'}], 'more': false};
-    case 'chat': return {'ok': true, 'chat': {'id': 1, 'name': long, 'avatar': '', 'group': true, 'uid': 9, 'online': true, 'web': false, 'link': 'https://gokonek.com/messages/1'}, 'typing': 'Ana', 'seen': 'Ana', 'more': false, 'messages': [message(1), message(2), message(3, {'text': '', 'image': 'x'}), message(4, {'text': '', 'video': 'x'}), message(5, {'text': '', 'voice': 'x'}), message(6, {'product': {'id': 7, 'name': 'Laptop', 'price': '₱9,000', 'image': ''}})]};
+    case 'chat': return {'ok': true, 'chat': {'id': 1, 'name': long, 'avatar': '', 'group': true, 'uid': 9, 'online': true, 'web': false, 'link': 'https://gokonek.com/messages/1'}, 'typing': 'Ana', 'seen': 'Ana', 'more': false, 'reacts': faces, 'messages': [message(1, {'react': 'love', 'marks': [['❤️', 3], ['🌟', 1]]}), message(2), message(3, {'text': '', 'image': 'x'}), message(4, {'text': '', 'video': 'x'}), message(5, {'text': '', 'voice': 'x'}), message(6, {'product': {'id': 7, 'name': 'Laptop', 'price': '₱9,000', 'image': ''}})]};
     case 'comments': return {'ok': true, 'post': post(int.parse(q['id']!), q['id'] == '7' ? {'product': product} : {}), 'comments': [comment(1, [comment(2)]), comment(3)], 'more': false};
     case 'profile': return {'ok': true, 'user': {'id': 9, 'username': 'ana', 'name': long, 'avatar': '', 'cover': '', 'verified': true, 'bio': 'Hello', 'friends': 5, 'followers': 1200, 'posts': 3, 'rel': 'asked', 'friends_on': true, 'following': true, 'chat_web': false, 'url': 'https://gokonek.com/ana'}, 'posts': [post(30)], 'more': false};
     case 'notifs': return {'ok': true, 'items': [{'id': 1, 'name': long, 'avatar': '', 'text': 'liked your post', 'ago': 5, 'unread': true, 'url': 'https://gokonek.com/posts/1'}], 'requests': [{'id': 4, 'name': long, 'avatar': ''}], 'more': false};
@@ -241,6 +243,32 @@ void main() {
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Chat: react to a message, change it, take it off', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    var mine = '';
+    Json state() => {'react': mine, 'marks': [for (final f in faces) if (f[0] == mine) [f[1], 1]]};
+    GkApi.sample = (a, q) async {
+      if (a == 'chat') return {...await sample(a, q), 'messages': [message(1, state())]};
+      if (a == 'post' && q['do'] == 'react') { sent.add(q); mine = q['reaction']!; return {'state': {'mine': mine, 'marks': state()['marks']}}; }
+      return sample(a, q);
+    };
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const ChatPage(chat: 1, to: 9, name: 'Ana')));
+    await settle(t);
+    Future<void> pick(String name) async { await t.longPress(find.text('Message 1')); await settle(t); await t.tap(find.byTooltip(name)); await settle(t); }
+    await pick('Superlike');
+    expect(find.text('🌟'), findsOneWidget);
+    await pick('Love');
+    expect(find.text('❤️'), findsOneWidget);
+    expect(find.text('🌟'), findsNothing);
+    await pick('Love');
+    expect(find.text('❤️'), findsNothing);
+    expect([for (final q in sent) '${q['message_id']}:${q['reaction']}'], ['1:super', '1:love', '1:']);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
   });
 
   testWidgets('My Day: seen or new', (t) async {

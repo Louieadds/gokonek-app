@@ -111,6 +111,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   List<Json> _m = [];
   final List<Json> _out = []; // on their way
   Json _chat = {};
+  List _faces = const []; // [key, emoji, name]: the reactions the website offers
   String _typing = '', _seen = '', _key = '';
   DateTime _told = DateTime(2000);
   Timer? _quiet;
@@ -186,19 +187,48 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   Future<void> _hold(Json m) async {
     final text = '${m['text'] ?? ''}', left = (m['unsend'] as int? ?? 0) * 1000 - DateTime.now().millisecondsSinceEpoch, can = m['me'] == true && m['id'] != null && _key.isNotEmpty && left > 0;
-    if (text.isEmpty && !can) return;
+    final face = m['id'] != null && m['locked'] != true && _faces.isNotEmpty;
+    if (text.isEmpty && !can && !face) return;
     HapticFeedback.selectionClick();
-    final pick = await showModalBottomSheet<String>(context: context, useRootNavigator: true, showDragHandle: true, builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    final pick = await showModalBottomSheet<String>(context: context, useRootNavigator: true, showDragHandle: true, isScrollControlled: true, builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      if (face)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Wrap(alignment: WrapAlignment.center, spacing: 4, runSpacing: 4, children: [
+            for (final f in _faces.whereType<List>())
+              IconButton(
+                tooltip: '${f[2]}',
+                style: IconButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero, backgroundColor: m['react'] == f[0] ? AppConfig.brand.withValues(alpha: .2) : null),
+                icon: Text('${f[1]}', style: const TextStyle(fontSize: 28)),
+                onPressed: () => Navigator.pop(c, 'react:${m['react'] == f[0] ? '' : f[0]}'),
+              ),
+          ]),
+        ),
       if (text.isNotEmpty) ListTile(leading: const Icon(Icons.copy), title: const Text('Copy'), onTap: () => Navigator.pop(c, 'copy')),
       if (can) ListTile(leading: const Icon(Icons.undo), title: const Text('Unsend for everyone'), onTap: () => Navigator.pop(c, 'unsend')),
     ])));
     if (pick == 'copy') { await Clipboard.setData(ClipboardData(text: text)); if (mounted) Native.say(context, 'Copied'); }
+    if (pick != null && pick.startsWith('react:')) return _react(m, pick.substring(6));
     if (pick != 'unsend') return;
     try {
       await GkApi.post('/includes/ajax/chat/actions.php', {'do': 'gb_privacy', 'token': _key, 'action': 'unsend', 'conversation_id': '$_id', 'message_id': '${m['id']}'});
       if (mounted) setState(() => _m.remove(m));
     } catch (e) {
       if (mounted) Native.say(context, e);
+    }
+  }
+
+  /// Shown at once; the website's answer has the full count. The same one again takes it off.
+  Future<void> _react(Json m, String k) async {
+    final was = m['react'], marks = m['marks'];
+    final f = _faces.whereType<List>().where((x) => x[0] == k).firstOrNull;
+    void put(dynamic mine, dynamic l) { for (final x in _m) { if (x['id'] == m['id']) { x['react'] = mine; x['marks'] = l; } } }
+    setState(() => put(k, f == null ? const [] : [[f[1], 1]]));
+    try {
+      final s = (await GkApi.post('/includes/ajax/chat/actions.php', {'do': 'react', 'message_id': '${m['id']}', 'reaction': k}))['state'];
+      if (mounted && s is Map) setState(() => put(s['mine'], s['marks']));
+    } catch (e) {
+      if (mounted) { setState(() => put(was, marks)); Native.say(context, e); }
     }
   }
 
@@ -233,6 +263,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         _m = [..._m.where((x) => (x['id'] as int) < from), ...fresh];
         if (_page == 0) _more = j['more'] == true;
         _key = '${j['key'] ?? ''}';
+        _faces = j['reacts'] as List? ?? const [];
         _typing = '${j['typing'] ?? ''}';
         _seen = '${j['seen'] ?? ''}';
         _loaded = true;
@@ -380,7 +411,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               ),
             if (sending && m['record'] != null) TextButton.icon(onPressed: failed != null ? () => _send(again: m) : null, icon: const Icon(Icons.mic), label: Text(failed != null ? 'Voice message' : 'Sending voice message…')),
             if (sending && m['picture'] != null) GestureDetector(onTap: failed != null ? () => _send(again: m) : null, child: Container(width: 160, height: 90, alignment: Alignment.center, decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(16)), child: failed == null ? const CircularProgressIndicator(strokeWidth: 2.5) : const Icon(Icons.refresh))),
-            if ('${m['image'] ?? ''}'.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 230, child: PhotoGrid(['${m['image']}']))),
+            if ('${m['image'] ?? ''}'.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: m['day'] == true ? 110 : 230, child: PhotoGrid(['${m['image']}']))), // a My Day someone replied to: small, like a thumbnail
             if ('${m['video'] ?? ''}'.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 230, child: VideoThumb(const {}, onTap: () => openVideo(context, '${m['video']}')))),
             if ('${m['voice'] ?? ''}'.isNotEmpty) FilledButton.tonalIcon(onPressed: () => openVideo(context, '${m['voice']}'), icon: const Icon(Icons.play_arrow), label: const Text('Voice message')),
             if (product != null)
@@ -396,7 +427,18 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   ]),
                 ),
               ),
-            if ((m['top'] as List? ?? []).isNotEmpty) Text([for (final r in m['top'] as List) reactions['$r'] ?? ''].join(), style: const TextStyle(fontSize: 15)),
+            if ((m['marks'] as List? ?? []).isNotEmpty)
+              InkWell(
+                onTap: () => _hold(m),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  margin: const EdgeInsets.only(top: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(14), border: '${m['react'] ?? ''}'.isEmpty ? null : Border.all(color: AppConfig.brand)),
+                  child: Text([for (final x in (m['marks'] as List).whereType<List>()) '${x[0]}${(x[1] as int? ?? 1) > 1 ? ' ${x[1]}' : ''}'].join('  '), style: TextStyle(fontSize: 14, color: c.onSurface)),
+                ),
+              )
+            else if (m['marks'] == null && (m['top'] as List? ?? []).isNotEmpty) Text([for (final r in m['top'] as List) reactions['$r'] ?? ''].join(), style: const TextStyle(fontSize: 15)),
             if (failed != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(failed, style: TextStyle(fontSize: 12, color: c.error))),
             if (seen) Padding(padding: const EdgeInsets.only(top: 2), child: Text('Seen', style: TextStyle(fontSize: 11.5, color: c.onSurfaceVariant))),
           ]),
