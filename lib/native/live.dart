@@ -312,8 +312,8 @@ class _GoLivePageState extends State<GoLivePage> {
           if (r != null && !r.cameraOff) Positioned.fill(child: r.view(0)),
           Positioned.fill(child: SafeArea(child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(10, 8, 4, 0), child: Row(children: [
-              if (live) ...[_tag('LIVE', color: _red), const SizedBox(width: 6), _tag(_clock), const SizedBox(width: 6), _tag('${_t?.count ?? 0}', icon: Icons.visibility)] else if (j != null && _error == null && !_ended) Flexible(child: _tag('On ${j['title']}')),
-              const Spacer(),
+              if (live) ...[_tag('LIVE', color: _red), const SizedBox(width: 6), _tag(_clock), const SizedBox(width: 6), _tag('${_t?.count ?? 0}', icon: Icons.visibility)] else if (j != null && _error == null && !_ended) Expanded(child: Align(alignment: Alignment.centerLeft, child: _tag('${j['node'] ?? ''}'.isEmpty ? 'On your profile' : 'On ${j['title']}'))) else const Spacer(),
+              if (live) const Spacer(),
               if (live) FilledButton(style: FilledButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white), onPressed: _close, child: const Text('End')) else _btn(Icons.close, 'Close', _step != null ? null : () => Navigator.pop(context)),
               const SizedBox(width: 6),
             ])),
