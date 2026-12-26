@@ -30,7 +30,33 @@ Json? accountSample(String path) {
         {'t': 'card', 'v': [{'t': 'h', 'l': 3, 'v': 'Chrome on Windows 10'}, {'t': 'p', 'soft': true, 'v': 'Signed in 3d ago\nIP address 203.0.113.9'}, {'t': 'btn', 'v': 'Sign out this device', 'main': false, ...out}]},
       ]);
     case '/settings/blocking':
-      return ok('Settings › Blocked people', [{'t': 'empty', 'icon': 'user', 'v': 'You have not blocked anyone', 'sub': 'To block someone, open their profile or your chat with them.'}]);
+      final f = q['find'] ?? '';
+      Json who(String n, String u, String d) => {'title': n, 'sub': '@$u', 'image': 'https://gokonek.com/sample.jpg', 'badge': '', 'url': '$_site/$u', 'btn': {'v': d == 'block' ? 'Block' : 'Unblock', 'post': '$_site/includes/ajax/users/connect.php', 'body': {'do': d, 'id': '22', 'uid': '0'}, 'reload': true, if (d == 'block') 'ask': 'Block $n?'}};
+      return ok('Settings › Blocked people', [
+        {'t': 'h', 'l': 2, 'v': 'Block someone'}, {'t': 'find', 'v': 'Type a name or username', 'url': '$_site/settings/blocking', 'n': 'find', 'now': f},
+        if (f.isNotEmpty) {'t': 'list', 'v': [who('Ana Reyes', 'ana', 'block')]},
+        {'t': 'h', 'l': 2, 'v': 'People you blocked'}, {'t': 'list', 'v': [who('Sample Member', 'sample', 'unblock')]},
+      ]);
+    case '/settings/bank':
+      return ok('Settings › Bank transfers', [{'t': 'rows', 'v': [row('Added to wallet', 'Oct 14, 2026', 'wallet', '#15803D', '', {'value': '₱500.00', 'unit': 'Approved'}), row('Donation', '2 hr ago', 'receipt', '#B45309', '', {'value': '₱1,200.00', 'unit': 'Pending'})]}]);
+    case '/sample/badges':
+      return ok('My badges', [
+        {'t': 'hero', 'icon': 'award', 'color': '#B45309', 'v': 'No badges yet', 'sub': 'Do the things below to get your first one.'}, {'t': 'h', 'l': 2, 'v': 'Badges you can get'},
+        {'t': 'card', 'v': [{'t': 'h', 'l': 3, 'v': '✍️  Content Creator'}, {'t': 'meters', 'v': [{'v': 'Post 100 times', 'used': 66, 'of': 100, 'pct': true, 'icon': 'newspaper', 'url': '', 'sub': '66 of 100 · 34 more posts'}]}, {'t': 'btn', 'v': 'Apply for free', 'main': true, 'web': true}]},
+      ]);
+    case '/market' when q['mine'] == '1':
+      Json item(String n, String s, String v, String u, bool sold) => {'t': 'card', 'v': [
+        {'t': 'rows', 'v': [row(n, s, 'store', sold ? '#7C3AED' : '#15803D', '/posts/105', {'image': 'https://gokonek.com/sample.jpg', 'value': v, 'unit': u})]},
+        {'t': 'btn', 'v': 'Edit', 'url': '$_site/market?mine=1&edit=105'}, {'t': 'btn', 'v': sold ? 'Sell again' : 'Mark as sold', 'post': '$_site/includes/ajax/posts/reaction.php', 'body': {'do': 'sold_post', 'id': '105'}, 'reload': true},
+        {'t': 'btn', 'v': 'Delete', 'link': true, 'post': '$_site/includes/ajax/posts/reaction.php', 'body': {'do': 'delete_post', 'id': '105'}, 'ask': 'Delete this item? This cannot be undone.', 'reload': true},
+      ]};
+      return ok('Seller Dashboard', [
+        {'t': 'btn', 'v': '+  Sell something', 'main': true, 'url': '$_site/market/new'},
+        {'t': 'stats', 'v': [for (final (l, v, i) in const [('For sale', '8', 'store'), ('Sold', '1', 'coins'), ('Out of stock', '1', 'receipt'), ('Views', '17,361', 'eye')]) {'l': l, 'v': v, 'icon': i}]},
+        {'t': 'h', 'l': 2, 'v': 'My items'}, {'t': 'chips', 'v': [for (final (i, n) in const ['All (10)', 'For sale (8)', 'Sold (1)', 'Out of stock (1)'].indexed) {'v': n, 'url': '$_site/market?mine=1&show=$i', 'on': i == 0}]},
+        item('Acer Aspire 5 Laptop, 8 GB', 'Laptops · 1 in stock · 1,824 views', '₱18,500.00', 'For sale', false), item('Acoustic Guitar', 'Guitars · 1,547 views', '₱2,900.00', 'Sold', true),
+        {'t': 'h', 'l': 2, 'v': 'Tools'}, {'t': 'rows', 'v': [row('My store', 'How buyers see it', 'store', '#2563EB', '/market?seller=sample'), row('Import many items', 'From your links or photos', 'arrow-down', '#7C3AED', '/market?many=1')]},
+      ]);
     case '/settings/privacy':
       Json who(String l) => {'n': l, 'type': 'pick', 'label': l, 'v': 'public', 'opts': [['public', 'Everyone'], ['friends', 'Friends'], ['me', 'Only me']]};
       return ok('Settings › Privacy', [{'t': 'card', 'v': [{'t': 'form', 'v': {'kind': 'site', 'url': '$_site/sample', 'files': false, 'title': '', 'buttons': [{'n': '', 'v': '', 'label': 'Save Changes'}], 'fields': [{'n': 'p1', 'type': 'head', 'label': 'Who can reach me', 'v': ''}, who('Message me'), who('Post on my wall'), {'n': 'p2', 'type': 'head', 'label': 'Who can see my information', 'v': ''}, who('Birthdate'), who('Work info'), {'n': 'p3', 'type': 'head', 'label': 'Other', 'v': ''}, {'n': 'on', 'type': 'yes', 'label': 'Show when I am online', 'v': true}]}}]}]);

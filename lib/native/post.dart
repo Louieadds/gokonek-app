@@ -149,6 +149,13 @@ class _PostPageState extends State<PostPage> {
           if (p['own'] != true && uid > 0) const SizedBox(width: 8),
           if (x['buy'] == true) Expanded(child: OutlinedButton(onPressed: () => Native.openWeb('${p['url']}'), child: const Text('Buy'))), // the shopping cart is turned off on the site for now
         ]),
+        // the seller: everything they sell, and who they are on GoKonek
+        Row(children: [
+          for (final (i, t, f) in [if ('${x['store'] ?? ''}'.isNotEmpty) (Icons.storefront_outlined, 'Seller profile', () => Native.open('${x['store']}')), if (uid > 0 || '${p['profile'] ?? ''}'.isNotEmpty) (Icons.person_outline, 'GoKonek profile', () => openPerson(p))]) ...[
+            Expanded(child: OutlinedButton(style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11)), onPressed: f, child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 19), const SizedBox(width: 6), Text(t)])))),
+            if (t == 'Seller profile') const SizedBox(width: 8),
+          ],
+        ]),
       ]),
     );
   }

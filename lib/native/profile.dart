@@ -9,6 +9,7 @@ import 'day.dart';
 import 'look.dart';
 import 'more.dart';
 import 'post.dart';
+import 'see.dart';
 import 'widgets.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -122,7 +123,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _head(BuildContext context, Json u) {
     final c = Theme.of(context).colorScheme, mine = u['rel'] == 'me', cover = '${u['cover']}';
-    final day = u['day'] is Map ? u['day'] as Map : null, about = [for (final x in (u['about'] as List? ?? [])) if (x is List && x.length > 2) x], people = [for (final x in (u['people'] as List? ?? [])) if (x is Map) x];
+    final day = u['day'] is Map ? u['day'] as Map : null, about = [for (final x in (u['about'] as List? ?? [])) if (x is List && x.length > 2) x], see = [for (final x in (u['see'] as List? ?? [])) if (x is Json) x], people = [for (final x in (u['people'] as List? ?? [])) if (x is Map) x];
     Widget round(IconData i, String tip, VoidCallback? f, {double size = 40}) => Material(
           color: c.surfaceContainerHighest, shape: CircleBorder(side: BorderSide(color: c.surface, width: 3)), clipBehavior: Clip.antiAlias,
           child: IconButton(tooltip: tip, onPressed: f, constraints: BoxConstraints.tightFor(width: size, height: size), padding: EdgeInsets.zero, iconSize: size * .5, icon: Icon(i, color: c.onSurface)),
@@ -190,11 +191,13 @@ class _ProfilePageState extends State<ProfilePage> {
         if (about.isNotEmpty || mine)
           part('About', Column(children: [
             for (final x in about)
-              Padding(padding: const EdgeInsets.fromLTRB(16, 7, 16, 7), child: Row(children: [
-                Icon(const {'work': Icons.work_outline, 'school': Icons.school_outlined, 'city': Icons.location_on_outlined, 'home': Icons.home_outlined, 'heart': Icons.favorite_border}[x[0]] ?? Icons.event_outlined, size: 23, color: c.onSurfaceVariant),
+              Padding(padding: EdgeInsets.fromLTRB(16, mine && see.isNotEmpty ? 0 : 7, mine && see.isNotEmpty ? 4 : 16, mine && see.isNotEmpty ? 0 : 7), child: Row(children: [
+                Icon(const {'work': Icons.work_outline, 'school': Icons.school_outlined, 'city': Icons.location_on_outlined, 'home': Icons.home_outlined, 'heart': Icons.favorite_border, 'gender': Icons.person_outline, 'birth': Icons.cake_outlined, 'web': Icons.link}[x[0]] ?? Icons.event_outlined, size: 23, color: c.onSurfaceVariant),
                 const SizedBox(width: 14),
                 Expanded(child: Text.rich(TextSpan(children: [if ('${x[1]}'.isNotEmpty) TextSpan(text: '${x[1]} '), TextSpan(text: '${x[2]}', style: const TextStyle(fontWeight: FontWeight.w700))]), style: const TextStyle(fontSize: 15))),
+                if (mine) for (final e in see) if (x.length > 3 && e['k'] == x[3]) SeeButton(e, () => setState(() {})),
               ])),
+            if (mine && see.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () async { await Native.push(SeePage(see)); if (mounted) setState(() {}); }, icon: const Icon(Icons.lock_person_outlined, size: 20), label: const Text('Who can see my info')))),
             if (mine && about.length < 3) Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 0), child: SizedBox(width: double.infinity, child: FilledButton.tonal(onPressed: () => Native.open('${AppConfig.site}/settings/profile'), child: const Text('Add your work, school and city')))),
           ]), more: mine ? 'Edit' : '', go: mine ? () => Native.open('${AppConfig.site}/settings/profile') : null),
         if (people.isNotEmpty)

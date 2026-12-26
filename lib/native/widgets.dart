@@ -680,14 +680,14 @@ class PhotoGrid extends StatelessWidget {
           child: GestureDetector(
             onTap: () => view(i),
             child: Stack(fit: StackFit.passthrough, children: [
-              Pic(all[i], height: h, parts: 2),
+              HoldSave(all[i], child: Pic(all[i], height: h, parts: 2)),
               if (i == 3 && all.length > 4)
                 Positioned.fill(child: Container(color: Colors.black45, alignment: Alignment.center, child: Text('+${all.length - 4}', style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700)))),
             ]),
           ),
         );
     const gap = SizedBox(width: 2, height: 2);
-    if (all.length == 1) return GestureDetector(onTap: () => view(0), child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 520), child: Pic(all[0])));
+    if (all.length == 1) return GestureDetector(onTap: () => view(0), child: HoldSave(all[0], child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 520), child: Pic(all[0]))));
     if (all.length == 2) return Row(children: [tile(0, 240), gap, tile(1, 240)]);
     return Column(children: [
       Row(children: [tile(0, 200), gap, tile(1, 200)]),
@@ -732,14 +732,11 @@ class _PhotoListState extends State<PhotoList> {
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => Scaffold(
                       backgroundColor: Colors.black,
-                      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, actions: [Builder(builder: (c) => IconButton(tooltip: 'Download', icon: const Icon(Icons.download), onPressed: () => savePhoto(c, widget.urls[i])))]),
-                      body: SizedBox.expand(child: InteractiveViewer(maxScale: 5, child: CachedNetworkImage(imageUrl: widget.urls[i], fit: BoxFit.contain))),
+                      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+                      body: SizedBox.expand(child: HoldSave(widget.urls[i], child: InteractiveViewer(maxScale: 5, child: CachedNetworkImage(imageUrl: widget.urls[i], fit: BoxFit.contain)))),
                     ),
                   )),
-                  child: Stack(children: [
-                    SizedBox(width: double.infinity, child: Pic(widget.urls[i], fit: BoxFit.fitWidth)),
-                    Positioned(right: 10, bottom: 10, child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black), onPressed: () => savePhoto(context, widget.urls[i]), icon: const Icon(Icons.download, size: 20), label: const Text('Download'))),
-                  ]),
+                  child: HoldSave(widget.urls[i], child: SizedBox(width: double.infinity, child: Pic(widget.urls[i], fit: BoxFit.fitWidth))),
                 ),
               ),
           ]),

@@ -529,7 +529,7 @@ const _sets = <_Set>[
   (path: '/settings/security/two-factor', title: 'Two-step sign in', sub: 'A code besides your password', icon: Icons.phonelink_lock, color: 0xFF15803D, group: 'Sign in and security'),
   (path: '/settings/linked', title: 'Linked accounts', sub: 'Sign in with Google and others', icon: Icons.account_tree_outlined, color: 0xFF475569, group: 'Sign in and security'),
   (path: '/settings/privacy', title: 'Privacy', sub: 'Who can see and message you', icon: Icons.visibility_outlined, color: 0xFF0369A1, group: 'Privacy and alerts'),
-  (path: '/settings/blocking', title: 'Blocked people', sub: 'See and unblock', icon: Icons.block, color: 0xFFB91C1C, group: 'Privacy and alerts'),
+  (path: '/settings/blocking', title: 'Blocked people', sub: 'Block, see and unblock', icon: Icons.block, color: 0xFFB91C1C, group: 'Privacy and alerts'),
   (path: '/settings/notifications', title: 'Notifications', sub: 'What we tell you about', icon: Icons.notifications_none, color: 0xFFB45309, group: 'Privacy and alerts'),
   (path: '/content/plugins/gk-ai-reply/seller.php', title: 'AI auto-reply', sub: 'Answers buyers while you are offline', icon: Icons.smart_toy_outlined, color: 0xFF7C3AED, group: 'Privacy and alerts'),
   (path: '/settings/membership', title: 'Membership', sub: 'Your plan', icon: Icons.workspace_premium_outlined, color: 0xFFB45309, group: 'Money'),

@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart' show XTypeGroup, openFile;
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/gestures.dart' show TapGestureRecognizer;
+import 'package:flutter/gestures.dart' show TapGestureRecognizer, kLongPressTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -513,7 +513,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       alignment: me ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
-        child: GestureDetector(onLongPress: () => _hold(m), child: Padding(
+        child: Hold(wait: '${m['image'] ?? ''}'.startsWith('http') ? const Duration(seconds: 2) : kLongPressTimeout, on: () => _hold(m), child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Column(crossAxisAlignment: me ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
             if (group && !me) Padding(padding: const EdgeInsets.only(left: 10, bottom: 2), child: Text('${m['name']}', style: TextStyle(fontSize: 12, color: c.onSurfaceVariant))),

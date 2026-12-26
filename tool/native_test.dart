@@ -39,6 +39,7 @@ import 'package:gokonek_app/native/import.dart';
 import 'package:gokonek_app/native/many.dart';
 import 'package:gokonek_app/native/share_in.dart';
 import 'package:gokonek_app/native/more.dart';
+import 'package:gokonek_app/native/save.dart';
 import 'package:gokonek_app/native/site.dart';
 import 'package:gokonek_app/native/keep.dart';
 import 'package:gokonek_app/native/layer.dart';
@@ -74,7 +75,7 @@ Json eventPage(int i) => event(i, {'about': long * 6, 'when_long': long, 'addres
 const plus = {'key': 'k', 'can': {'viewers': true, 'reactions': true, 'replies': true, 'close': true, 'schedule': true, 'poll': true, 'question': true, 'mention': true, 'link': true}, 'faces': ['❤️', '😂', '😮', '😢', '👏', '🔥'], 'quick': ['Happy for you! 🎉', long], 'quick18': ['Sexy! 🔥']};
 List<Json> days({bool mine = false}) => [{'id': 'user_1', 'name': long, 'avatar': '', 'mine': mine, 'items': [{'id': 1, 'type': 'photo', 'src': '', 'preview': '', 'text': long, 'ago': 5, 'secs': 60}, {'id': 2, 'type': 'photo', 'src': '', 'preview': '', 'text': '', 'ago': 5, 'secs': 60}],
   'extra': {'1': {'mine': mine, 'close': true, 'st': {'poll': {'q': long, 'a': long, 'b': 'No'}, 'question': {'q': long}, 'mention': [{'u': 'ana'}], 'link': {'url': 'https://example.com', 'label': long}}, 'song': {'title': long, 'artist': long, 'src': '', 'at': 0}}, '2': {'st': []}}}];
-const product = {'name': 'Laptop', 'price': '₱9,000', 'place': 'Tagaytay', 'category': 'Computers', 'status': 'new', 'sold': false};
+const product = {'name': 'Laptop', 'price': '₱9,000', 'place': 'Tagaytay', 'category': 'Computers', 'status': 'new', 'sold': false, 'store': 'https://gokonek.com/market?seller=ana'};
 
 const faces = [['like', '👍', 'Like'], ['love', '❤️', 'Love'], ['super', '🌟', 'Superlike'], ['haha', '😂', 'Haha'], ['wow', '😮', 'Wow'], ['sad', '😢', 'Sad'], ['angry', '😡', 'Angry'], ['yay', '🥳', 'Yay'], ['fire', '🔥', 'Fire'], ['clap', '👏', 'Clap'], ['adore', '😍', 'Adore'], ['care', '🤗', 'Care'], ['pray', '🙏', 'Thank you'], ['hundred', '💯', '100'], ['cool', '😎', 'Cool']];
 
@@ -348,6 +349,26 @@ void main() {
     await t.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('Seller Dashboard, badges, bank transfers and blocking', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    GkApi.sample = (a, q) async { if (a == 'post') sent.add(q); return a == 'page' ? accountSample(q['path']!) ?? await sample(a, q) : sample(a, q); };
+    for (final (p, x) in const [('/market?mine=1', 'Mark as sold'), ('/sample/badges', 'Post 100 times'), ('/settings/bank', 'Added to wallet'), ('/settings/blocking', 'Unblock')]) {
+      await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(true), home: SitePage(p)));
+      await settle(t);
+      await t.scrollUntilVisible(find.text(x), 80, scrollable: find.byType(Scrollable).first);
+      expect(t.takeException(), isNull, reason: p);
+    }
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 2000)); await settle(t);
+    await t.enterText(find.byType(TextField), 'ana'); await t.testTextInput.receiveAction(TextInputAction.search); await settle(t);
+    await t.ensureVisible(find.text('Block')); await t.tap(find.text('Block')); await settle(t);
+    await t.tap(find.text('Block').last); await settle(t);
+    expect(sent.isNotEmpty, isTrue);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('Chat: hold a picture to download it', (t) async {
     small(t);
     GkApi.sample = (a, q) async => a == 'chat' ? {...await sample(a, q), 'messages': [message(1, {'text': 'With a picture', 'image': 'https://gokonek.com/x.jpg'}), message(2)]} : sample(a, q);
@@ -356,7 +377,10 @@ void main() {
     await t.longPress(find.text('Message 2')); await settle(t);
     expect(find.text('Download picture'), findsNothing);
     await t.tapAt(const Offset(20, 20)); await settle(t);
+    // a short hold does nothing: it takes 2 seconds
     await t.longPress(find.text('With a picture')); await settle(t);
+    expect(find.text('Download picture'), findsNothing);
+    final g = await t.startGesture(t.getCenter(find.text('With a picture'))); await t.pump(const Duration(milliseconds: 2100)); await g.up(); await settle(t);
     await t.ensureVisible(find.text('Download picture')); await t.tap(find.text('Download picture')); await settle(t);
     expect(find.text('Saved to your gallery'), findsOneWidget);
     expect(t.takeException(), isNull);
@@ -462,6 +486,40 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('My profile: who can see each line', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    var see = <Json>[for (final k in const ['work', 'city', 'bio']) {'k': k, 'name': k == 'bio' ? long : 'The $k', 'v': 'public'}];
+    GkApi.sample = (a, q) async {
+      if (a == 'post' && '${q['path']}'.endsWith('/profile_privacy.php')) {
+        sent.add(q);
+        see = [for (final x in see) {...x, if (q['item'] == 'all' || q['item'] == x['k']) 'v': q['level']}];
+        return {'ok': true, 'items': see};
+      }
+      final j = await sample(a, q);
+      return a != 'profile' ? j : {...j, 'user': <String, dynamic>{...(j['user'] as Map), 'rel': 'me', 'about': [['work', 'Owner at', long, 'work', 'public'], ['city', 'Lives in', 'Tagaytay City', 'city', 'public']], 'see': see}};
+    };
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(true), home: const ProfilePage(id: 9)));
+    await settle(t);
+    final all = find.byType(Scrollable).first, b = find.byTooltip('The city: Public. Change who can see it');
+    await t.scrollUntilVisible(b, 80, scrollable: all); await t.ensureVisible(b); await settle(t);
+    await t.tap(b); await settle(t);
+    await t.tap(find.text('Only me')); await settle(t);
+    expect(sent.single, containsPair('item', 'city'));
+    expect(sent.single, containsPair('level', 'me'));
+    expect(find.byTooltip('The city: Only me. Change who can see it'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+    await t.ensureVisible(find.text('Who can see my info')); await settle(t);
+    await t.tap(find.text('Who can see my info')); await settle(t);
+    expect(find.text('Set all at once'), findsOneWidget);
+    await t.tap(find.text('Friends').first); await settle(t);
+    expect(sent.last, containsPair('item', 'all'));
+    expect(see.every((x) => x['v'] == 'friends'), isTrue);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('My profile: My Day, about, friends, highlights, photos and reels', (t) async {
     small(t);
     GkApi.sample = (a, q) async {
@@ -537,13 +595,17 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('A picture has a Download button', (t) async {
+  testWidgets('A picture: nothing on top of it, hold it for 2 seconds to download', (t) async {
     small(t);
     GkApi.sample = sample;
-    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const PhotoList(['', ''], 0)));
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const Scaffold(body: Center(child: HoldSave('https://gokonek.com/x.jpg', child: SizedBox(width: 200, height: 200, child: ColoredBox(color: Colors.teal)))))));
     await settle(t);
-    await t.tap(find.text('Download').first);
-    await t.pump();
+    expect(find.textContaining('Download'), findsNothing);
+    final at = t.getCenter(find.byType(HoldSave));
+    var g = await t.startGesture(at); await t.pump(const Duration(seconds: 1)); await g.up(); await settle(t);
+    expect(find.text('Download picture'), findsNothing);
+    g = await t.startGesture(at); await t.pump(const Duration(milliseconds: 2100)); await g.up(); await settle(t);
+    await t.tap(find.text('Download picture')); await settle(t);
     expect(find.text('Saved to your gallery'), findsOneWidget);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());

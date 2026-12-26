@@ -317,7 +317,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
       if (a == 'messages' || a == 'posts' || a == 'groups' || a == 'pages') return false;
       final path = q.isEmpty ? u.path : '${u.path}?${u.query}';
       if (_web.hasMatch(path) || (a == 'started')) return false;
-      w = !_known.contains(a) && RegExp(r'^[A-Za-z0-9._]+$').hasMatch(a) ? (one || s.length == 2 && const {'photos', 'videos', 'reels', 'friends', 'followers', 'followings', 'likes', 'groups', 'events', 'products'}.contains(s[1]) ? ProfilePage(username: a) : null) : SitePage(path);
+      w = !_known.contains(a) && RegExp(r'^[A-Za-z0-9._]+$').hasMatch(a) ? (one || s.length == 2 && const {'photos', 'videos', 'reels', 'friends', 'followers', 'followings', 'likes', 'groups', 'events', 'products'}.contains(s[1]) ? ProfilePage(username: a) : s.length == 2 && s[1] == 'badges' ? SitePage(path, title: 'Badges') : null) : SitePage(path);
       if (w == null) return false;
     }
     Native.push(w);

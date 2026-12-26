@@ -151,7 +151,8 @@ Future<Json> sample(String a, Map<String, String> q) async {
       final p = id > 0 ? _who(id) : [_me, ..._people].firstWhere((x) => x.user == q['u'], orElse: () => _people.first);
       if (q['f'] == 'reel') return {'ok': true, 'more': false, 'posts': [for (final x in _posts) if (x['uid'] == p.id && x['video'] != null) x]};
       final day = _days.where((d) => p.id == 1 ? d['mine'] == true : d['name'] == p.name).firstOrNull;
-      return {'ok': true, 'more': false, 'user': {'about': [['work', 'Owner at', 'Green Leaf Nursery'], ['city', 'Lives in', 'Tagaytay City'], ['home', 'From', 'Silang, Cavite'], ['date', 'Joined', 'October 2026']],
+      return {'ok': true, 'more': false, 'user': {'about': [['work', 'Owner at', 'Green Leaf Nursery', 'work'], ['city', 'Lives in', 'Tagaytay City', 'city'], ['home', 'From', 'Silang, Cavite', 'home'], ['date', 'Joined', 'October 2026', 'date']],
+        if (p.id == 1) 'see': [for (final (k, n, v) in const [('bio', 'Bio', 'public'), ('work', 'Work', 'public'), ('city', 'Current city', 'friends'), ('home', 'Hometown', 'me'), ('date', 'Date joined', 'public'), ('friends', 'Friends list', 'public')]) <String, dynamic>{'k': k, 'name': n, 'v': v}],
         'people': [for (final x in _people) if (x.id != p.id) {'id': x.id, 'title': x.name, 'image': pic(x.face)}], if (day != null) 'day': day, if (day != null) 'story': {'key': 'k', 'can': _can, 'faces': _faces, 'quick': ['Ang ganda! 😍']},
         'id': p.id, 'username': p.user, ..._by(p), 'cover': pic(p.id.isEven ? 'party' : 'home2'), 'bio': 'Sample member', 'friends': 128, 'followers': 1240, 'posts': 36, 'rel': p.id == 1 ? 'me' : p.id == 3 ? 'none' : 'friends', 'friends_on': true, 'following': true, 'chat_web': false, 'url': '$_site/${p.user}'}, 'posts': [for (final x in _posts) if (x['uid'] == p.id) x]};
     case 'chats': return {'ok': true, 'items': _copy(_chats), 'more': false};
@@ -242,6 +243,7 @@ Json _write(Map<String, String> q) {
   if (act == 'many_split') return {'ok': 1, 'left': 500, 'cut': 0, 'items': [{'title': 'Epson L3210', 'text': 'Epson L3210 5,500'}]};
   if (act == 'import' && q['draft'] == '1') return {'ok': 1, 'left': 499, 'draft': {...{'name': 'Epson L3210 Printer', 'price': 5500, 'status': 'old', 'quantity': 0, 'location': 'Tagaytay City', 'text': 'Walang sira, 8 months used.', 'several': false, 'cat': 0, 'cat_name': 'Printers & Scanners', 'specs': <String, String>{}, 'else': null, 'photos': <String>[], 'id': 1}, 'id': _next++}};
   if (act == 'import') return {'ok': 1, 'left': 19, 'item': {'name': 'Acer Aspire 5, 8 GB RAM', 'price': 18500, 'status': 'old', 'quantity': 0, 'location': 'Tagaytay City', 'text': 'Isang taon ko lang nagamit, makinis pa.\nMay kasamang charger.', 'several': false, 'cat': 0, 'specs': <String, String>{}, 'else': null, 'photos': <String>[]}};
+  if (path.endsWith('/profile_privacy.php')) return {'ok': true, 'items': [for (final k in q['item'] == 'all' ? const ['bio', 'work', 'city', 'home', 'date', 'friends'] : [q['item']]) {'k': k, 'v': q['level']}]};
   if (act == 'p_vote') return {'ok': true, 'poll': q['option'] == '0' ? [12, 7] : [11, 8]};
   if (act == 'p_cf_set') { final f = int.parse(q['friend_id']!); q['on'] == '1' ? _close.add(f) : _close.remove(f); }
   if (act == 'hl_create') _high.insert(0, {'id': _next++, 'title': '${q['title']}'.isEmpty ? 'Highlights' : q['title'], 'cover': pic('party'), 'count': 1});

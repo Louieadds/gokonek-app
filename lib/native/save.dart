@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import 'api.dart';
@@ -26,6 +28,39 @@ Future<void> savePhoto(BuildContext context, String url) async {
   } finally {
     try { await f?.delete(); } catch (_) {/* the phone clears it later */}
   }
+}
+
+/// Something that shows only when it is held for a while (2 seconds for pictures).
+class Hold extends StatelessWidget {
+  final Duration wait;
+  final VoidCallback? on;
+  final Widget child;
+  const Hold({super.key, this.wait = const Duration(seconds: 2), required this.on, required this.child});
+  @override
+  Widget build(BuildContext context) => RawGestureDetector(
+        key: ValueKey(wait.inMilliseconds),
+        behavior: HitTestBehavior.deferToChild,
+        gestures: {if (on != null) LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(() => LongPressGestureRecognizer(duration: wait), (r) => r.onLongPress = on)},
+        child: child,
+      );
+}
+
+/// A picture with nothing on top of it: hold it for 2 seconds and "Download picture" shows.
+class HoldSave extends StatelessWidget {
+  final String url;
+  final Widget child;
+  const HoldSave(this.url, {super.key, required this.child});
+  @override
+  Widget build(BuildContext context) => Hold(
+        on: !url.startsWith('http')
+            ? null
+            : () async {
+                HapticFeedback.mediumImpact();
+                final ok = await showModalBottomSheet<bool>(context: context, useRootNavigator: true, showDragHandle: true, builder: (c) => SafeArea(child: Padding(padding: const EdgeInsets.only(bottom: 10), child: ListTile(leading: const Icon(Icons.download_outlined), title: const Text('Download picture'), onTap: () => Navigator.pop(c, true)))));
+                if (ok == true && context.mounted) await savePhoto(context, url);
+              },
+        child: child,
+      );
 }
 
 /// "Heading to Ana's location": asks, then opens the way there in Google Maps.

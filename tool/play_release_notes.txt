@@ -1,6 +1,5 @@
-Updates now download in the background.
-New: share a screenshot from any app to GoKonek to sell or post it.
-Chat: Like button, quick emoji, share location; hold a message to react, unsend, delete, report or block; save pictures.
-GoProperty: find the nearest homes, or filter by price.
-New profile design. Share to Facebook, Messenger, Viber and more. My Day: choose 1 hour to 7 days, reply in one tap.
-Easier Settings, Wallet, Membership, Creator Studio and Support pages.
+Settings and seller tools are easier.
+New: Seller Dashboard and Badges pages. Block someone by name. Choose who sees each part of your profile: Public, Friends or Only me.
+Hold a picture for 2 seconds to download it. Listings link to the seller's store and profile.
+Chat: react, unsend, report, share location. My Day: 1 hour to 7 days.
+Updates download in the background. Share a screenshot to GoKonek to sell or post it.
