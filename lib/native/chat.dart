@@ -208,8 +208,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   Future<void> _hold(Json m) async {
     final text = '${m['text'] ?? ''}', left = (m['unsend'] as int? ?? 0) * 1000 - DateTime.now().millisecondsSinceEpoch, can = m['me'] == true && m['id'] != null && _key.isNotEmpty && left > 0;
     final face = m['id'] != null && m['locked'] != true && _faces.isNotEmpty;
-    final tools = _tools && m['id'] != null && _key.isNotEmpty, theirs = tools && m['me'] != true;
-    if (text.isEmpty && !can && !face && !tools) return;
+    final tools = _tools && m['id'] != null && _key.isNotEmpty, theirs = tools && m['me'] != true, pic = '${m['image'] ?? ''}'.startsWith('http') ? '${m['image']}' : '';
+    if (text.isEmpty && pic.isEmpty && !can && !face && !tools) return;
     HapticFeedback.selectionClick();
     final pick = await showModalBottomSheet<String>(context: context, useRootNavigator: true, showDragHandle: true, isScrollControlled: true, builder: (c) => SafeArea(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
       if (face)
@@ -225,6 +225,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               ),
           ]),
         ),
+      if (pic.isNotEmpty) ListTile(leading: const Icon(Icons.download_outlined), title: const Text('Download picture'), onTap: () => Navigator.pop(c, 'save')),
       if (text.isNotEmpty) ListTile(leading: const Icon(Icons.copy), title: const Text('Copy'), onTap: () => Navigator.pop(c, 'copy')),
       if (can) ListTile(leading: const Icon(Icons.undo), title: const Text('Unsend for everyone'), onTap: () => Navigator.pop(c, 'unsend')),
       if (tools) ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Delete for me'), onTap: () => Navigator.pop(c, 'hide')),
@@ -233,6 +234,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       if (tools) ListTile(leading: Icon(Icons.delete_sweep_outlined, color: Theme.of(c).colorScheme.error), title: Text('Delete all', style: TextStyle(color: Theme.of(c).colorScheme.error)), onTap: () => Navigator.pop(c, 'clear')),
     ]))));
     if (pick == 'copy') { await Clipboard.setData(ClipboardData(text: text)); if (mounted) Native.say(context, 'Copied'); }
+    if (pick == 'save' && mounted) return savePhoto(context, pic);
     if (pick != null && pick.startsWith('react:')) return _react(m, pick.substring(6));
     if (!mounted) return;
     try {

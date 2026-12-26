@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
+import 'account.dart';
 import 'ads.dart';
 import 'ai.dart';
 import 'api.dart';
@@ -224,6 +225,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
           case 'goevents' || 'events': w = const EventsPage();
           case 'watch' || 'blogs' || 'courses' || 'offers' || 'funding': w = BrowsePage(a);
           case 'games': w = const GamesPage();
+          case 'settings': w = const SettingsPage();
           case 'ai-chat': w = const AiPage();
           case 'gonotes' when u.fragment == '/calendar': w = const CalendarPage();
           case 'gonotes' when u.fragment == '/budget': w = const BudgetPage();

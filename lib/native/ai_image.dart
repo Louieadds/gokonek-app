@@ -40,7 +40,7 @@ class _AiImagePageState extends State<AiImagePage> {
 
   Future<void> _make() async {
     if (_busy) return;
-    if (_t.text.trim().length < 3) return Native.say(context, 'Ilarawan muna ang image na gusto mo.');
+    if (_t.text.trim().length < 3) return Native.say(context, 'Describe the image you want first.');
     if (!_enough) return _packs();
     FocusScope.of(context).unfocus();
     setState(() => _busy = true);
@@ -77,11 +77,11 @@ class _AiImagePageState extends State<AiImagePage> {
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme, s = _s, free = s?['free_left'] as int? ?? 0;
     return Scaffold(
-      appBar: AppBar(title: const Text('Gumawa ng image')),
+      appBar: AppBar(title: const Text('Create an image')),
       body: s == null
           ? Center(child: _error == null ? const CircularProgressIndicator() : Padding(padding: const EdgeInsets.all(24), child: TextButton(onPressed: _load, child: Text(_error!, textAlign: TextAlign.center))))
           : ListView(padding: const EdgeInsets.all(14), children: [
-              TextField(controller: _t, minLines: 3, maxLines: 6, maxLength: 1000, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(border: OutlineInputBorder(), hintText: 'Ilarawan ang image. Halimbawa: Laptop repair shop sa Tagaytay, maaraw, watercolor', counterText: '')),
+              TextField(controller: _t, minLines: 3, maxLines: 6, maxLength: 1000, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(border: OutlineInputBorder(), hintText: 'Describe the image. Example: Laptop repair shop in Tagaytay, sunny, watercolor', counterText: '')),
               const SizedBox(height: 10),
               Wrap(spacing: 8, children: [
                 ChoiceChip(label: const Text('Standard'), selected: !_hd, onSelected: (_) => setState(() => _hd = false)),
@@ -89,12 +89,12 @@ class _AiImagePageState extends State<AiImagePage> {
               ]),
               const SizedBox(height: 10),
               Row(children: [
-                Expanded(child: Text(free > 0 ? '$free libre ngayong linggo · ${s['credits']} credits' : '${s['credits']} credits', style: TextStyle(color: c.onSurfaceVariant))),
+                Expanded(child: Text(free > 0 ? '$free free this week · ${s['credits']} credits' : '${s['credits']} credits', style: TextStyle(color: c.onSurfaceVariant))),
                 if (_maps(s['packs']).isNotEmpty) TextButton(onPressed: _packs, child: const Text('Load credits')),
               ]),
-              FilledButton.icon(style: FilledButton.styleFrom(padding: const EdgeInsets.all(14)), onPressed: _busy ? null : _make, icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4)) : const Icon(Icons.auto_awesome), label: Text(_busy ? 'Ginagawa ang image, hanggang 2 minuto…' : _enough ? 'Gawin ang image' : 'Mag-load ng credits')),
+              FilledButton.icon(style: FilledButton.styleFrom(padding: const EdgeInsets.all(14)), onPressed: _busy ? null : _make, icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4)) : const Icon(Icons.auto_awesome), label: Text(_busy ? 'Creating the image, up to 2 minutes…' : _enough ? 'Create the image' : 'Load credits first')),
               const SizedBox(height: 18),
-              if (_l.isNotEmpty) const Text('Mga gawa ko', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              if (_l.isNotEmpty) const Text('My images', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               for (final x in _l) Container(
                 margin: const EdgeInsets.only(top: 10), clipBehavior: Clip.antiAlias, decoration: Look.card(context),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [PhotoGrid(['${x['url']}']), Padding(padding: const EdgeInsets.all(12), child: Text('${x['prompt'] ?? ''}', maxLines: 3, overflow: TextOverflow.ellipsis))]),

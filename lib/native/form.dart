@@ -159,7 +159,7 @@ class _QuestionState extends State<Question> {
   Widget build(BuildContext context) {
     final type = '${f['type']}', c = Theme.of(context).colorScheme;
     final label = '${f['label'] ?? ''}${f['req'] == true ? ' *' : ''}';
-    final deco = InputDecoration(labelText: label, hintText: f['hint'] == null || '${f['hint']}' == '${f['label']}' ? null : '${f['hint']}', suffixText: f['unit'] as String?, border: const OutlineInputBorder(), alignLabelWithHint: true, errorText: f['bad'] as String?, helperText: f['help'] as String?, helperMaxLines: 3);
+    final deco = InputDecoration(labelText: label, hintText: f['hint'] == null || '${f['hint']}' == '${f['label']}' ? null : '${f['hint']}', suffixText: f['unit'] as String?, filled: true, alignLabelWithHint: true, errorText: f['bad'] as String?, helperText: f['help'] as String?, helperMaxLines: 3);
     final Widget w;
     switch (type) {
       case 'hidden':

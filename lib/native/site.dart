@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../config.dart';
+import 'account.dart';
 import 'api.dart';
 import 'extras.dart';
 import 'form.dart';
@@ -25,7 +26,9 @@ class _SitePageState extends State<SitePage> {
   Json? _page;
   bool _busy = false, _answer = false;
   String? _error;
-  String get _url => '${AppConfig.site}${widget.path}';
+  // a part of the page opened in place (a tab of Creator Studio, a kind of ticket)
+  late String _at = widget.path;
+  String get _url => '${AppConfig.site}$_at';
   // what someone typed or a private answer is never kept: only pages without a question in the address
   // and never a form for something new: its keys are good once
   bool get _keep => !widget.path.contains('?') && !RegExp(r'/(post|create|edit|offer|post-request|new)(/|$)').hasMatch(widget.path);
@@ -55,13 +58,13 @@ class _SitePageState extends State<SitePage> {
     if (_busy || !mounted) return;
     setState(() { _busy = true; _error = null; });
     try {
-      final j = await GkApi.page(path: widget.path);
+      final j = await GkApi.page(path: _at);
       if (!mounted) return;
       if (j['web'] == true) { _leave(() => Native.openWeb(_url)); return; }
       if (j['go'] is String) { final to = '${j['go']}'; _leave(() => to == _url ? Native.openWeb(to) : Native.open(to)); return; }
       if (j['blocks'] is List) {
         setState(() { _page = j; _answer = false; });
-        if (_keep) Saved.page('p_${widget.path}', j);
+        if (_keep && _at == widget.path) Saved.page('p_${widget.path}', j);
       } else {
         setState(() => _error = '${j['error'] ?? 'This page is not available.'}');
         if (j['ok'] == false && '${j['error']}' == 'This page is not available.' && widget.path.contains('/listing/')) Kept.gone(widget.path);
@@ -80,11 +83,11 @@ class _SitePageState extends State<SitePage> {
 
   @override
   Widget build(BuildContext context) {
-    final blocks = (_page?['blocks'] as List? ?? []);
+    final head = settingsHead(_at), blocks = tidyAccount(_at, '${_page?['title'] ?? ''}', _page?['blocks'] as List? ?? []);
     return Scaffold(
       backgroundColor: pageGrey(context),
       appBar: AppBar(
-        title: Text('${_page?['title'] ?? widget.title}'.split(' › ').last, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Text(head?.title ?? '${_page?['title'] ?? widget.title}'.split(' › ').last, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [if (_page != null && canShare(_url)) IconButton(tooltip: 'Share', icon: const Icon(Icons.ios_share), onPressed: () => shareLink(context, _url, title: '${_page?['title'] ?? widget.title}'.split(' › ').last)), IconButton(tooltip: 'Open on the website', icon: const Icon(Icons.open_in_new), onPressed: () => Native.openWeb(_url))],
         bottom: _busy && _page != null ? const PreferredSize(preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2)) : null,
       ),
@@ -96,7 +99,10 @@ class _SitePageState extends State<SitePage> {
                 key: ValueKey(_answer),
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 40),
                 physics: const AlwaysScrollableScrollPhysics(),
-                children: Blocks(blocks, reload: _load, web: () => Native.openWeb(_url), onPage: (j) => setState(() { _page = j; _answer = !_answer; })).build(context),
+                children: [
+                  if (head != null) Padding(padding: const EdgeInsets.only(bottom: 14), child: Row(children: [SoftIcon(head.icon, head.color, size: 46), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(head.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.25)), Text(head.sub, style: TextStyle(fontSize: 13.5, height: 1.35, color: Theme.of(context).colorScheme.onSurfaceVariant))]))])),
+                  ...Blocks(blocks, reload: _load, web: () => Native.openWeb(_url), onPage: (j) => setState(() { if (j['at'] is String) _at = '${j['at']}'; _page = j; _answer = !_answer; })).build(context),
+                ],
               ),
             ),
     );
@@ -191,6 +197,10 @@ class Blocks {
   Widget _gap(Widget w, [double bottom = 12]) => Padding(padding: EdgeInsets.only(bottom: bottom), child: w);
 
   Widget _buttons(BuildContext context, List<Json> g) {
+    if (g.length == 1 && g.first['red'] == true) {
+      final c = Theme.of(context).colorScheme;
+      return Padding(padding: const EdgeInsets.only(top: 8, bottom: 12), child: OutlinedButton(style: OutlinedButton.styleFrom(foregroundColor: c.error, side: BorderSide(color: c.error.withValues(alpha: .5)), padding: const EdgeInsets.symmetric(vertical: 13)), onPressed: () => _tap(context, g.first), child: Text('${g.first['v']}')));
+    }
     if (g.length > 5) {
       return _gap(SizedBox(height: 40, child: ListView(scrollDirection: Axis.horizontal, children: [for (final b in g) Padding(padding: const EdgeInsets.only(right: 8), child: ActionChip(label: Text('${b['v']}'), onPressed: () => _tap(context, b)))])));
     }
@@ -269,7 +279,8 @@ class Blocks {
         final f = SiteForm(_m(v), key: ValueKey('${(v as Map)['url']}${identityHashCode(v)}'), onPage: onPage, onDone: reload);
         return _gap(inside ? f : _box(c, f));
     }
-    return null;
+    final own = accountBlock(context, b, tap: _tap, onPage: onPage, web: web, inside: inside);
+    return own == null ? null : _gap(own);
   }
 
   Widget _card(ColorScheme c, Widget w) => Material(color: c.surface, borderRadius: BorderRadius.circular(14), clipBehavior: Clip.antiAlias, child: w);

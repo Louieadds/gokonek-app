@@ -126,12 +126,12 @@ class _AiPageState extends State<AiPage> {
                         const SizedBox(height: 30),
                         Center(child: CircleAvatar(radius: 38, backgroundColor: const Color(0xFF7C3AED).withValues(alpha: .15), child: const Icon(Icons.smart_toy_outlined, size: 42, color: Color(0xFF7C3AED)))),
                         const SizedBox(height: 16),
-                        Text('Hi${'${_me['name'] ?? ''}'.isEmpty ? '' : ' ${_me['name']}'}! Ano ang maitutulong ko?', textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+                        Text('Hi${'${_me['name'] ?? ''}'.isEmpty ? '' : ' ${_me['name']}'}! How can I help you?', textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 18),
                         Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4, children: [
-                          for (final (i, l, s) in const [(Icons.question_answer_outlined, 'Magtanong kahit ano', ''), (Icons.handyman_outlined, 'Hanap ng services', 'Hanap ng services: '), (Icons.person_search_outlined, 'Hanap ng tao', 'Hanap ng tao: '), (Icons.flag_outlined, 'Hanap ng pages', 'Hanap ng pages: '), (Icons.article_outlined, 'Hanap ng posts', 'Hanap ng posts: ')])
+                          for (final (i, l, s) in const [(Icons.question_answer_outlined, 'Ask anything', ''), (Icons.handyman_outlined, 'Find services', 'Find services: '), (Icons.person_search_outlined, 'Find people', 'Find people: '), (Icons.flag_outlined, 'Find pages', 'Find pages: '), (Icons.article_outlined, 'Find posts', 'Find posts: ')])
                             ActionChip(avatar: Icon(i, size: 18), label: Text(l), onPressed: () { _t.text = s; _t.selection = TextSelection.collapsed(offset: s.length); _focus.requestFocus(); }),
-                          ActionChip(avatar: const Icon(Icons.image_outlined, size: 18), label: const Text('Gumawa ng image'), onPressed: () => Native.push(const AiImagePage())),
+                          ActionChip(avatar: const Icon(Icons.image_outlined, size: 18), label: const Text('Create an image'), onPressed: () => Native.push(const AiImagePage())),
                         ]),
                       ])
                     : ListView.builder(controller: _scroll, padding: const EdgeInsets.fromLTRB(12, 14, 12, 14), itemCount: _l.length + (_busy ? 1 : 0), itemBuilder: (_, i) => i == _l.length ? const Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4)))) : _bubble(c, _l[i])),

@@ -1,0 +1,75 @@
+// Made-up account pages, for the automatic tests and the mobile view.
+import 'package:gokonek_app/native/api.dart';
+
+const _site = 'https://gokonek.com';
+
+/// The pages behind Menu > My account, as gkapp/account.php sends them.
+Json? accountSample(String path) {
+  final p = path.split('?').first, q = Uri.parse(path).queryParameters;
+  Json row(String t, String s, String i, String c, String u, [Json more = const {}]) => {'title': t, 'sub': s, 'icon': i, 'color': c, 'url': u.isEmpty ? '' : '$_site$u', ...more};
+  Json ok(String t, List b) => {'ok': true, 'title': t, 'blocks': b};
+  Json form(String title, List fields, [String save = 'Save Changes']) => {'t': 'card', 'v': [{'t': 'p', 'v': title}, {'t': 'form', 'v': {'kind': 'site', 'url': '$_site/sample', 'files': false, 'title': '', 'fields': fields, 'buttons': [{'n': '', 'v': '', 'label': save}]}}]};
+  switch (p) {
+    case '/settings':
+      if (q['form'] == '1') return ok('Settings › Account Settings', [form('Account Settings', [{'n': 'email', 'type': 'email', 'label': 'Email Address', 'v': 'you@example.com'}, {'n': 'phone', 'type': 'tel', 'label': 'Phone Number', 'v': '0917 000 0000'}, {'n': 'username', 'type': 'text', 'label': 'Username', 'v': 'you'}])]);
+      return ok('Settings › Account Settings', [{'t': 'links', 'v': [for (final (n, u) in const [('Basic', 'profile'), ('Work', 'profile/work'), ('Location', 'profile/location'), ('Education', 'profile/education'), ('Social Links', 'profile/social'), ('Design', 'profile/design'), ('Password', 'security/password'), ('Manage Sessions', 'security/sessions'), ('Two-Factor Authentication', 'security/two-factor'), ('Notifications', 'notifications'), ('Verification', 'verification'), ('Privacy', 'privacy'), ('Blocking', 'blocking'), ('Linked Accounts', 'linked'), ('Membership', 'membership'), ('Settings', 'monetization'), ('Coupons', 'monetization/coupons'), ('Payments', 'monetization/payments'), ('Earnings', 'monetization/earnings'), ('Bank Transfers', 'bank'), ('Your Addresses', 'addresses'), ('Your Information', 'information'), ('Storage Management', 'storage'), ('Delete Account', 'delete')]) {'v': n, 'url': '$_site/settings/$u'}, {'v': 'AI auto-reply', 'url': '$_site/content/plugins/gk-ai-reply/seller.php'}, {'v': 'Badges & Verification', 'url': '$_site/you/badges'}]}]);
+    case '/settings/profile':
+      return ok('Settings › Edit Profile', [{'t': 'p', 'v': 'Back To Settings'}, form('Basic', [{'n': 'firstname', 'type': 'text', 'label': 'First Name', 'v': 'Sample'}, {'n': 'lastname', 'type': 'text', 'label': 'Last Name', 'v': 'Member'}, {'n': 'gender', 'type': 'pick', 'label': 'I am', 'v': '2', 'opts': [['1', 'Male'], ['2', 'Female']]}, {'n': 'rel', 'type': 'pick', 'label': 'Relationship Status', 'v': 'single', 'opts': [['single', 'Single'], ['married', 'Married']]}, {'n': 'about', 'type': 'long', 'label': 'About Me', 'v': 'Laptop repair and coffee.'}])]);
+    case '/settings/membership':
+      return ok('Membership', [
+        {'t': 'plan', 'v': 'Silver', 'price': '₱499.00 per 120 days', 'from': 'Dec 9, 2026', 'end': 'Apr 8, 2027', 'left': '103 days left', 'pct': 86},
+        {'t': 'h', 'l': 2, 'v': 'What you can boost'}, {'t': 'meters', 'v': [for (final (i, x) in const [('Boosted Posts', 'newspaper'), ('Boosted Pages', 'flag'), ('Boosted Groups', 'users'), ('Boosted Events', 'calendar')].indexed) {'v': x.$1, 'icon': x.$2, 'used': i == 0 ? 1 : 0, 'of': 2, 'url': '$_site/boosted/posts'}]},
+        {'t': 'rows', 'v': [row('See or change my plan', 'Compare Silver, Gold and Platinum', 'crown', '#B45309', '/packages')]},
+        {'t': 'h', 'l': 2, 'v': 'History'}, {'t': 'rows', 'v': [row('Silver', '₱499.00 · Dec 9, 2026', 'receipt', '', '')]},
+        {'t': 'btn', 'v': 'End my membership', 'main': false, 'red': true, 'post': '$_site/includes/ajax/users/settings.php?edit=unsubscribe_package', 'body': {}, 'ask': 'End your membership? You lose what comes with it.', 'reload': true},
+      ]);
+    case '/packages':
+      return ok('Plans', [{'t': 'hero', 'icon': 'crown', 'color': '#B45309', 'v': 'Choose your plan', 'sub': 'Paid with your GoKonek Wallet. You can change it any time.'}, {'t': 'plans', 'v': [for (final x in const [('Silver', '₱499.00'), ('Gold', '₱899.00')]) {'v': x.$1, 'price': x.$2, 'per': 'for 120 days', 'image': '', 'yes': ['Featured member', 'Boost up to 2 Posts', 'Boost up to 2 Pages', 'Boost up to 2 Groups', 'Boost up to 2 Events', 'All Permissions', 'Create Pages', 'Create Groups'], 'no': ['Free Points'], 'btn': 'Upgrade Now'}]}]);
+    case '/statistics':
+      final tab = q['tab'] ?? 'studio';
+      return ok('Creator Studio', [
+        {'t': 'chips', 'v': [for (final x in const [('Overview', 'studio'), ('Profile', 'profile'), ('Posts', 'posts'), ('Audience', 'audience'), ('Earnings', 'earnings')]) {'v': x.$1, 'url': '$_site/statistics?tab=${x.$2}', 'on': tab == x.$2}]},
+        {'t': 'chips', 'small': true, 'v': [for (final n in const [7, 30, 90]) {'v': '$n days', 'url': '$_site/statistics?tab=$tab&days=$n', 'on': '$n' == (q['days'] ?? '30')}]},
+        if (tab == 'studio') ...[
+          {'t': 'hero', 'icon': 'chart-line', 'color': '#7C3AED', 'v': 'Good afternoon, Sample', 'sub': 'See how your posts are doing and who is following you.'},
+          {'t': 'meters', 'v': [{'v': 'Your profile is 67% complete', 'sub': 'Missing: Profile photo, Cover photo', 'used': 67, 'of': 100, 'pct': true, 'icon': 'user', 'url': '$_site/settings/profile'}]},
+        ],
+        {'t': 'stats', 'v': [for (final x in const [('66', 'Posts', 'newspaper'), ('15', 'Photos', 'image'), ('10', 'Followers', 'users'), ('73,973', 'Views', 'eye')]) {'v': x.$1, 'l': x.$2, 'icon': x.$3}]},
+        {'t': 'card', 'v': [{'t': 'h', 'l': 3, 'v': 'Creator Insights'}, {'t': 'stats', 'plain': true, 'v': [{'v': '11:00 – 11:59', 'l': 'Best Time to Post'}, {'v': 'Sunday', 'l': 'Best Day to Post'}]}]},
+        {'t': 'card', 'v': [{'t': 'h', 'l': 3, 'v': 'Post Activity (12 months)'}, {'t': 'chart', 'k': 'bar', 'labels': ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], 'series': [{'n': '', 'v': [0, 2, 1, 4, 3, 6, 5, 8, 4, 9, 12, 20]}]}]},
+        {'t': 'card', 'v': [{'t': 'h', 'l': 3, 'v': 'Engagement Trends · 30 days'}, {'t': 'chart', 'k': 'line', 'labels': [for (var i = 1; i < 11; i++) 'Dec $i'], 'series': [{'n': 'Reactions', 'v': [1, 3, 2, 5, 4, 8, 6, 9, 7, 11]}, {'n': 'Comments', 'v': [0, 1, 1, 2, 1, 3, 2, 2, 4, 3]}]}]},
+        {'t': 'card', 'v': [{'t': 'h', 'l': 3, 'v': 'Content Mix'}, {'t': 'chart', 'k': 'share', 'labels': ['Text', 'Photos', 'Videos'], 'series': [{'n': '', 'v': [30, 24, 12]}]}]},
+        {'t': 'card', 'v': [{'t': 'h', 'l': 3, 'v': 'Top Performing Posts'}, {'t': 'rows', 'v': [row('Grand opening of our second branch', 'Photo · 1,240 Views · 12 Comments', 'image', '', '/posts/101', {'value': '88', 'unit': 'Reactions'}), row('Tips before you buy a used laptop', 'Text · 610 Views', 'newspaper', '', '/posts/102', {'value': '41', 'unit': 'Reactions'})]}]},
+        {'t': 'card', 'v': [{'t': 'h', 'l': 3, 'v': 'Account Health'}, {'t': 'checks', 'v': [{'v': 'Email verified', 'ok': true}, {'v': 'Cover photo', 'ok': false}]}, {'t': 'btn', 'v': 'Complete my profile', 'main': true, 'url': '$_site/settings/profile'}]},
+      ]);
+    case '/support' || '/support/tickets' || '/support/tickets/find':
+      final st = q['status'] ?? '', find = p.endsWith('find');
+      return ok('Support Center', [
+        if (!find) {'t': 'hero', 'icon': 'headset', 'color': '#0369A1', 'v': 'How can we help?', 'sub': 'Send us a ticket. We answer here and you get a notification.', 'btn': {'v': 'New ticket', 'url': '$_site/support/tickets/new'}},
+        if (!find) {'t': 'chips', 'v': [for (final x in const [('All', ''), ('Open', 'opened'), ('In progress', 'in_progress'), ('Solved', 'solved')]) {'v': x.$1, 'url': '$_site/support/tickets${x.$2.isEmpty ? '' : '?status=${x.$2}'}', 'on': st == x.$2}]},
+        {'t': 'find', 'v': 'Search by subject or ticket number', 'url': '$_site/support/tickets/find', 'n': 'query', 'now': q['query'] ?? ''},
+        if (st == 'solved' || find) {'t': 'empty', 'icon': 'ticket', 'v': find ? 'No ticket found' : 'No tickets here', 'sub': 'Tickets you send show here, with our answers.'} else {'t': 'rows', 'v': [row('I cannot add funds with GCash', '#14 · Wallet and Payments · 2 hr ago', 'ticket', '#2563EB', '/support/tickets/14', {'status': 'Opened'}), row('How do I change my name?', '#9 · Account and Login · 3d ago', 'ticket', '#15803D', '/support/tickets/9', {'status': 'Solved'})]},
+        if (!find) ...[{'t': 'h', 'l': 2, 'v': 'Quick help'}, {'t': 'rows', 'v': [row('Get verified', 'Your badge and what we check', 'check-circle', '#2563EB', '/settings/verification'), row('Wallet and payments', 'Add funds, send, withdraw', 'wallet', '#15803D', '/wallet'), row('Write to us', 'For anything that is not on this list', 'envelope', '#B45309', '/contacts')]}],
+      ]);
+    case '/badge-store':
+      final cart = {'post': '$_site/x', 'kind': 'site', 'body': {'action': 'add_to_cart', 'item_id': '15', 'quantity': '1'}, 'reload': true};
+      return ok('Badge Store', [
+        {'t': 'hero', 'icon': 'award', 'color': '#2563EB', 'v': 'Badges for your profile', 'sub': 'Pick one, pay from your wallet, and it shows beside your name.'},
+        {'t': 'cart', 'total': '\$3.00', 'php': '₱189.00', 'url': '$_site/badge-store/checkout', 'v': [{'title': 'Night Owl', 'sub': 'Permanent', 'price': '\$3.00', 'q': null, 'cut': cart}]},
+        {'t': 'badges', 'v': [
+          {'title': 'GoKonek Supporter', 'emoji': '💙', 'icon': '', 'color': '#dbeafe', 'pill': 'Permanent', 'price': '\$3.00', 'php': '₱189.00', 'note': 'Shows on your profile', 'btn': {'v': 'Add to cart', ...cart}, 'state': ''},
+          {'title': 'Night Owl', 'emoji': '🦉', 'icon': '', 'color': '#ede9fe', 'pill': 'Permanent', 'price': '\$3.00', 'php': '₱189.00', 'note': 'Shows on your profile', 'btn': null, 'state': 'In cart'},
+        ]},
+      ]);
+    case '/wallet':
+      return ok('Wallet', [
+        {'t': 'wallet', 'v': '₱1,250.00', 'btns': [{'v': 'Send', 'icon': 'send', 'url': '$_site/wallet/send'}, {'v': 'Add funds', 'icon': 'plus', 'url': '$_site/wallet/add'}, {'v': 'Withdraw', 'icon': 'bank', 'url': '$_site/wallet/payments'}]},
+        {'t': 'h', 'l': 2, 'v': 'Transactions'}, {'t': 'rows', 'v': [row('Ad payment', 'Sent · Dec 20, 2026', 'arrow-up', '#B91C1C', '', {'value': '-₱150.00', 'good': false}), row('Add funds', 'Received · Dec 18, 2026', 'arrow-down', '#15803D', '', {'value': '+₱1,400.00', 'good': true})]},
+      ]);
+    case '/contacts':
+      return ok('Contact Us', [{'t': 'card', 'v': [{'t': 'form', 'v': {'kind': 'site', 'url': '$_site/sample', 'files': false, 'title': '', 'fields': [{'n': 'name', 'type': 'text', 'label': 'Name', 'v': ''}, {'n': 'email', 'type': 'email', 'label': 'Email', 'v': ''}, {'n': 'subject', 'type': 'text', 'label': 'Subject', 'v': ''}, {'n': 'message', 'type': 'long', 'label': 'Message', 'v': ''}], 'buttons': [{'n': '', 'v': '', 'label': 'Send'}]}}]}]);
+    case '/static/privacy':
+      return ok('Privacy', [{'t': 'card', 'v': [{'t': 'h', 'l': 2, 'v': 'What we keep'}, {'t': 'p', 'v': 'Sample text of the policy.'}]}]);
+  }
+  return null;
+}

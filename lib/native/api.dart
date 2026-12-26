@@ -139,7 +139,7 @@ class GkApi {
   /// Any page of the site as plain blocks (gkapp/page.php), or one of its pop-up forms.
   static Future<Json> page({String? path, String? modal}) async {
     if (sample != null) return sample!('page', {'path': path ?? '', 'modal': modal ?? ''});
-    final u = Uri.parse('${AppConfig.site}/gkapp/page.php').replace(queryParameters: {'v': '3', if (path != null) 'path': path, if (modal != null) 'modal': modal});
+    final u = Uri.parse('${AppConfig.site}/gkapp/page.php').replace(queryParameters: {'v': '4', if (path != null) 'path': path, if (modal != null) 'modal': modal});
     final j = _decode(await _send(http.Request('GET', u), seconds: 35));
     if (j is! Json) throw const GkError('No connection. Please try again.');
     if (j['ok'] != true && j.containsKey('signed_in')) Native.off();

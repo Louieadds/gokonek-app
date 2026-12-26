@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'package:gokonek_app/config.dart';
+import 'package:gokonek_app/native/account.dart';
 import 'package:gokonek_app/native/ads.dart';
 import 'package:gokonek_app/native/ai_image.dart';
 import 'package:gokonek_app/native/menu.dart';
@@ -51,6 +52,7 @@ import 'package:gokonek_app/native/match.dart';
 import 'package:gokonek_app/native/plan.dart';
 import 'package:gokonek_app/native/rooms.dart';
 
+import 'sample_account.dart';
 import 'sample_courses.dart';
 import 'sample_rooms.dart';
 import 'sample_wallet.dart';
@@ -152,6 +154,14 @@ Future<Json> sample(String a, Map<String, String> q) async {
       {'t': 'kv', 'v': [['Year', '2021'], [long, long]]}, {'t': 'ul', 'v': [{'v': long, 'url': ''}]}, {'t': 'links', 'v': [{'v': 'One', 'url': 'https://gokonek.com/x'}]},
       {'t': 'table', 'v': [{'c': ['ID', 'Amount'], 'head': true, 'url': ''}, {'c': ['1', long], 'head': false, 'url': 'https://gokonek.com/x'}]}, {'t': 'list', 'v': items}, {'t': 'list', 'v': [items.first]},
       {'t': 'video', 'v': 'x', 'thumb': ''}, {'t': 'form', 'v': form}, {'t': 'form', 'v': {...form, 'kind': 'get'}},
+      {'t': 'hero', 'icon': 'crown', 'color': '#B45309', 'v': long, 'sub': long, 'btn': {'v': long, 'url': 'https://gokonek.com/x'}}, {'t': 'empty', 'icon': 'ticket', 'v': long, 'sub': long}, {'t': 'none', 'v': long},
+      {'t': 'plan', 'v': long, 'price': long, 'from': 'Dec 9, 2026', 'end': 'Apr 8, 2027', 'left': long, 'pct': 80}, {'t': 'plans', 'v': [{'v': long, 'price': '₱12,499.00', 'per': 'for 120 days', 'yes': [for (var i = 0; i < 9; i++) long], 'no': [long], 'btn': 'x'}]},
+      {'t': 'meters', 'v': [{'v': long, 'sub': long, 'used': 120000, 'of': 200000, 'icon': 'flag', 'url': ''}]}, {'t': 'stats', 'v': [{'v': '73,973,000,000', 'l': long, 'icon': 'eye'}, {'v': '1', 'l': 'x'}]},
+      for (final k in ['bar', 'line', 'share']) {'t': 'chart', 'k': k, 'labels': [long, 'b', 'c'], 'series': [{'n': 'One', 'v': [1200000, 0, 3.5]}, {'n': 'Two', 'v': [1, 2, 3]}]}, {'t': 'checks', 'v': [{'v': long, 'ok': true}, {'v': long, 'ok': false}]},
+      {'t': 'rows', 'v': [{'title': long, 'sub': long, 'icon': 'ticket', 'status': 'In progress', 'url': 'https://gokonek.com/x'}, {'title': long, 'value': '-₱1,250,000.00', 'unit': 'Reactions', 'image': 'x', 'round': true, 'good': false}]},
+      {'t': 'wallet', 'v': '₱1,000,045,000.44', 'btns': [for (var i = 0; i < 5; i++) {'v': long, 'icon': 'send', 'url': ''}]}, {'t': 'chips', 'v': [{'v': long, 'url': 'https://gokonek.com/x', 'on': true}, {'v': 'Two', 'url': 'https://gokonek.com/y'}]}, {'t': 'find', 'v': long, 'url': 'https://gokonek.com/x', 'n': 'query'},
+      {'t': 'badges', 'v': [{'title': long, 'emoji': '💙', 'color': '#dbeafe', 'pill': long, 'price': '\$3.00', 'php': '₱189.00', 'note': long, 'btn': {'v': 'Add to cart', 'url': ''}}, {'title': 'x', 'icon': 'award', 'price': '\$3.00', 'state': 'In cart'}]},
+      {'t': 'cart', 'total': '\$3.00', 'php': '₱189.00', 'url': 'x', 'v': [{'title': long, 'sub': long, 'price': '\$3.00', 'q': 2, 'less': {}, 'plus': {}, 'cut': {}}]},
     ];
     return {'ok': true, 'title': 'Page › $long', 'blocks': [...all, {'t': 'card', 'v': all}, {'t': 'note', 'v': all}, {'t': 'more', 'title': long, 'v': all}]};
   }
@@ -318,6 +328,52 @@ void main() {
     expect(find.text('File'), findsOneWidget);
     expect(t.takeException(), isNull);
     Native.outside = (_) {};
+    Native.open = (_) {};
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Chat: hold a picture to download it', (t) async {
+    small(t);
+    GkApi.sample = (a, q) async => a == 'chat' ? {...await sample(a, q), 'messages': [message(1, {'text': 'With a picture', 'image': 'https://gokonek.com/x.jpg'}), message(2)]} : sample(a, q);
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const ChatPage(chat: 1, to: 9, name: 'Ana')));
+    await settle(t);
+    await t.longPress(find.text('Message 2')); await settle(t);
+    expect(find.text('Download picture'), findsNothing);
+    await t.tapAt(const Offset(20, 20)); await settle(t);
+    await t.longPress(find.text('With a picture')); await settle(t);
+    await t.ensureVisible(find.text('Download picture')); await t.tap(find.text('Download picture')); await settle(t);
+    expect(find.text('Saved to your gallery'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('My account: every page opens, settings can be searched, tabs open in place', (t) async {
+    small(t);
+    final opened = <String>[];
+    GkApi.sample = (a, q) async => a == 'page' ? accountSample(q['path']!) ?? await sample(a, q) : sample(a, q);
+    Native.open = opened.add;
+    Future<void> open(Widget w) async { await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: w)); await settle(t); }
+    await open(const SettingsPage());
+    expect(find.text('Name and basic info'), findsOneWidget);
+    expect(find.text('More'), findsNothing); // the website's pages all have a plain name
+    await t.enterText(find.byType(TextField), 'password'); await settle(t);
+    expect(find.text('Name and basic info'), findsNothing);
+    await t.tap(find.text('Password')); await settle(t);
+    expect(opened, ['https://gokonek.com/settings/security/password']);
+    for (final p in ['/settings?form=1', '/settings/profile', '/settings/membership', '/packages', '/statistics', '/support', '/badge-store', '/wallet', '/contacts', '/static/privacy']) {
+      await open(SitePage(p));
+      expect(t.takeException(), isNull, reason: p);
+      expect(find.textContaining('Back To Settings'), findsNothing);
+      for (var i = 0; i < 8; i++) { await t.drag(find.byType(ListView).first, const Offset(0, -500), warnIfMissed: false); await t.pump(const Duration(milliseconds: 200)); }
+      expect(t.takeException(), isNull, reason: p);
+    }
+    await open(const SitePage('/support'));
+    expect(find.text('I cannot add funds with GCash'), findsOneWidget);
+    await t.tap(find.text('Solved').first); await settle(t);
+    expect(find.text('No tickets here'), findsOneWidget);
+    expect(find.text('I cannot add funds with GCash'), findsNothing);
     Native.open = (_) {};
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 6));
@@ -1971,7 +2027,7 @@ void main() {
     'calendar plan': const CalendarPage(), 'budget': const BudgetPage(), 'resume': const ResumePage(), 'portfolio': const ResumePage(at: 1),
     'rooms': const RoomsPage(), 'room': const RoomPage(61), 'channel': const RoomPage(63), 'room info': RoomInfoPage(61, RoomSample((_) => '', (_) => long).room({'do': 'get_chat'})), 'live map': const LiveMapPage(),
     'post': const PostPage(id: 1), 'product': const PostPage(id: 7), 'profile': const ProfilePage(id: 9), 'chat': const ChatPage(chat: 1, to: 9, name: 'Ana'),
-    'site page': const SitePage('/goauto/listing/1'), 'pop-up form': const FormPage(modal: 'modules/add.php?type=group'), 'write a post': const ComposePage(), 'my day': const StoryCompose(), 'sell': const SellPage(), 'import many': const ManyPage(), 'import a listing': const ImportPage(left: 5), 'no imports left': const ImportPage(left: 0),
+    'settings': const SettingsPage(), 'site page': const SitePage('/goauto/listing/1'), 'pop-up form': const FormPage(modal: 'modules/add.php?type=group'), 'write a post': const ComposePage(), 'my day': const StoryCompose(), 'sell': const SellPage(), 'import many': const ManyPage(), 'import a listing': const ImportPage(left: 5), 'no imports left': const ImportPage(left: 0),
     'saved': postsPage('saved'), 'people': const PeoplePage(), 'requests': const PeoplePage(at: 1), 'pages': const SpacesPage('pages'), 'joined': const SpacesPage('groups', at: 1), 'events': const EventsPage(), 'calendar': const EventsPage(at: 1), 'my events': const EventsPage(at: 2), 'event': const EventPage(1), 'going': const EventPage(2), 'tickets': const EventPage(3), 'watch': const BrowsePage('watch'), 'jobs': const JobsPage(), 'companies': const JobsPage(at: 1), 'my applications': const JobsPage(at: 2), 'my job posts': const JobsPage(at: 3), 'job': const JobPage(700), 'job, applied': const JobPage(702), 'job, mine': const JobPage(703), 'apply': const ApplyPage(700), 'post a job': const JobFormPage(), 'edit a job': const JobFormPage(id: 703), 'applicants': const ApplicantsPage(703), 'company': const CompanyPage(1), 'company form': const CompanyFormPage(id: 1), 'job alerts': const JobAlertsPage(), 'blogs': const BrowsePage('blogs'), 'games': const GamesPage(), 'ai': const AiPage(), 'notes': const NotesPage(), 'tasks': const NotesPage(at: 1), 'reminders': const NotesPage(at: 2), 'note': const NotePage(1), 'rich note': const NotePage(2), 'my day hub': MyDayPage(Paged('home')..start()), 'friends': friendsPage(9, long), 'groups': const SpacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'group requests': const GroupRequestsPage('x'), 'group rules': const GroupRulesPage('x'), 'group members': const GroupMembersPage('x'), 'group blocked': const GroupBlockedPage('x'), 'appeals': const GroupAppealsPage(), 'appeal form': const AppealPage({'id': 7, 'title': long}), 'group history': const GroupHistoryPage('x'), 'decline': const Scaffold(body: DeclineSheet(long, [long, long])), 'photos': const PhotosPage(9),
     'my day viewer': StoryPage(days(), 0, plus: plus), 'music': const MusicPage(), 'close friends': const CloseFriendsPage(), 'scheduled': const ScheduledDayPage(), 'archive': const ArchivePage(), 'who': const WhoPage('post', 1), 'pick people': const PickPeople(title: long, button: 'Next'),
     'notifications': const NotifsPage(), 'market': const MarketPage(), 'explore': const ExplorePage(), 'hearts': HeartsPage(Kept.hearts, long), 'module': ModulePage('goauto', modules.first),
