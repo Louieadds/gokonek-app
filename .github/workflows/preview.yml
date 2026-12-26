@@ -27,7 +27,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-color-emoji zip >/dev/null
           pip install --quiet fonttools || pip install --quiet --break-system-packages fonttools
-          mkdir -p lib_tmp fonts && cp tool/preview.dart tool/sample.dart tool/sample_rooms.dart tool/sample_jobs.dart lib/ && rm lib/main.dart
+          mkdir -p lib_tmp fonts && cp tool/preview.dart tool/sample*.dart lib/ && rm lib/main.dart
           ls lib/*.dart
           python3 - <<'PY'
           import re,glob
@@ -40,7 +40,7 @@ jobs:
           t=''.join(open(f,encoding='utf8').read() for f in glob.glob('lib/**/*.dart',recursive=True))
           open('emoji.txt','w').write(''.join(sorted({c for c in t if ord(c)>0x2000})))
           PY
-          keep=$(for f in lib/*.dart; do basename $f; done | grep -vE '^(preview|sample|sample_rooms|sample_jobs|config|store_rules)\.dart$' || true); for f in $keep; do rm lib/$f; done
+          keep=$(for f in lib/*.dart; do basename $f; done | grep -vE '^(preview|sample|sample_[a-z]+|config|store_rules)\.dart$' || true); for f in $keep; do rm lib/$f; done
           M=$(dirname $(which flutter))/cache/artifacts/material_fonts; flutter precache --universal >/dev/null 2>&1 || true
           for n in Regular Medium Bold Black; do cp $M/Roboto-$n.ttf fonts/ || cp $M/roboto-${n,,}.ttf fonts/Roboto-$n.ttf; done
           pyftsubset /usr/share/fonts/truetype/noto/NotoColorEmoji.ttf --text-file=emoji.txt --unicodes=U+200D,U+FE0F --output-file=fonts/Emoji.ttf

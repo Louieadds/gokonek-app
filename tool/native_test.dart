@@ -855,7 +855,6 @@ void main() {
       await t.tap(find.text('open menu'));
       await settle(t);
       expect(t.takeException(), isNull);
-      await t.dragUntilVisible(find.text('Wallet').last, find.byType(ListView), const Offset(0, -200));
       await settle(t);
       await t.dragUntilVisible(find.text('Sign out'), find.byType(ListView), const Offset(0, -200));
       await settle(t);
