@@ -1178,7 +1178,7 @@ class _CoursePayPageState extends State<CoursePayPage> with _Asks, _Load {
     asks.clear();
     round++;
     final m = _opts(j!['methods']);
-    ask('amount', 'number', 'Amount', v: '${j!['amount']}', req: true);
+    ask('amount', 'number', 'Amount', v: '${j!['amount']}', req: true, more: const {'live': true});
     ask('method', 'pick', 'Paid with', v: j!['teacher'] == true ? 'cash' : '${m.firstOrNull?.firstOrNull ?? ''}', req: true, opts: m);
     ask('reference', 'text', 'Reference number (optional)', max: 50);
   }
