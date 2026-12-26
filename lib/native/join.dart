@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
-import 'widgets.dart';
 
 /// Joins a group the way the website does: the rules first, then the admin's questions, then the tick to agree.
 /// Answers the new state ('in' or 'asked'), or null when the member changed their mind.

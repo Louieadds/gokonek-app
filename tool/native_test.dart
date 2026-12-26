@@ -568,6 +568,8 @@ void main() {
 
   test('Addresses of live, tickets and check-in open native screens', () {
     for (final p in const ['/live', '/live?group_id=4', '/goevents/my/tickets', '/goevents/ticket/r12', '/goevents/order/K7M2', '/goevents/checkin/5?code=AB12']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$p')), isTrue, reason: p); }
+  });
+
   testWidgets('Joining a group: rules, questions, agree', (t) async {
     small(t);
     final sent = <Map<String, String>>[];

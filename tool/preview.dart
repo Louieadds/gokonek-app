@@ -12,6 +12,7 @@ import 'package:gokonek_app/native/day.dart';
 import 'package:gokonek_app/native/explore.dart';
 import 'package:gokonek_app/native/form.dart';
 import 'package:gokonek_app/native/layer.dart';
+import 'package:gokonek_app/native/live.dart';
 import 'package:gokonek_app/native/look.dart';
 import 'package:gokonek_app/native/talk.dart';
 
@@ -89,6 +90,7 @@ class _ShellState extends State<_Shell> {
     if (s == 'newpost') { Native.push(const ComposePage()); return; }
     if (s == 'sell') { Native.push(const SellPage()); return; }
     if (s == 'menu') { _menu(); return; }
+    if (s == 'watchlive') { Native.push(const LivePage(5)); return; }
     if (s == 'ringing') { RoomSample.ringing = true; Talk.now.check().then((_) => Future.delayed(const Duration(seconds: 1), () => RoomSample.ringing = Talk.now.kind == 'ring')); return; }
     if (s == 'videoroom') { Talk.now.joinRoom(Native.nav.currentContext!, 61, 'Tagaytay Riders', '', true); return; }
     Native.open('${AppConfig.site}$s');
@@ -165,7 +167,7 @@ class _ShellState extends State<_Shell> {
       onPopInvokedWithResult: (did, _) { if (!did) _layer.currentState?.back(); },
       child: Scaffold(
         backgroundColor: c.surface,
-        body: SafeArea(bottom: false, child: Stack(children: [Positioned.fill(child: NativeLayer(key: _layer, visible: true, tab: _tab, onAvailable: (_) {})), const TalkOverlay()])),
+        body: SafeArea(bottom: false, child: Stack(fit: StackFit.expand, children: [Positioned.fill(child: NativeLayer(key: _layer, visible: true, tab: _tab, onAvailable: (_) {})), const TalkOverlay()])),
         bottomNavigationBar: NavigationBar(
           selectedIndex: const [0, 1, 3][_tab],
           height: 64,
