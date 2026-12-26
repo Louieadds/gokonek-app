@@ -201,6 +201,15 @@ class _SpacePageState extends State<SpacePage> {
     if ((i == 0 || i == 3 || i == 6) && mounted) await _d.refresh();
   }
 
+  /// Everything about the group itself. A new address opens as a new page; a deleted group closes this one.
+  Future<void> _settings() async {
+    final was = '${_group['url']}'.split('/').last, to = await Native.push<String>(GroupEditPage(was));
+    if (!mounted) return;
+    if (to == null || to == was) return _d.refresh();
+    Navigator.pop(context);
+    if (to.isNotEmpty) await Native.push(SpacePage('group', to));
+  }
+
   Json get _group => _d.first['space'] as Json;
 
   @override
@@ -215,7 +224,7 @@ class _SpacePageState extends State<SpacePage> {
                 PopupMenuButton<int>(
                   tooltip: 'Manage group',
                   icon: Badge(isLabelVisible: (s['asks'] as int? ?? 0) + (s['waits'] as int? ?? 0) > 0, label: Text('${(s['asks'] as int? ?? 0) + (s['waits'] as int? ?? 0)}'), child: const Icon(Icons.settings_outlined)),
-                  onSelected: (i) => i == 2 ? Native.open('${s['url']}/settings') : _manage(i),
+                  onSelected: (i) => i == 2 ? _settings() : _manage(i),
                   itemBuilder: (_) => [
                     if (s['privacy'] != 'public') PopupMenuItem(value: 0, child: Text((s['asks'] as int? ?? 0) > 0 ? 'Join requests (${s['asks']})' : 'Join requests')),
                     if ((s['waits'] as int? ?? 0) > 0) PopupMenuItem(value: 6, child: Text('Posts to approve (${s['waits']})')),

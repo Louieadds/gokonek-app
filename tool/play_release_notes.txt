@@ -2,5 +2,5 @@ New GoProperty: tap the map pin for the nearest homes, or filter by price, bedro
 My Day: choose 1 hour, 6 hours, 24 hours or 7 days, and reply in one tap.
 Chat: Like button, quick emoji, files up to 5 MB, share location; hold a message to react.
 Faster sign in, Send Money and Add Funds.
-Groups: approve posts in the app; moderators, mute, block, history and appeals.
+Groups: all settings and approving posts in the app; moderators, mute, block and appeals.
 Courses: online lessons with a quiz.

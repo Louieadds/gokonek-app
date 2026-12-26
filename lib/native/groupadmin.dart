@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
 import 'extras.dart';
+import 'form.dart';
 import 'look.dart';
 import 'people.dart';
 import 'profile.dart';
@@ -575,6 +577,219 @@ class _GroupRulesPageState extends State<GroupRulesPage> {
         Text('These always apply and cannot be removed.', style: small),
         for (final (i, r) in _list(g['site']).indexed) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${i + 1}. $r')),
       ]),
+    ]);
+  }
+}
+
+/// All settings of a group: pictures, name, who can join and post, delete. The website checks and saves everything.
+/// Answers the new address of the group when it changed, or '' when the group was deleted.
+class GroupEditPage extends StatefulWidget {
+  final String name;
+  const GroupEditPage(this.name, {super.key});
+  @override
+  State<GroupEditPage> createState() => _GroupEditPageState();
+}
+
+class _GroupEditPageState extends State<GroupEditPage> {
+  static const _privacy = [
+    ('public', Icons.public, 'Public', 'Anyone can see the posts and join right away.'),
+    ('closed', Icons.lock_outline, 'Closed', 'Anyone can find it. People ask to join, and only members see the posts.'),
+    ('secret', Icons.visibility_off_outlined, 'Secret', 'Only members and invited people can find it.'),
+  ];
+  late String _name = widget.name;
+  Json? _g;
+  String _error = '', _was = '';
+  bool _busy = false;
+  final _title = TextEditingController(), _url = TextEditingController(), _about = TextEditingController();
+
+  String get _now => [_title.text.trim(), _url.text.trim(), _about.text.trim(), for (final k in ['privacy', 'category', 'country', 'language', 'chat', 'publish', 'approve']) '${_g?[k]}'].join('\u0000');
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final t in [_title, _url, _about]) { t.dispose(); }
+    super.dispose();
+  }
+
+  Future<Json> _read() async {
+    final g = await GkApi.get('group_edit', {'u': _name});
+    if (g['ok'] != true) throw GkError('${g['error'] ?? 'This group is not available.'}');
+    return g;
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = '');
+    try {
+      final g = await _read();
+      if (!mounted) return;
+      _title.text = '${g['title']}';
+      _url.text = '${g['name']}';
+      _about.text = '${g['about']}';
+      _g = g;
+      _was = _now;
+      setState(() {});
+    } catch (e) {
+      if (mounted) setState(() => _error = e is GkError ? e.message : 'No connection. Please try again.');
+    }
+  }
+
+  /// Changes one picture; what is typed and not saved yet stays.
+  Future<void> _picture(bool cover, bool remove) async {
+    final id = _g!['id'] as int, handle = cover ? 'cover-group' : 'picture-group';
+    XFile? x;
+    if (remove) {
+      if (!await sure(context, cover ? 'Remove the cover photo?' : 'Remove the group picture?', 'Remove', text: 'A picture that fits the category will be used.')) return;
+    } else {
+      x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2048, maxHeight: 2048, imageQuality: 88);
+      if (x == null) return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
+      x == null ? await GkApi.post('/includes/ajax/users/image_delete.php', {'handle': handle, 'id': '$id'}) : await GkApi.upload(x.path, x.name, handle: handle, more: {'id': '$id'});
+      final g = await _read();
+      for (final k in ['avatar', 'cover', 'own_avatar', 'own_cover']) { _g![k] = g[k]; }
+      if (mounted) Native.say(context, x == null ? 'Removed' : 'Changed');
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _save() async {
+    final g = _g!, asks = g['asks'] as int? ?? 0, waits = g['waits'] as int? ?? 0;
+    FocusScope.of(context).unfocus();
+    if (_title.text.trim().length < 3) return Native.say(context, 'The group name needs at least 3 letters.');
+    if (!RegExp(r'^[A-Za-z0-9._]{3,}$').hasMatch(_url.text.trim())) return Native.say(context, 'The web address needs at least 3 letters or numbers, with no spaces.');
+    if (g['privacy'] == 'public' && g['privacy_was'] != 'public' && !await sure(context, 'Make this group public?', 'Make public', text: 'Anyone can see its posts and join right away.${asks == 0 ? '' : asks == 1 ? ' The 1 person waiting to join becomes a member.' : ' The $asks people waiting to join become members.'}')) return;
+    if (!mounted) return;
+    if (g['approve'] != true && waits > 0 && !await sure(context, 'Turn off post approval?', 'Turn off', text: waits == 1 ? 'The post that is waiting will show in the group.' : 'The $waits posts that are waiting will show in the group.')) return;
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
+      final r = await GkApi.post('/includes/ajax/modules/create.php?type=group&do=edit&edit=settings&id=${g['id']}', {
+        'title': _title.text.trim(), 'username': _url.text.trim(), 'description': _about.text.trim(),
+        for (final k in ['privacy', 'category', 'country', 'language']) k: '${g[k]}',
+        if (g['chat'] == true) 'chatbox_enabled': 'on', if (g['publish'] == true) 'group_publish_enabled': 'on', if (g['approve'] == true) 'group_publish_approval_enabled': 'on',
+      });
+      final to = Uri.tryParse('${r['go'] ?? ''}')?.pathSegments ?? const <String>[];
+      _name = to.length > 1 ? to.last : _url.text.trim();
+      _was = _now;
+      if (mounted) { Native.say(context, 'The settings of your group have been saved'); Navigator.pop(context, _name); }
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _delete() async {
+    if (!await sure(context, 'Delete ${_g!['title']}?', 'Delete group', text: 'The group and its list of members will be deleted for everyone. This cannot be undone.') || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await GkApi.post('/includes/ajax/modules/delete.php', {'handle': 'group', 'id': '${_g!['id']}'});
+      if (mounted) { Native.say(context, 'The group was deleted'); Navigator.pop(context, ''); }
+    } catch (e) {
+      if (mounted) { Native.say(context, e); setState(() => _busy = false); }
+    }
+  }
+
+  Future<void> _choose(String key, String title, String list) async {
+    final v = await chooseOne(context, title, [for (final o in _g![list] as List? ?? []) if (o is List && o.length > 1) o], '${_g![key]}');
+    if (v != null && mounted) setState(() => _g![key] = v);
+  }
+
+  String _label(String key, String list) {
+    for (final o in _g![list] as List? ?? []) { if (o is List && o.length > 1 && '${o[0]}' == '${_g![key]}') return '${o[1]}'; }
+    return 'Choose';
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (done, _) async {
+          if (done || _busy) return;
+          if (_g != null && _now != _was && !await sure(context, 'Leave without saving?', 'Leave', text: 'Your changes will be lost.')) return;
+          if (context.mounted) Navigator.pop(context);
+        },
+        child: Scaffold(
+          backgroundColor: pageGrey(context),
+          appBar: AppBar(title: const Text('Group settings')),
+          body: _g == null
+              ? Center(child: _error.isEmpty ? const CircularProgressIndicator() : Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error, textAlign: TextAlign.center), const SizedBox(height: 12), FilledButton(onPressed: _load, child: const Text('Try again'))])))
+              : _form(context, _g!),
+          bottomNavigationBar: _g == null ? null : SafeArea(child: Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.viewInsetsOf(context).bottom), child: FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Please wait…' : 'Save')))),
+        ),
+      );
+
+  Widget _box(BuildContext context, String title, List<Widget> l) => Container(
+        decoration: Look.card(context),
+        clipBehavior: Clip.antiAlias,
+        margin: const EdgeInsets.only(bottom: 10),
+        child: Material(type: MaterialType.transparency, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Padding(padding: const EdgeInsets.fromLTRB(14, 14, 14, 8), child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))), ...l, const SizedBox(height: 6)])),
+      );
+
+  Widget _photo(String title, Widget pic, bool cover, bool own) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+        child: Row(children: [
+          pic,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Wrap(spacing: 4, children: [
+                TextButton(onPressed: _busy ? null : () => _picture(cover, false), child: const Text('Change')),
+                if (own) TextButton(onPressed: _busy ? null : () => _picture(cover, true), child: const Text('Remove')),
+              ]),
+            ]),
+          ),
+        ]),
+      );
+
+  Widget _field(TextEditingController t, String label, {String? help, int lines = 1, int? max}) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
+        child: TextField(controller: t, enabled: !_busy, minLines: lines, maxLines: lines == 1 ? 1 : 8, maxLength: max, textCapitalization: identical(t, _url) ? TextCapitalization.none : TextCapitalization.sentences, autocorrect: !identical(t, _url), decoration: InputDecoration(labelText: label, helperText: help, helperMaxLines: 3, counterText: '')),
+      );
+
+  Widget _form(BuildContext context, Json g) {
+    final c = Theme.of(context).colorScheme;
+    Widget pick(String title, String key, String list) => ListTile(title: Text(title), subtitle: Text(_label(key, list)), trailing: const Icon(Icons.expand_more), onTap: _busy ? null : () => _choose(key, title, list));
+    Widget onOff(String title, String text, String key) => SwitchListTile(title: Text(title), subtitle: Text(text), value: g[key] == true, onChanged: _busy ? null : (v) => setState(() => g[key] = v));
+    return ListView(padding: const EdgeInsets.all(10), children: [
+      _box(context, 'Pictures', [
+        _photo('Group picture', Avatar('${g['avatar']}', 32), false, g['own_avatar'] == true),
+        _photo('Cover photo', ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 96, height: 54, child: '${g['cover']}'.isEmpty ? const DecoratedBox(decoration: BoxDecoration(gradient: Look.fade)) : Pic('${g['cover']}', height: 54))), true, g['own_cover'] == true),
+      ]),
+      _box(context, 'About the group', [
+        _field(_title, 'Group name', max: 100),
+        _field(_about, 'Description', lines: 3),
+        _field(_url, 'Web address', help: 'gokonek.com/groups/${g['name']}. Old links stop working when you change it.'),
+        pick('Category', 'category', 'categories'),
+        pick('Country', 'country', 'countries'),
+        pick('Language', 'language', 'languages'),
+      ]),
+      _box(context, 'Who can see and join', [
+        for (final (k, icon, title, text) in _privacy)
+          ListTile(
+            leading: Icon(icon),
+            title: Text(title),
+            subtitle: Text(text),
+            trailing: Icon(g['privacy'] == k ? Icons.radio_button_checked : Icons.radio_button_off, color: g['privacy'] == k ? c.primary : null),
+            selected: g['privacy'] == k,
+            onTap: _busy ? null : () => setState(() => g['privacy'] = k),
+          ),
+      ]),
+      _box(context, 'Posts and chat', [
+        onOff('Members can post', 'When off, only the admins post.', 'publish'),
+        onOff('Approve posts first', 'Posts of members show after an admin or moderator approves them.', 'approve'),
+        if (g['can_chat'] == true) onOff('Group chat', 'A chat box for the members of this group.', 'chat'),
+      ]),
+      if (g['can_earn'] == true) _box(context, 'Paid group', [ListTile(leading: const Icon(Icons.payments_outlined), title: const Text('Plans and coupons'), subtitle: const Text('Members pay to see the posts.'), trailing: const Icon(Icons.chevron_right), onTap: _busy ? null : () => Native.open('/groups/$_name/settings/monetization'))]),
+      if (g['owner'] == true) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: OutlinedButton.icon(onPressed: _busy ? null : _delete, style: OutlinedButton.styleFrom(foregroundColor: c.error), icon: const Icon(Icons.delete_outline), label: const Text('Delete group'))),
     ]);
   }
 }
