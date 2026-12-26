@@ -1,6 +1,6 @@
 New GoProperty: tap the map pin for the nearest homes, or filter by price, bedrooms, For Sale and For Rent. My listings: publish, edit, mark as sold.
 My Day: choose 1 hour, 6 hours, 24 hours or 7 days, and reply in one tap.
-Reactions: Superlike and more, also on messages (hold one).
-Sign in, Send Money, Add Funds and Free up space are faster.
+Chat: Like button, quick emoji, files up to 5 MB, share location; hold a message to react.
+Faster sign in, Send Money and Add Funds.
 Groups: approve posts in the app; moderators, mute, block, history and appeals.
 Courses: online lessons with a quiz.

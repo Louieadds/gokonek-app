@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:file_selector/file_selector.dart' show XTypeGroup, openFile;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -8,9 +11,11 @@ import '../config.dart';
 import 'api.dart';
 import 'extras.dart';
 import 'look.dart';
+import 'place.dart';
 import 'post.dart';
 import 'profile.dart';
 import 'video.dart';
+import 'wallet.dart' show fileSize;
 import 'widgets.dart';
 
 /// Messages: the list of chats.
@@ -297,16 +302,18 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _send({XFile? picture, String? voice, Json? again}) async {
-    final text = again != null ? '${again['text']}' : picture != null || voice != null ? '' : _text.text.trim();
-    if (text.isEmpty && picture == null && voice == null && again == null) return;
-    final m = again ?? <String, dynamic>{'text': text, 'me': true, 'picture': picture, 'record': voice};
-    if (again == null && picture == null && voice == null) { _text.clear(); _quiet?.cancel(); _told = DateTime(2000); }
+  Future<void> _send({XFile? picture, String? voice, XFile? file, String? say, Json? again}) async {
+    final text = again != null ? '${again['text']}' : say ?? (picture != null || voice != null || file != null ? '' : _text.text.trim());
+    if (text.isEmpty && picture == null && voice == null && file == null && again == null) return;
+    final m = again ?? <String, dynamic>{'text': text, 'me': true, 'picture': picture, 'record': voice, 'doc': file};
+    if (again == null && picture == null && voice == null && file == null && say == null) { _text.clear(); _quiet?.cancel(); _told = DateTime(2000); }
     setState(() { m['failed'] = null; if (again == null) _out.add(m); });
     try {
       final x = m['picture'] as XFile?;
       final photo = x == null ? null : await GkApi.uploadPhoto(x.path, x.name);
-      final r = await GkApi.message(chat: _id, to: widget.to, text: text, photo: photo, voice: m['record'] == null ? null : await GkApi.uploadVoice('${m['record']}'));
+      final d = m['doc'] as XFile?;
+      final doc = d == null ? null : (await GkApi.upload(d.path, d.name, type: 'file', handle: 'chat'), d.name);
+      final r = await GkApi.message(chat: _id, to: widget.to, text: text, file: doc, photo: photo, voice: m['record'] == null ? null : await GkApi.uploadVoice('${m['record']}'));
       _id ??= int.tryParse('${r['conversation_id']}');
       _busy = false;
       await _load();
@@ -314,6 +321,43 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     } catch (e) {
       if (mounted) setState(() => m['failed'] = e is GkError ? e.message : 'Not sent. Tap to try again.');
     }
+  }
+
+  /// PDF, Word, Excel, PowerPoint, text or ZIP, up to 5 MB. The website checks it again.
+  Future<void> _file() async {
+    const kinds = {
+      'pdf': ('application/pdf', 'com.adobe.pdf'), 'doc': ('application/msword', 'com.microsoft.word.doc'), 'docx': ('application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'org.openxmlformats.wordprocessingml.document'),
+      'xls': ('application/vnd.ms-excel', 'com.microsoft.excel.xls'), 'xlsx': ('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'org.openxmlformats.spreadsheetml.sheet'),
+      'ppt': ('application/vnd.ms-powerpoint', 'com.microsoft.powerpoint.ppt'), 'pptx': ('application/vnd.openxmlformats-officedocument.presentationml.presentation', 'org.openxmlformats.presentationml.presentation'),
+      'txt': ('text/plain', 'public.plain-text'), 'csv': ('text/csv', 'public.comma-separated-values-text'), 'zip': ('application/zip', 'public.zip-archive'),
+    };
+    try {
+      final f = await openFile(acceptedTypeGroups: [XTypeGroup(label: 'File', extensions: [...kinds.keys], mimeTypes: [for (final k in kinds.values) k.$1], uniformTypeIdentifiers: [for (final k in kinds.values) k.$2])]);
+      if (f == null || !mounted) return;
+      if (!kinds.containsKey(f.name.split('.').last.toLowerCase())) throw const GkError('Choose a PDF, Word, Excel, PowerPoint, text or ZIP file.');
+      if (!kIsWeb && await File(f.path).length() > 5242880) throw const GkError('The file is too big. The limit is 5 MB.');
+      if (mounted) await _send(file: f);
+    } catch (e) {
+      if (mounted) Native.say(context, e is GkError ? e : 'The file could not be opened.');
+    }
+  }
+
+  Future<void> _place() async {
+    final yes = await showDialog<bool>(context: context, builder: (d) => AlertDialog(title: const Text('Share your location?'), content: const Text('Everyone in this chat will see where you are now.'), actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Share'))]));
+    if (yes != true || !mounted) return;
+    Native.say(context, 'Finding your location…');
+    final p = await whereAmI();
+    if (!mounted) return;
+    if (p == null) return Native.say(context, 'Your location is not available. Turn on location, then try again.');
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    await _send(say: '📍 My location\nhttps://www.google.com/maps?q=${p.$1.toStringAsFixed(6)},${p.$2.toStringAsFixed(6)}');
+  }
+
+  /// One tap: sends the emoji when the box is empty, or adds it to what is being written.
+  void _tapEmoji(String e) {
+    if (_text.text.trim().isEmpty) { _send(say: e); return; }
+    final t = _text.text + e;
+    _text.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
   }
 
   Future<void> _photo(ImageSource from) async {
@@ -374,13 +418,27 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(2, 6, 2, 6),
-              child: Row(children: [
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(
+                  height: 42,
+                  child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 6), children: [
+                    for (final (icon, name, go) in [(Icons.attach_file, 'File', _file), (Icons.location_on_outlined, 'Location', _place)])
+                      Padding(padding: const EdgeInsets.only(right: 6), child: ActionChip(visualDensity: VisualDensity.compact, avatar: Icon(icon, size: 18, color: c.primary), label: Text(name), onPressed: go)),
+                    for (final e in const ['❤️', '😂', '😮', '😍', '😢', '🔥', '👏', '🙏', '🥳'])
+                      Semantics(button: true, label: 'Send $e', excludeSemantics: true, child: InkWell(key: ValueKey('quick $e'), borderRadius: BorderRadius.circular(21), onTap: () => _tapEmoji(e), child: SizedBox(width: 42, child: Center(child: Text(e, style: const TextStyle(fontSize: 23)))))),
+                  ]),
+                ),
+                Row(children: [
                 IconButton(tooltip: 'Camera', visualDensity: VisualDensity.compact, icon: Icon(Icons.photo_camera_outlined, color: c.primary), onPressed: () => _photo(ImageSource.camera)),
                 IconButton(tooltip: 'Send a photo', visualDensity: VisualDensity.compact, icon: Icon(Icons.photo_outlined, color: c.primary), onPressed: () => _photo(ImageSource.gallery)),
                 Expanded(child: TextField(controller: _text, minLines: 1, maxLines: 5, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(isDense: true, hintText: 'Message', filled: true, suffixIcon: IconButton(tooltip: 'Emoji', icon: const Icon(Icons.emoji_emotions_outlined), onPressed: () => pickEmoji(context, _text)), border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none)))),
                 ListenableBuilder(listenable: _text, builder: (_, __) => _text.text.trim().isEmpty
-                    ? IconButton(tooltip: 'Voice message', icon: Icon(Icons.mic, color: c.primary), onPressed: () async { final v = await recordVoice(context); if (v != null && mounted) _send(voice: v); })
+                    ? Row(mainAxisSize: MainAxisSize.min, children: [
+                        IconButton(tooltip: 'Voice message', visualDensity: VisualDensity.compact, icon: Icon(Icons.mic, color: c.primary), onPressed: () async { final v = await recordVoice(context); if (v != null && mounted) _send(voice: v); }),
+                        IconButton(tooltip: 'Like', visualDensity: VisualDensity.compact, icon: Icon(Icons.thumb_up, color: c.primary), onPressed: () => _send(say: '👍')),
+                      ])
                     : IconButton(tooltip: 'Send', icon: Icon(Icons.send, color: c.primary), onPressed: () => _send())),
+                ]),
               ]),
             ),
           ),
@@ -391,7 +449,22 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   Widget _bubble(BuildContext context, Json m, bool group, bool seen) {
     final c = Theme.of(context).colorScheme, me = m['me'] == true, sending = m['id'] == null, failed = m['failed'] as String?;
-    final text = '${m['text'] ?? ''}', product = m['product'] as Map?;
+    final file = m['file'] as Map?, doc = m['doc'] as XFile?, product = m['product'] as Map?;
+    final place = RegExp(r'^📍[^\n]*\s+(https://www\.google\.com/maps\?q=-?[\d.]+,-?[\d.]+)$').firstMatch('${m['text'] ?? ''}'.trim())?.group(1);
+    final text = file != null || place != null ? '' : '${m['text'] ?? ''}';
+    Widget card(IconData icon, String title, String more, VoidCallback? tap) => Material(
+      color: me ? AppConfig.brand.withValues(alpha: sending ? .55 : 1) : c.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: tap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, color: me ? Colors.white : c.primary),
+        const SizedBox(width: 10),
+        Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: me ? Colors.white : c.onSurface)),
+          Text(more, style: TextStyle(fontSize: 12.5, color: me ? Colors.white : c.onSurfaceVariant)),
+        ])),
+      ]))),
+    );
     return Align(
       alignment: me ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
@@ -409,6 +482,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   child: Text(text, style: TextStyle(fontSize: 15.5, height: 1.3, color: me ? Colors.white : c.onSurface)),
                 ),
               ),
+            if (place != null) card(Icons.location_on, me ? 'My location' : 'Shared location', failed != null ? 'Tap to try again' : 'Open in Maps', () => failed != null ? _send(again: m) : Native.open(place)),
+            if (file != null) card(Icons.insert_drive_file_outlined, '${file['name']}', '${fileSize(file['size'] as num? ?? 0)} • Tap to open', () => Native.outside('${file['url']}'))
+            else if (sending && doc != null) card(Icons.insert_drive_file_outlined, doc.name, failed != null ? 'Tap to try again' : 'Sending…', failed != null ? () => _send(again: m) : null),
             if (sending && m['record'] != null) TextButton.icon(onPressed: failed != null ? () => _send(again: m) : null, icon: const Icon(Icons.mic), label: Text(failed != null ? 'Voice message' : 'Sending voice message…')),
             if (sending && m['picture'] != null) GestureDetector(onTap: failed != null ? () => _send(again: m) : null, child: Container(width: 160, height: 90, alignment: Alignment.center, decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(16)), child: failed == null ? const CircularProgressIndicator(strokeWidth: 2.5) : const Icon(Icons.refresh))),
             if ('${m['image'] ?? ''}'.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: m['day'] == true ? 110 : 230, child: PhotoGrid(['${m['image']}']))), // a My Day someone replied to: small, like a thumbnail

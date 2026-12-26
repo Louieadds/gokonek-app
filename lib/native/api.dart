@@ -189,12 +189,13 @@ class GkApi {
   static Future<Json> chatPlus(String action, Map<String, String> body) => post('/content/plugins/gk-chat-plus/ajax.php', {'do': action, ...body}, headers: {'X-GKCP': '1', 'Origin': AppConfig.site});
   static Future<void> connect(String action, int id, {int uid = 0}) => post('/includes/ajax/users/connect.php', {'do': action, 'id': '$id', 'uid': '$uid'});
 
-  static Future<Json> message({int? chat, int? to, String text = '', String? photo, String? voice}) => post('/includes/ajax/chat/post.php', {
+  static Future<Json> message({int? chat, int? to, String text = '', String? photo, String? voice, (String, String)? file}) => post('/includes/ajax/chat/post.php', {
         if (chat != null) 'conversation_id': '$chat',
         if (chat == null) 'recipients': jsonEncode(['$to']),
         'message': text,
         if (photo != null) 'photo': jsonEncode(photo),
         if (voice != null) 'voice_note': jsonEncode(voice),
+        if (file != null) 'gk_file': jsonEncode({'source': file.$1, 'name': file.$2}),
       });
 
   /// Settings > Storage > Free up space: the list of the member's files, or delete some of them.
@@ -525,6 +526,8 @@ class Native {
 
   /// Opens a gokonek.com page (native when there is a screen for it), or another website in the browser.
   static void Function(String url) open = (_) {};
+  /// Opens a file in the phone's browser, which downloads it.
+  static void Function(String url) outside = (_) {};
   /// Opens the page in the web view, even when a native screen exists.
   static void Function(String url) openWeb = (_) {};
   /// The page where a payment is finished (QR Ph, GCash, PayPal...).
