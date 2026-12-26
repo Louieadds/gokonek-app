@@ -2,4 +2,4 @@ New: sign in, sign up, Send Money, Add Funds and Free up space now open right aw
 Tickets: the QR reader works from the first scan, also with a weak signal.
 Courses: online lessons with videos and files. Continue where you stopped.
 Marketplace: Import Many, 500 imports every month.
-Group admins can mute or block members and see the history of what was done.
+Groups: admins can choose moderators, mute or block members and see the history. A removed admin can appeal to GoKonek.
