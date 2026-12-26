@@ -77,7 +77,7 @@ class _SocialCardState extends State<SocialCard> {
                     width: double.infinity,
                     height: 38,
                     child: admin
-                        ? FilledButton.tonal(style: FilledButton.styleFrom(padding: EdgeInsets.zero), onPressed: () => Native.open('${x['url']}'), child: Text(asks > 0 ? '$asks request${asks == 1 ? '' : 's'}' : 'Open'))
+                        ? FilledButton.tonal(style: FilledButton.styleFrom(padding: EdgeInsets.zero), onPressed: () => Native.open('${x['url']}${asks > 0 ? '/settings/requests' : ''}'), child: Text(asks > 0 ? '$asks request${asks == 1 ? '' : 's'}' : 'Open'))
                         : b == null
                             ? OutlinedButton(style: OutlinedButton.styleFrom(padding: EdgeInsets.zero), onPressed: () => Native.open('${x['url']}'), child: Text(s == 'friends' ? 'Friends' : s == 'in' ? (x['kind'] == 'group' ? 'Joined' : 'Liked') : 'View'))
                             : b.$3 == 'none' || b.$3 == '' || b.$3 == 'follow'

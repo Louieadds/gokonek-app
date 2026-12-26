@@ -145,7 +145,7 @@ class GkApi {
   static Future<void> editComment(int id, String text) => post('/includes/ajax/posts/edit.php', {'handle': 'comment', 'id': '$id', 'message': text, 'photo': 'null'});
   static Future<String> uploadVoice(String path) => upload(path, path.split('/').last, type: 'audio', handle: 'voice_notes');
   static Future<Json> chatPlus(String action, Map<String, String> body) => post('/content/plugins/gk-chat-plus/ajax.php', {'do': action, ...body}, headers: {'X-GKCP': '1', 'Origin': AppConfig.site});
-  static Future<void> connect(String action, int id) => post('/includes/ajax/users/connect.php', {'do': action, 'id': '$id', 'uid': '0'});
+  static Future<void> connect(String action, int id, {int uid = 0}) => post('/includes/ajax/users/connect.php', {'do': action, 'id': '$id', 'uid': '$uid'});
 
   static Future<Json> message({int? chat, int? to, String text = '', String? photo, String? voice}) => post('/includes/ajax/chat/post.php', {
         if (chat != null) 'conversation_id': '$chat',
