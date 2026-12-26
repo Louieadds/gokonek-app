@@ -372,6 +372,8 @@ void main() {
     await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: const ProfilePage(id: 9)));
     await settle(t);
     await t.scrollUntilVisible(find.text('Trip'), 100, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.text('Trip'));
+    await settle(t);
     await t.tap(find.text('Trip'));
     await settle(t);
     expect(find.text('Hello highlight'), findsOneWidget);
@@ -386,7 +388,7 @@ void main() {
       if (a != 'profile') return sample(a, q);
       if (q['f'] == 'reel') return {'ok': true, 'more': false, 'posts': [post(20, {'video': {'thumb': '', 'src': '', 'kind': 'reel', 'vid': 1}})]};
       final j = await sample(a, q);
-      return {...j, 'user': {...(j['user'] as Map), 'rel': 'me', 'about': [['work', 'Owner at', long], ['city', 'Lives in', 'Tagaytay City'], ['date', 'Joined', 'October 2026']], 'people': [for (var i = 1; i < 6; i++) {'id': i, 'title': long, 'image': ''}], 'day': {...days(mine: true).first, 'uid': 9}, 'story': plus}};
+      return {...j, 'user': <String, dynamic>{...(j['user'] as Map), 'rel': 'me', 'about': [['work', 'Owner at', long], ['city', 'Lives in', 'Tagaytay City'], ['date', 'Joined', 'October 2026']], 'people': [for (var i = 1; i < 6; i++) {'id': i, 'title': long, 'image': ''}], 'day': {...days(mine: true).first, 'uid': 9}, 'story': plus}};
     };
     await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(true), home: const ProfilePage(id: 9)));
     await settle(t);
