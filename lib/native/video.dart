@@ -24,20 +24,38 @@ void openVideo(BuildContext context, String url) => Navigator.of(context, rootNa
 /// Full screen player: sound on, tap to pause, drag the bar to seek.
 class VideoPage extends StatefulWidget {
   final String url;
-  const VideoPage(this.url, {super.key});
+  /// Where to start, in seconds; where it was when closed; and that it played to the end.
+  final int start;
+  final void Function(int at)? onLeave;
+  final VoidCallback? onEnd;
+  const VideoPage(this.url, {super.key, this.start = 0, this.onLeave, this.onEnd});
   @override
   State<VideoPage> createState() => _VideoPageState();
 }
 
 class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   late final _c = videoOf(widget.url);
-  bool _bad = false;
+  bool _bad = false, _ended = false;
+
+  void _watch() {
+    final v = _c.value;
+    if (_ended || !v.isInitialized || v.duration == Duration.zero || v.position < v.duration - const Duration(milliseconds: 400)) return;
+    _ended = true;
+    widget.onEnd?.call();
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _c.initialize().then((_) { if (mounted) { setState(() {}); _c.play(); } }).catchError((_) { if (mounted) setState(() => _bad = true); });
+    _c.addListener(_watch);
+    _c.initialize().then((_) async {
+      if (!mounted) return;
+      setState(() {});
+      final at = Duration(seconds: widget.start);
+      if (widget.start > 10 && at < _c.value.duration - const Duration(seconds: 15)) await _c.seekTo(at);
+      if (mounted) _c.play();
+    }).catchError((_) { if (mounted) setState(() => _bad = true); });
   }
 
   @override
@@ -46,6 +64,8 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _c.removeListener(_watch);
+    if (_c.value.isInitialized) widget.onLeave?.call(_c.value.position.inSeconds);
     _c.dispose();
     super.dispose();
   }

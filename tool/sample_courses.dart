@@ -17,13 +17,15 @@ class CourseSample {
   Json _pay(String k) => {'key': k, 'label': _payLabels[k], 'can': k == 'due'};
   Json _payment(int id, String status) => {'id': id, 'app': 2, 'no': 'CP-0000$id', 'name': say('Paolo Reyes'), 'avatar': '', 'amount': '₱1,200', 'method': 'GCash', 'ref': '1234567890', 'status': status, 'label': const {'sent': 'To check', 'paid': 'Paid', 'returned': 'Returned'}[status], 'note': status == 'returned' ? say('Hindi dumating') : '', 'date': 'Dec 26, 2026', 'balance': status == 'returned' ? '' : 'With balance: ₱500', 'full': false, 'file': status == 'sent' ? 'https://gokonek.com/x' : '', 'record': status == 'paid' ? 'https://gokonek.com/r' : ''};
   late final List<Json> _payments = [_payment(1, 'sent')];
-  String _cert = 'ready';
-  Json _app(String s, [String note = '']) => {'cert': s == 'finished' ? {'key': 'given', 'label': 'Certificate given', 'code': '7KQ2MXW9PA'} : null, 'id': s == 'confirmed' ? 1 : 3, 'pay': _pay(s == 'confirmed' ? 'due' : s == 'finished' ? 'paid' : 'wait'), 'status': s, 'label': _labels[s], 'note': say(note), 'ago': 7200};
+  String _cert = 'ready', _rule = 'paid';
+  late final List<Json> _less = [_lesson(1, 'Mga gamit', 'video', {'free': true, 'minutes': 12, 'done': true}), _lesson(2, 'Pagbukas ng laptop', 'text'), _lesson(3, 'Checklist', 'file', {'about': 'PDF, 1.2 MB', 'draft': true})];
+  Json _lesson(int no, String title, String kind, [Json more = const {}]) => {'id': no, 'no': no, 'title': say(title), 'kind': kind, 'minutes': 0, 'about': '', 'free': false, 'draft': false, 'locked': false, 'done': false, ...more};
+  Json _app(String s, [String note = '']) => {'done': 1, 'lessons': say('1 of 3 lessons finished'), 'cert': s == 'finished' ? {'key': 'given', 'label': 'Certificate given', 'code': '7KQ2MXW9PA'} : null, 'id': s == 'confirmed' ? 1 : 3, 'pay': _pay(s == 'confirmed' ? 'due' : s == 'finished' ? 'paid' : 'wait'), 'status': s, 'label': _labels[s], 'note': say(note), 'ago': 7200};
   Json _course(int id, String title, String fee, [Json more = const {}]) => {'id': id, 'title': say(title), 'by': say('Sample Training Center'), 'center_id': 1, 'logo': '', 'stars': id == 800 ? 4.5 : 0, 'reviews': id == 800 ? 2 : 0, 'can_review': false, 'reviewed': false, 'image': '', 'fee': fee, 'free': fee == 'Free', 'date': 'Jan 16 - Feb 13, 2027', 'schedule': say('Saturdays, 9am to 4pm'), 'mode': 'Face-to-face', 'place': say('Tagaytay City, Cavite'), 'level': 'Beginner', 'certificate': true, 'sample': false, 'state': '', 'left': 10, 'days': 20, 'ago': 9000, 'mine': false, 'app': null, 'people': 0, 'fresh': 0, 'saved': false, 'url': 'https://gokonek.com/posts/$id', ...more};
   late final List<Json> _all = [
     _course(800, 'Laptop Repair', '₱3,500'),
     _course(801, 'Conversational English', 'Free', {'sample': true, 'left': null, 'days': null, 'date': 'Start anytime', 'mode': 'Online', 'place': ''}),
-    _course(802, 'Cupcake Baking', '₱1,200', {'app': _app('confirmed', 'Magdala ng apron.')}),
+    _course(802, 'Cupcake Baking', '₱1,200', {'lessons': 3, 'titles': [{'id': 1, 'title': say('Mga gamit'), 'free': true, 'video': true}, {'id': 2, 'title': say('Resipe'), 'free': false, 'video': false}], 'app': _app('confirmed', 'Magdala ng apron.')}),
     _course(804, 'Basic Accounting', '₱800', {'app': _app('finished'), 'state': 'Enrollment is over', 'can_review': true}),
     _course(803, 'My Class', '₱500', {'mine': true, 'people': 2, 'fresh': 1, 'pays': true, 'pay_new': 1}),
   ];
@@ -53,6 +55,13 @@ class CourseSample {
         return {'ok': true, 'title': x!['title'], 'stars': 4.5, 'total': l.length, 'can': x['can_review'], 'my': _mine == null ? null : {'id': 9, 'stars': _mine!['stars'], 'text': _mine!['text']}, 'items': l, 'more': false};
       case 'enroll': return {'ok': true, 'title': x!['title'], 'by': x['by'], 'fee': x['fee'], 'free': false, 'name': 'Sample Member', 'phone': '', 'email': 'sample@example.com'};
       case 'form': return {'ok': true, 'web': false, 'now': {'mode': 'inperson', 'fees_currency': '15', if (x != null) ...{'title': x['title'], 'category': '40', 'location': 'Silang', 'fees': '500', 'description': 'Isang araw na klase para sa mga baguhan.'}}, 'cover': '', 'opts': _opts, 'cats': const [['40', 'Information Technology'], ['29', 'Cooking & Baking']], 'centers': [['1', say('Sample Training Center')]], 'currencies': const [['15', '₱ (PHP)']], 'today': '2026-12-26', 'cost': x == null ? '₱100.00' : '', 'balance': short ? '₱20.00' : '₱500.00', 'short': short};
+      case 'lessons':
+        final t = q['id'] == '803', shut = q['id'] == '800', l = [for (final e in _less) if (t || e['draft'] != true) {...e, if (shut) ...{'locked': e['free'] != true, 'done': false}}];
+        return {'ok': true, 'title': x!['title'], 'teacher': t, 'member': !t && !shut, 'open': !shut, 'key': shut ? 'enroll' : '', 'why': shut ? say('Enroll in this course to open the lessons.') : '', 'app': 1, 'can_enroll': shut, 'done': l.where((e) => e['done'] == true).length, 'of': l.length, 'rule': t ? _rule : '', 'rules': [['paid', say('After the course fee is fully paid')], ['confirmed', say('As soon as I confirm the enrollee')]], 'items': q['id'] == '801' ? const [] : l, 'people': [if (t) {'name': say('Paolo Reyes'), 'done': 1, 'of': 3, 'percent': 33, 'last': 'Dec 26, 2026'}], 'export': 'https://gokonek.com/e='};
+      case 'lesson':
+        final l = _less.firstWhere((e) => '${e['id']}' == q['id']);
+        return {'ok': true, ...l, 'post': 802, 'course': say('Cupcake Baking'), 'teacher': l['id'] == 3, 'member': l['id'] != 3, 'text': say('Basahin muna ito.'), 'video': l['id'] == 1 ? {'state': 'ready', 'src': 'https://gokonek.com/v.m3u8', 'thumb': ''} : l['id'] == 3 ? {'state': 'wait', 'src': '', 'thumb': ''} : null, 'at': 40, 'youtube': l['id'] == 2 ? 'dQw4w9WgXcQ' : '', 'file': l['id'] == 2 ? null : {'name': say('Checklist.pdf'), 'about': 'PDF, 1.2 MB', 'url': 'https://gokonek.com/f'}, 'next': l['id'] == 1 ? 2 : 0};
+      case 'lesson_form': return {'ok': true, 'post': 803, 'can_video': true, 'files': const ['pdf', 'docx', 'pptx', 'xlsx'], 'max': 50, 'now': q['id'] == null ? null : {'title': 'Mga gamit', 'text': say('Basahin'), 'video': 'videos/a.m3u8', 'youtube': '', 'file': say('Checklist.pdf'), 'free': true, 'draft': false}};
       case 'cert': return {'ok': true, 'on': q['code'] != 'OLD', 'facts': [['Name', say('Paolo Reyes')], ['Course', say('Cupcake Baking')], ['Certificate no.', 'GK-7KQ2M-XW9PA']], 'center': 1, 'image': q['code'] == 'OLD' ? '' : 'https://gokonek.com/x', 'url': 'https://gokonek.com/courses?verify=7KQ2MXW9PA', 'pdf': 'https://gokonek.com/p'};
       case 'cert_form': return {'ok': true, 'title': say('My Class'), 'who': say('Paolo Reyes'), 'name': 'Paolo Reyes', 'key': _cert, 'label': _cert == 'given' ? 'Certificate given' : 'Certificate not given yet', 'code': '7KQ2MXW9PA', 'image': '', 'pdf': 'https://gokonek.com/p', 'balance': _cert == 'given' ? '' : '₱500'};
       case 'pay':
@@ -79,6 +88,11 @@ class CourseSample {
       case 'center_save': return {'go': 'https://gokonek.com/courses?center=1'};
       case 'alert_save': if ((q['query'] ?? '') == 'baking') return {'message': 'You already have this alert'}; _alerts.insert(0, {'id': 2, 'text': q['query']}); return {'template': ''};
       case 'alert_delete': _alerts.removeWhere((x) => '${x['id']}' == q['id']); return {'template': ''};
+      case 'lesson_mark': final l = _less.firstWhere((e) => '${e['id']}' == q['id']); if (q['done'] != null) l['done'] = q['done'] == '1'; return {'ok': true, 'done': _less.where((e) => e['done'] == true).length, 'of': 2};
+      case 'lesson_save': _less.add(_lesson(4, q['title']!, 'text')); return {'ok': true, 'id': 4, 'go': 'https://gokonek.com/courses?lessons=803&lesson=4'};
+      case 'lesson_delete': _less.removeWhere((e) => '${e['id']}' == q['id']); return {'ok': true};
+      case 'lesson_move': _less.insert(0, _less.removeAt(1)); return {'ok': true};
+      case 'lessons_rule': _rule = q['rule']!; return {'ok': true, 'message': 'Saved.'};
       case 'cert_give': _cert = 'given'; return {'ok': true, 'template': ''};
       case 'cert_cancel': _cert = 'cancelled'; return {'ok': true, 'template': ''};
       case 'cert_all': return {'ok': true, 'n': 1};

@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +17,7 @@ import 'look.dart';
 import 'people.dart';
 import 'place.dart';
 import 'post.dart';
+import 'video.dart';
 import 'widgets.dart';
 
 const _navy = Color(0xFF1E3A8A), _green = Color(0xFF15803D), _grey = Color(0xFF64748B);
@@ -136,6 +141,36 @@ class _CertLine extends StatelessWidget {
   }
 }
 
+String _lessonsText(int n) => '$n online lesson${n == 1 ? '' : 's'}';
+
+/// How many lessons the member finished, and the button to go on.
+class _LessonLine extends StatelessWidget {
+  final Json x, a;
+  final VoidCallback changed;
+  const _LessonLine(this.x, this.a, this.changed);
+  @override
+  Widget build(BuildContext context) {
+    final n = _n(x['lessons']), done = _n(a['done']);
+    if (n == 0 || (a['status'] != 'confirmed' && a['status'] != 'finished')) return const SizedBox.shrink();
+    return Padding(padding: const EdgeInsets.only(top: 10), child: Row(children: [
+      Expanded(child: _Bar(done, n)),
+      const SizedBox(width: 12),
+      FilledButton(onPressed: () => Native.push(LessonsPage(x['id'] as int)).then((_) => changed()), child: Text(done == 0 ? 'Start' : done < n ? 'Continue' : 'Lessons')),
+    ]));
+  }
+}
+
+class _Bar extends StatelessWidget {
+  final int done, of;
+  const _Bar(this.done, this.of);
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: of == 0 ? 0 : (done / of).clamp(0, 1).toDouble(), minHeight: 8, color: Look.on(context, _green), backgroundColor: Theme.of(context).colorScheme.outlineVariant)),
+        const SizedBox(height: 5),
+        Text('$done of $of lessons finished', style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      ]);
+}
+
 /// What the member sees of their own enrollment.
 class _MyStep extends StatelessWidget {
   final Json a;
@@ -194,12 +229,14 @@ class _CourseCard extends StatelessWidget {
             if (state.isNotEmpty) _Tag(state, _grey, full: true),
             if (x['sample'] == true) const _Tag('Sample', Color(0xFFB45309)),
             if (x['certificate'] == true) const _Tag('With certificate', _green),
+            if (_n(x['lessons']) > 0) _Tag(_lessonsText(_n(x['lessons'])), _navy),
             for (final k in const ['mode', 'level']) if ('${x[k]}'.isNotEmpty) _Tag('${x[k]}', _navy),
           ]),
           if (app != null) ...[
             const Divider(height: 22),
             if (enrolled) ...[
               _MyStep(app),
+              _LessonLine(x, app, changed),
               _PayLine(app, changed),
               _CertLine(app, changed),
               if (x['can_review'] == true) Padding(padding: const EdgeInsets.only(top: 10), child: SizedBox(width: double.infinity, child: FilledButton.tonalIcon(onPressed: () => Native.push(ReviewsPage(x['id'] as int)).then((_) => changed()), icon: const Icon(Icons.star_outline, size: 20), label: Text(x['reviewed'] == true ? 'My review' : 'Leave a review')))),
@@ -212,6 +249,7 @@ class _CourseCard extends StatelessWidget {
               icon: const Icon(Icons.groups_outlined, size: 20),
               label: FittedBox(fit: BoxFit.scaleDown, child: Text(_n(x['people']) == 0 ? 'No enrollees yet' : '${count(_n(x['people']))} enrollee${_n(x['people']) == 1 ? '' : 's'}${_n(x['fresh']) > 0 ? ' · ${_n(x['fresh'])} new' : ''}')),
             )),
+            SizedBox(width: double.infinity, child: TextButton.icon(onPressed: () => Native.push(LessonsPage(x['id'] as int)).then((_) => changed()), icon: const Icon(Icons.play_circle_outline, size: 19), label: Text(_n(x['lessons']) == 0 ? 'Add online lessons' : 'Lessons (${x['lessons']})'))),
             if (x['pays'] == true) SizedBox(width: double.infinity, child: TextButton.icon(onPressed: () => Native.push(CoursePaymentsPage(x['id'] as int)).then((_) => changed()), icon: const Icon(Icons.receipt_long_outlined, size: 19), label: Text(_n(x['pay_new']) > 0 ? 'Payments (${x['pay_new']} to check)' : 'Payments'))),
           ] else if (!enrolled) Padding(padding: const EdgeInsets.only(top: 9), child: Text(_foot, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.onSurfaceVariant))),
         ]),
@@ -429,6 +467,7 @@ class _CoursePageState extends State<CoursePage> with _Load {
   Future<Json> read() => _get('course', {'id': '${widget.id}'});
   Json get _x => _map(j?['course']);
   void _reviews() => Native.push(ReviewsPage(widget.id)).then((_) { if (mounted) load(); });
+  void _lessons() => Native.push(LessonsPage(widget.id)).then((_) { if (mounted) load(); });
 
   Future<void> _do(String a, [String? said]) async {
     if (_busy) return;
@@ -493,17 +532,24 @@ class _CoursePageState extends State<CoursePage> with _Load {
           Wrap(spacing: 6, runSpacing: 6, children: [
             state.isEmpty ? const _Tag('Open for enrollment', _green, full: true) : _Tag(state, _grey, full: true),
             if (x['certificate'] == true) const _Tag('With certificate', _green),
+            if (_n(x['lessons']) > 0) _Tag(_lessonsText(_n(x['lessons'])), _navy),
             _Tag('Posted ${ago(x['ago'])}', _navy),
           ]),
         ]),
         if (x['sample'] == true) _box(context, [Text('This is a sample that shows how a course looks. It is not a real class, so you cannot enroll.', style: TextStyle(fontSize: 13.5, height: 1.4, color: Look.on(context, const Color(0xFF92400E))))], pad: const EdgeInsets.all(13)),
-        if (app != null) _box(context, [_title('Your enrollment'), _MyStep(app), _PayLine(app, () { if (mounted) load(); }), _CertLine(app, () { if (mounted) load(); }), if (x['can_review'] == true) Padding(padding: const EdgeInsets.only(top: 12), child: SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _reviews, icon: const Icon(Icons.star_outline, size: 20), label: Text(x['reviewed'] == true ? 'My review' : 'Leave a review'))))]),
+        if (app != null) _box(context, [_title('Your enrollment'), _MyStep(app), _LessonLine(x, app, () { if (mounted) load(); }), _PayLine(app, () { if (mounted) load(); }), _CertLine(app, () { if (mounted) load(); }), if (x['can_review'] == true) Padding(padding: const EdgeInsets.only(top: 12), child: SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _reviews, icon: const Icon(Icons.star_outline, size: 20), label: Text(x['reviewed'] == true ? 'My review' : 'Leave a review'))))]),
         _box(context, [
           _title('Details'),
           for (final f in _opts(x['facts'])) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 4, child: Text('${f[0]}', style: TextStyle(color: c.onSurfaceVariant))), Expanded(flex: 6, child: Text('${f[1]}', style: const TextStyle(fontWeight: FontWeight.w600)))])),
         ]),
         for (final (k, t) in const [('text', 'About the course'), ('learn', 'What you will learn'), ('needs', 'What to bring or know first')])
           if ('${x[k]}'.isNotEmpty) _box(context, [_title(t), SelectableText('${x[k]}', style: const TextStyle(fontSize: 15, height: 1.5))]),
+        if (_n(x['lessons']) > 0 || mine) _box(context, [
+          Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: _title(_n(x['lessons']) == 0 ? 'Online lessons' : 'Online lessons (${x['lessons']})')),
+          if (_n(x['lessons']) == 0) const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 4), child: Text('Add videos, files or text. Enrollees open them at their own time.', style: TextStyle(fontSize: 13.5, height: 1.4))),
+          for (final l in _maps(x['titles'])) ListTile(dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 16), leading: Icon(l['free'] == true || mine || app != null ? (l['video'] == true ? Icons.play_circle_outline : Icons.menu_book_outlined) : Icons.lock_outline, size: 21), title: Text('${l['title']}', style: const TextStyle(fontSize: 14.5)), subtitle: l['free'] == true && app == null && !mine ? const Text('Free to open') : null, onTap: l['free'] == true ? () => Native.push(LessonPage(_n(l['id']))) : _lessons),
+          Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 6), child: SizedBox(width: double.infinity, child: OutlinedButton(onPressed: _lessons, child: Text(mine ? (_n(x['lessons']) == 0 ? 'Add online lessons' : 'Manage lessons') : 'See the lessons')))),
+        ], pad: const EdgeInsets.symmetric(vertical: 6)),
         _box(context, [
           ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14), leading: const Icon(Icons.star_outline), title: Text(_n(x['reviews']) == 0 ? 'No reviews yet' : 'Reviews (${x['reviews']})'), subtitle: _n(x['reviews']) == 0 ? const Text('Members who finish the course can leave one.') : Align(alignment: Alignment.centerLeft, child: _Stars(x['stars'] as num, n: _n(x['reviews']))), trailing: const Icon(Icons.chevron_right), onTap: _reviews),
           ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14), leading: Avatar('${who['avatar']}', 20), title: NameLine(who), subtitle: const Text('Posted this course'), trailing: const Icon(Icons.chevron_right), onTap: () => openPerson(who)),
@@ -766,6 +812,7 @@ class _EnrolleesPageState extends State<EnrolleesPage> {
       const SizedBox(height: 8),
       if ('${x['phone']}'.isNotEmpty) _info(context, Icons.phone_outlined, '${x['phone']}', onTap: () => Native.open('tel:${'${x['phone']}'.replaceAll(RegExp(r'[^0-9+]'), '')}')),
       if ('${x['email']}'.isNotEmpty) _info(context, Icons.mail_outline, '${x['email']}', onTap: () => Native.open('mailto:${Uri.encodeComponent('${x['email']}').replaceAll('%40', '@')}')),
+      if ('${a['lessons'] ?? ''}'.isNotEmpty) _info(context, Icons.play_circle_outline, '${a['lessons']}'),
       if ('${a['note']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Your message: ${a['note']}', style: grey)),
       _PayLine(a, () { if (mounted) _data.refresh(); }, teacher: true),
       _CertLine(a, () { if (mounted) _data.refresh(); }, teacher: true),
@@ -1425,6 +1472,265 @@ class _CertFormPageState extends State<CertFormPage> with _Asks, _Load {
           ListTile(leading: const Icon(Icons.cancel_outlined), title: const Text('Cancel certificate'), onTap: sending ? null : _cancel),
         ], pad: const EdgeInsets.symmetric(vertical: 4)),
       ]),
+    );
+  }
+}
+
+/// The online lessons of one course, in order. The teacher adds and arranges them here, and sees who finished.
+class LessonsPage extends StatefulWidget {
+  final int id;
+  const LessonsPage(this.id, {super.key});
+  @override
+  State<LessonsPage> createState() => _LessonsPageState();
+}
+
+class _LessonsPageState extends State<LessonsPage> with _Load {
+  bool _busy = false;
+  @override
+  Future<Json> read() => _get('lessons', {'id': '${widget.id}'});
+  void _to(Widget w) => Native.push(w).then((_) { if (mounted) load(); });
+  void _add() => _to(LessonFormPage(post: widget.id));
+
+  Future<void> _do(String act, Map<String, String> body, [String? said]) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try { await _send(act, body); await load(); if (mounted && said != null) Native.say(context, said); } catch (e) { if (mounted) Native.say(context, e); }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _rule() async {
+    final v = await chooseOne(context, 'When can enrollees open the lessons?', _opts(j!['rules']), '${j!['rule']}');
+    if (v != null && mounted) _do('lessons_rule', {'post_id': '${widget.id}', 'rule': v}, 'Saved');
+  }
+
+  Widget _row(BuildContext context, Json l, int i, int n, bool teacher) {
+    final c = Theme.of(context).colorScheme, locked = l['locked'] == true, done = l['done'] == true;
+    final kind = switch (l['kind']) { 'video' => _n(l['minutes']) > 0 ? 'Video, ${l['minutes']} min' : 'Video', 'file' => '${l['about']}', _ => 'Reading' };
+    return ListTile(
+      contentPadding: const EdgeInsets.only(left: 14, right: 6),
+      leading: CircleAvatar(radius: 17, backgroundColor: done ? Look.on(context, _green) : c.surfaceContainerHighest, child: done ? Icon(Icons.check, size: 19, color: c.surface, semanticLabel: 'Finished') : locked ? Icon(Icons.lock_outline, size: 17, color: c.onSurfaceVariant, semanticLabel: 'Locked') : Text('${l['no']}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.onSurface))),
+      title: Text('${l['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: locked ? c.onSurfaceVariant : null)),
+      subtitle: Text([kind, if (l['draft'] == true) 'Draft', if (l['free'] == true && (teacher || j!['open'] != true)) teacher ? 'Open to everyone' : 'Free to open'].join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
+      trailing: !teacher ? (locked ? null : const Icon(Icons.chevron_right)) : PopupMenuButton<String>(tooltip: 'Change lesson', enabled: !_busy, onSelected: (v) async {
+        final id = {'id': '${l['id']}'};
+        if (v == 'edit') _to(LessonFormPage(id: _n(l['id'])));
+        if (v == 'up' || v == 'down') _do('lesson_move', {...id, 'up': v == 'up' ? '1' : ''});
+        if (v == 'delete' && await sure(context, 'Delete this lesson?', 'Delete', text: 'Its video and file are deleted too. This cannot be undone.')) _do('lesson_delete', id, 'Deleted');
+      }, itemBuilder: (_) => [const PopupMenuItem(value: 'edit', child: Text('Edit')), if (i > 0) const PopupMenuItem(value: 'up', child: Text('Move up')), if (i < n - 1) const PopupMenuItem(value: 'down', child: Text('Move down')), const PopupMenuItem(value: 'delete', child: Text('Delete'))]),
+      onTap: () => locked ? Native.say(context, '${j!['why']}') : _to(LessonPage(_n(l['id']))),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final x = j ?? {}, l = _maps(x['items']), teacher = x['teacher'] == true, people = _maps(x['people']), rule = _opts(x['rules']).where((r) => '${r[0]}' == x['rule']).firstOrNull;
+    return Scaffold(
+      backgroundColor: pageGrey(context),
+      appBar: AppBar(title: const Text('Lessons'), actions: [if (people.isNotEmpty) PopupMenuButton<String>(tooltip: 'Download progress', icon: const Icon(Icons.download_outlined), onSelected: (k) => Native.openWeb('${x['export']}$k'), itemBuilder: (_) => const [PopupMenuItem(value: 'pdf', child: Text('PDF')), PopupMenuItem(value: 'docx', child: Text('Word')), PopupMenuItem(value: 'xlsx', child: Text('Excel'))])]),
+      floatingActionButton: teacher && l.isNotEmpty ? FloatingActionButton.extended(onPressed: _add, icon: const Icon(Icons.add), label: const Text('Add a lesson')) : null,
+      body: j == null ? wait() : RefreshIndicator(onRefresh: load, child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: EdgeInsets.only(bottom: teacher ? 90 : 24), children: [
+        _box(context, [
+          Text('${x['title']}', style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w800)),
+          if (x['member'] == true && _n(x['of']) > 0) Padding(padding: const EdgeInsets.only(top: 12), child: _Bar(_n(x['done']), _n(x['of']))),
+          if (x['open'] != true && l.isNotEmpty) ...[
+            Padding(padding: const EdgeInsets.only(top: 10), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(Icons.lock_outline, size: 19, color: Look.on(context, _gold)), const SizedBox(width: 8), Expanded(child: Text('${x['why']}', style: const TextStyle(fontSize: 14, height: 1.45)))])),
+            if (x['key'] == 'pay') Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton(onPressed: () => _to(CoursePayPage(_n(x['app']))), child: const Text('Payment'))),
+            if (x['can_enroll'] == true) Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton(onPressed: () => _to(EnrollPage(widget.id)), child: const Text('Enroll'))),
+          ],
+        ]),
+        if (l.isEmpty) Nothing(icon: Icons.play_circle_outline, title: 'No lessons yet', text: teacher ? 'Add videos, files or text. Enrollees open them at their own time, and you see who finished.' : 'The teacher has not added lessons yet.', button: teacher ? 'Add a lesson' : null, onTap: teacher ? _add : null)
+        else _box(context, [for (final (i, e) in l.indexed) _row(context, e, i, l.length, teacher)], pad: const EdgeInsets.symmetric(vertical: 6)),
+        if (rule != null && l.isNotEmpty) _box(context, [ListTile(leading: const Icon(Icons.lock_open_outlined), title: const Text('When can enrollees open the lessons?', style: TextStyle(fontSize: 14.5)), subtitle: Text('${rule[1]}'), trailing: const Icon(Icons.chevron_right), onTap: _busy ? null : _rule)], pad: const EdgeInsets.symmetric(vertical: 4)),
+        if (people.isNotEmpty) _box(context, [
+          _title('Progress of the enrollees'),
+          for (final p in people) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [Expanded(child: Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))), if ('${p['last']}'.isNotEmpty) Text('${p['last']}', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant))]),
+            const SizedBox(height: 6),
+            _Bar(_n(p['done']), _n(p['of'])),
+          ])),
+        ]),
+      ])),
+    );
+  }
+}
+
+/// One lesson: the video, the words, the file, and the button to finish it.
+class LessonPage extends StatefulWidget {
+  final int id;
+  const LessonPage(this.id, {super.key});
+  @override
+  State<LessonPage> createState() => _LessonPageState();
+}
+
+class _LessonPageState extends State<LessonPage> with _Load {
+  bool _busy = false;
+  @override
+  Future<Json> read() => _get('lesson', {'id': '${widget.id}'});
+  void _go(int id) => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => LessonPage(id)));
+
+  Future<void> _mark(bool done, {bool next = false}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final r = await _send('lesson_mark', {'id': '${widget.id}', 'done': done ? '1' : '0'}), all = done && _n(r['of']) > 0 && _n(r['done']) >= _n(r['of']);
+      if (!mounted) return;
+      if (all) Native.say(context, 'You finished all the lessons. The teacher was told.');
+      if (next && done && !all && _n(j!['next']) > 0) return _go(_n(j!['next']));
+      setState(() => j!['done'] = done);
+    } catch (e) { if (mounted) Native.say(context, e); }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  void _play(Json v) {
+    final member = j!['member'] == true;
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => VideoPage('${v['src']}', start: _n(j!['at']),
+      onLeave: (at) { j!['at'] = at; if (member) _send('lesson_mark', {'id': '${widget.id}', 'at': '$at'}).ignore(); },
+      onEnd: () { if (member && j!['done'] != true) _mark(true); },
+    )));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final x = j ?? {}, v = _map(x['video']), f = _map(x['file']), done = x['done'] == true, next = _n(x['next']), member = x['member'] == true, tube = '${x['youtube'] ?? ''}';
+    return Scaffold(
+      backgroundColor: pageGrey(context),
+      appBar: AppBar(title: Text(j == null ? 'Lesson' : 'Lesson ${x['no']}'), actions: [if (x['teacher'] == true) IconButton(tooltip: 'Edit lesson', icon: const Icon(Icons.edit_outlined), onPressed: () => Native.push(LessonFormPage(id: widget.id)).then((_) { if (mounted) load(); }))]),
+      bottomNavigationBar: j == null || (!member && next == 0) ? null : SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 10), child: SizedBox(height: 48, child: Row(children: [
+        if (member) Expanded(child: done
+            ? OutlinedButton.icon(onPressed: _busy ? null : () => _mark(false), icon: const Icon(Icons.check, size: 20), label: const Text('Finished'))
+            : FilledButton(onPressed: _busy ? null : () => _mark(true, next: true), child: _busy ? _busyRing(20) : FittedBox(fit: BoxFit.scaleDown, child: Text(next > 0 ? 'Finish and go to the next' : 'Mark as finished')))),
+        if (member && done && next > 0) const SizedBox(width: 10),
+        if (next > 0 && (done || !member)) Expanded(child: FilledButton(onPressed: () => _go(next), child: const Text('Next lesson'))),
+      ])))),
+      body: j == null ? wait() : RefreshIndicator(onRefresh: load, child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.only(bottom: 24), children: [
+        if (v['state'] == 'ready') Semantics(label: 'Play the video', button: true, child: ColoredBox(color: Colors.black, child: VideoThumb(v, onTap: () => _play(v))))
+        else if (v.isNotEmpty) _box(context, [_info(context, v['state'] == 'wait' ? Icons.hourglass_bottom : Icons.error_outline, v['state'] == 'wait' ? 'The video is being prepared. Please come back in a few minutes.' : 'This video cannot be played.', lines: 4)]),
+        if (tube.isNotEmpty) Semantics(label: 'Watch on YouTube', button: true, child: ColoredBox(color: Colors.black, child: VideoThumb({'thumb': 'https://i.ytimg.com/vi/$tube/hqdefault.jpg'}, onTap: () => Native.open('https://www.youtube.com/watch?v=$tube')))),
+        _box(context, [
+          Text('${x['course']}', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 4),
+          Text('${x['title']}', style: const TextStyle(fontSize: 19, height: 1.3, fontWeight: FontWeight.w800)),
+          if ('${x['text']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: SelectableText('${x['text']}', style: const TextStyle(fontSize: 15.5, height: 1.6))),
+        ]),
+        if (f.isNotEmpty) _box(context, [ListTile(leading: Icon(Icons.description_outlined, color: Look.on(context, const Color(0xFFB91C1C))), title: Text('${f['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)), subtitle: Text('${f['about']}'), trailing: const Icon(Icons.download_outlined), onTap: () => Native.openWeb('${f['url']}'))], pad: const EdgeInsets.symmetric(vertical: 4)),
+      ])),
+    );
+  }
+}
+
+/// The teacher adds a lesson, or changes one.
+class LessonFormPage extends StatefulWidget {
+  final int? id, post;
+  const LessonFormPage({super.key, this.id, this.post});
+  @override
+  State<LessonFormPage> createState() => _LessonFormPageState();
+}
+
+class _LessonFormPageState extends State<LessonFormPage> with _Asks, _Load {
+  String _video = '', _was = '', _file = '';
+  XFile? _doc;
+  double? _sent;
+  bool _stop = false, _noFile = false;
+
+  @override
+  Future<Json> read() => _get('lesson_form', {if (widget.id != null) 'id': '${widget.id}', if (widget.post != null) 'post': '${widget.post}'});
+  @override
+  void got() {
+    final now = _map(j!['now']);
+    _video = _was = '${now['video'] ?? ''}';
+    _file = '${now['file'] ?? ''}';
+    ask('title', 'text', 'Title', v: '${now['title'] ?? ''}', req: true, max: 150);
+    ask('youtube', 'text', j!['can_video'] == true ? 'Or a YouTube link' : 'YouTube link', v: '${now['youtube'] ?? ''}', max: 200, help: 'A YouTube video can also be seen on YouTube.');
+    ask('text', 'long', 'Text', v: '${now['text'] ?? ''}', max: 20000, hint: 'Notes, steps or homework');
+    ask('free', 'yes', 'Anyone can open this lesson, even without enrolling', v: now['free'] == true);
+    ask('draft', 'yes', 'Draft. Only I can see it for now', v: now['draft'] == true);
+  }
+
+  @override
+  void dispose() { _stop = true; super.dispose(); }
+
+  Future<void> _pickVideo() async {
+    final x = await ImagePicker().pickVideo(source: ImageSource.gallery);
+    if (x == null || !mounted) return;
+    setState(() { _sent = 0; _stop = false; });
+    try {
+      final s = await GkApi.sendVideo(x.path, x.name, stop: () => _stop, onProgress: (p) { if (mounted) setState(() => _sent = p); });
+      if (mounted) setState(() => _video = s);
+    } catch (e) {
+      if (mounted && !(e is GkError && e.code == 'stop')) Native.say(context, e);
+    }
+    if (mounted) setState(() => _sent = null);
+  }
+
+  Future<void> _pickFile() async {
+    final ext = [for (final e in (j!['files'] as List? ?? [])) '$e'];
+    const mime = {'pdf': 'application/pdf', 'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+    const uti = {'pdf': 'com.adobe.pdf', 'docx': 'org.openxmlformats.wordprocessingml.document', 'pptx': 'org.openxmlformats.presentationml.presentation', 'xlsx': 'org.openxmlformats.spreadsheetml.sheet'};
+    try {
+      final f = await openFile(acceptedTypeGroups: [XTypeGroup(label: 'Lesson file', extensions: ext, mimeTypes: [for (final e in ext) if (mime[e] != null) mime[e]!], uniformTypeIdentifiers: [for (final e in ext) if (uti[e] != null) uti[e]!])]);
+      if (f == null || !mounted) return;
+      if (!ext.contains(f.name.split('.').last.toLowerCase())) throw const GkError('Choose a PDF, Word, PowerPoint or Excel file');
+      if (!kIsWeb && await File(f.path).length() > _n(j!['max']) * 1048576) throw GkError('The file is too big. The limit is ${j!['max']} MB.');
+      if (mounted) setState(() { _doc = f; _noFile = false; });
+    } catch (e) {
+      if (mounted) Native.say(context, e is GkError ? e : 'The file could not be opened.');
+    }
+  }
+
+  void _go() {
+    final tube = val('youtube');
+    if (_sent != null) return Native.say(context, 'Please wait until the video is sent');
+    if (!check({
+      'title': val('title').length < 2 ? 'Enter the title of the lesson' : null,
+      'youtube': tube.isNotEmpty && _video.isNotEmpty ? 'Use an uploaded video or a YouTube link, not both' : null,
+      'text': val('text').isEmpty && tube.isEmpty && _video.isEmpty && _doc == null && (_file.isEmpty || _noFile) ? 'Add a video, a file or some text' : null,
+    })) return;
+    submit(() async {
+      final body = {if (widget.id != null) 'id': '${widget.id}', 'post_id': '${j!['post']}', 'video': _video, for (final n in const ['title', 'youtube', 'text']) n: val(n), for (final n in const ['free', 'draft']) if (asks[n]!['v'] == true) n: '1', if (_noFile) 'remove_file': '1'};
+      _doc == null ? await _send('lesson_save', body) : await GkApi.postFile('/includes/ajax/posts/course.php?do=lesson_save', body, 'file', _doc!.path, _doc!.name);
+      if (!mounted) return;
+      Native.say(context, _video.isNotEmpty && _video != _was ? 'Saved. The video will be ready in a few minutes.' : 'Saved');
+      Navigator.of(context).pop(true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final grey = TextStyle(fontSize: 13, height: 1.4, color: Theme.of(context).colorScheme.onSurfaceVariant), has = _file.isNotEmpty && !_noFile;
+    return PopScope(
+      canPop: _sent == null,
+      onPopInvokedWithResult: (did, _) async {
+        if (did || !await sure(context, 'Stop sending the video?', 'Stop', text: 'The lesson is not saved yet.') || !context.mounted) return;
+        setState(() { _stop = true; _sent = null; });
+        WidgetsBinding.instance.addPostFrameCallback((_) { if (context.mounted) Navigator.of(context).pop(); });
+      },
+      child: Scaffold(
+        backgroundColor: pageGrey(context),
+        appBar: AppBar(title: Text(widget.id == null ? 'Add a lesson' : 'Edit lesson')),
+        bottomNavigationBar: j == null ? null : save('Save', _go),
+        body: j == null ? wait() : ListView(padding: const EdgeInsets.only(bottom: 20), children: [
+          _box(context, [q('title')]),
+          _box(context, [
+            _title('Video'),
+            if (_sent != null) ...[
+              Text('Sending the video, ${(_sent! * 100).floor()}%', style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: _sent, minHeight: 8)),
+              Row(children: [Expanded(child: Text('Keep this page open.', style: grey)), TextButton(onPressed: () => setState(() => _stop = true), child: Text(_stop ? 'Stopping' : 'Stop'))]),
+            ] else if (_video.isNotEmpty) Row(children: [Icon(Icons.check_circle, color: Look.on(context, _green)), const SizedBox(width: 10), Expanded(child: Text(_video == _was ? 'This lesson has a video' : 'The video was sent')), TextButton(onPressed: () => setState(() => _video = ''), child: const Text('Remove'))])
+            else if (j!['can_video'] == true) SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: sending ? null : _pickVideo, icon: const Icon(Icons.video_library_outlined, size: 20), label: const Text('Choose a video'))),
+            if (_sent == null && _video.isEmpty) ...[const SizedBox(height: 14), q('youtube')],
+          ]),
+          _box(context, [
+            _title('File to read or download'),
+            if (_doc != null || has) Row(children: [const Icon(Icons.description_outlined), const SizedBox(width: 10), Expanded(child: Text(_doc?.name ?? _file, maxLines: 2, overflow: TextOverflow.ellipsis)), TextButton(onPressed: sending ? null : () => setState(() { _doc == null ? _noFile = true : _doc = null; }), child: const Text('Remove'))]),
+            SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: sending ? null : _pickFile, icon: const Icon(Icons.attach_file, size: 20), label: Text(_doc != null || has ? 'Change file' : 'Choose a file'))),
+            const SizedBox(height: 6),
+            Text('PDF, Word, PowerPoint or Excel, up to ${j!['max']} MB', style: grey),
+          ]),
+          _box(context, [q('text'), q('free'), q('draft')]),
+        ]),
+      ),
     );
   }
 }

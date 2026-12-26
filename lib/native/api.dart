@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart' show CookieManager, WebUri;
@@ -199,6 +200,100 @@ class GkApi {
     final f = (last as Map)['file'], s = f is Map ? f['source'] : f;
     if (s is! String || s.isEmpty) throw const GkError('The file could not be sent.');
     return s;
+  }
+
+  static const _bunny = 'video.bunnycdn.com';
+
+  /// Sends a video straight to the video service in parts that can go on after a lost signal, and answers its address on the site.
+  /// The site prepares it for playing after that. [stop] is asked between parts.
+  static Future<String> sendVideo(String path, String name, {ValueChanged<double>? onProgress, bool Function()? stop}) async {
+    if (sample != null) { onProgress?.call(1); return 'videos/sample.m3u8'; }
+    final file = File(path), size = await file.length(), rnd = Random.secure();
+    if (size == 0) throw const GkError('This file is empty.');
+    Future<Json> ask(String action, Map<String, String> body, {bool again = false}) async {
+      final r = await _send(http.Request('POST', Uri.parse('${AppConfig.site}/includes/ajax/data/direct-upload.php'))..bodyFields = {'action': action, 'secret': await _uploadKey(again), ...body}, seconds: 60);
+      if (r.statusCode == 403 && !again) return ask(action, body, again: true);
+      final j = _decode(r);
+      if (j is! Map || r.statusCode >= 400 || j['error'] is String && '${j['error']}'.isNotEmpty) throw GkError(j is Map && j['error'] is String ? _clean('${j['error']}') : 'The video could not be sent. Please try again.');
+      return Map<String, dynamic>.from(j);
+    }
+
+    final info = await ask('start', {'request_id': [for (var i = 0; i < 16; i++) rnd.nextInt(256).toRadixString(16).padLeft(2, '0')].join(), 'type': 'video', 'name': name, 'size': '$size'});
+    final id = '${info['id']}';
+    try {
+      if (info['protocol'] != 'tus') throw const GkError('Please upload this video on the website for now.');
+      await sendParts(file, name, info, ask, onProgress: onProgress, stop: stop);
+      onProgress?.call(1);
+      for (var i = 0; ; i++) {
+        try { await ask('finish', {'id': id}); break; } catch (_) { if (i >= 4) rethrow; await Future<void>.delayed(Duration(seconds: 2 + 2 * i)); }
+      }
+      return '${info['source']}';
+    } catch (_) {
+      ask('cancel', {'id': id}).ignore();
+      rethrow;
+    }
+  }
+
+  /// The parts of a video, to the address in [info]. [ask] talks to gokonek.com.
+  static Future<void> sendParts(File file, String name, Json info, Future<Json> Function(String action, Map<String, String> body) ask, {ValueChanged<double>? onProgress, bool Function()? stop, http.Client? client, int pause = 2}) async {
+    final size = await file.length(), id = '${info['id']}';
+    // only the keys of the video service go there, never the member's cookies
+    Future<http.StreamedResponse> tus(String verb, Uri u, Map<String, String> more, [int from = 0, int to = 0]) {
+      if (u.scheme != 'https' || u.host != _bunny || !u.path.startsWith('/tusupload')) throw const GkError('The video could not be sent. Please try again.');
+      final r = http.StreamedRequest(verb, u)..followRedirects = false;
+      (info['headers'] as Map? ?? {}).forEach((k, v) => r.headers['$k'] = '$v');
+      r.headers.addAll({'Tus-Resumable': '1.0.0', ...more});
+      r.contentLength = to - from;
+      var sent = from;
+      if (to > from) {
+        r.sink.addStream(file.openRead(from, to).map((b) { sent += b.length; onProgress?.call(sent / size); return b; })).then((_) => r.sink.close(), onError: (_) => r.sink.close()).ignore();
+      } else {
+        r.sink.close();
+      }
+      return (client ?? _client).send(r).timeout(const Duration(minutes: 5));
+    }
+
+    final part = (info['chunk_bytes'] as num?)?.toInt() ?? 8388608;
+    Uri? to;
+    var at = 0, tries = 0, asked = true;
+    while (at < size) {
+      if (stop?.call() == true) throw const GkError('Stopped', 'stop');
+      try {
+        if (to == null) {
+          final r = await tus('POST', Uri.https(_bunny, '/tusupload'), {'Upload-Length': '$size', 'Upload-Metadata': 'filetype ${base64Encode(utf8.encode('video/mp4'))},title ${base64Encode(utf8.encode(name))}'});
+          await r.stream.drain<void>();
+          if (r.statusCode != 201 || r.headers['location'] == null) throw GkError('', '${r.statusCode}');
+          final u = Uri.https(_bunny, '/tusupload').resolve(r.headers['location']!);
+          await ask('tus_location', {'id': id, 'location': '$u'});
+          to = u;
+        }
+        final r = asked ? await tus('PATCH', to, {'Content-Type': 'application/offset+octet-stream', 'Upload-Offset': '$at'}, at, min(at + part, size)) : await tus('HEAD', to, const {});
+        await r.stream.drain<void>();
+        final got = int.tryParse(r.headers['upload-offset'] ?? '');
+        if (!const [200, 204, 409].contains(r.statusCode) || got == null || got < 0 || got > size) throw GkError('', '${r.statusCode}');
+        if (got > at) tries = 0;
+        if (asked && got <= at && ++tries > 6) throw const GkError('The video could not be sent. Please try again.', 'end');
+        at = got;
+        asked = true;
+      } catch (e) {
+        if (e is GkError && (e.code == 'end' || e.message.isNotEmpty)) rethrow;
+        if (++tries > 6) throw const GkError('The connection was lost. Please try again.');
+        await Future<void>.delayed(Duration(seconds: pause * tries));
+        if (e is GkError && const ['401', '403'].contains(e.code)) info = {...info, ...await ask('renew', {'id': id})};
+        asked = false; // first ask how much arrived
+      }
+    }
+  }
+
+  /// Answers and one file for a page of the site that takes them together.
+  static Future<Json> postFile(String path, Map<String, String> body, String field, String file, String name, {ValueChanged<double>? onProgress}) async {
+    if (sample != null) return sample!('post', {'path': path, ...body, field: name});
+    final f = File(file), size = await f.length();
+    var sent = 0;
+    final r = http.MultipartRequest('POST', Uri.parse('${AppConfig.site}$path'))
+      ..fields.addAll(body)
+      ..files.add(http.MultipartFile(field, f.openRead().map((b) { sent += b.length; onProgress?.call(sent / size); return b; }), size, filename: name));
+    return _answer(await _send(r, seconds: 600));
   }
 
   /// One photo for a posting form of a module, sent the moment it is chosen. Answers {id: ...}.
