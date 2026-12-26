@@ -42,7 +42,8 @@ if len(l)>=abs(i) and l: print(*l[i])
 P
 }
 tap() { local p; p=$(at "$@"); if [ -n "$p" ]; then adb shell input tap $p; sleep 2; else log "not found: $*"; fi; }
-for i in $(seq 1 12); do sleep 7; dump > seen.txt; grep -q 'Welcome to GoKonek' seen.txt && break; done
+adb shell am force-stop com.google.android.apps.nexuslauncher
+for i in $(seq 1 16); do sleep 7; dump > seen.txt; if grep -q "isn't responding" seen.txt; then tap 'Close app'; continue; fi; grep -q 'Welcome to GoKonek' seen.txt && break; done
 sleep 3; shot app-1-signin; log "first screen: $(cat seen.txt)"
 tap EDIT -2; adb shell input text gkdemo_nobody_$RANDOM; sleep 2; dump >/dev/null
 tap EDIT -1; adb shell input text wrong-demo; sleep 2; dump >/dev/null
