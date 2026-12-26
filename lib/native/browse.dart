@@ -11,13 +11,12 @@ import 'widgets.dart';
 const _kinds = <String, (String, String, Color, IconData, String, String, String)>{
   'watch': ('Watch', 'Explore the latest videos', Color(0xFFB91C1C), Icons.ondemand_video_outlined, 'No videos yet', '', ''),
   'blogs': ('Blogs', 'Explore the latest blogs', Color(0xFF6B4F2A), Icons.article_outlined, 'No blogs yet', 'Write a blog', 'web:/blogs/new'),
-  'jobs': ('Jobs', 'Discover new jobs offers', Color(0xFF0F766E), Icons.work_outline, 'No jobs yet', 'Post a job', 'posts/job.php?do=create'),
   'courses': ('Courses', 'Discover new courses', Color(0xFF7C3AED), Icons.school_outlined, 'No courses yet', 'Post a course', 'posts/course.php?do=create'),
   'offers': ('Offers', 'Discover new offers', Color(0xFFB45309), Icons.local_offer_outlined, 'No offers yet', 'Post an offer', 'posts/offer.php?do=create'),
   'funding': ('Funding', 'Discover new funding requests', Color(0xFF15803D), Icons.volunteer_activism_outlined, 'No funding requests yet', 'Raise funding', 'posts/funding.php?do=create'),
 };
 
-/// Watch, Blogs, Jobs, Courses, Offers and Funding.
+/// Watch, Blogs, Courses, Offers and Funding.
 class BrowsePage extends StatefulWidget {
   final String kind;
   const BrowsePage(this.kind, {super.key});
@@ -88,14 +87,13 @@ class _BrowsePageState extends State<BrowsePage> {
                   child: InkWell(
                     onTap: () => Native.open('${x['url']}'),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      if (widget.kind != 'jobs' && '${x['image']}'.isNotEmpty) Pic('${x['image']}', height: 170),
+                      if ('${x['image']}'.isNotEmpty) Pic('${x['image']}', height: 170),
                       Padding(
                         padding: const EdgeInsets.all(12),
                         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          if (widget.kind == 'jobs') ...[ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 62, height: 62, child: '${x['image']}'.isEmpty ? ColoredBox(color: color.withValues(alpha: .12), child: Icon(icon, color: Look.on(context, color))) : Pic('${x['image']}', height: 62, parts: 5))), const SizedBox(width: 12)],
                           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text('${x['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w700)),
-                            if ('${x['sub']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text('${x['sub']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: widget.kind == 'jobs' || widget.kind == 'courses' ? Look.priceOn(context) : c.onSurfaceVariant, fontSize: 13.5, fontWeight: FontWeight.w500))),
+                            if ('${x['sub']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text('${x['sub']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: widget.kind == 'courses' ? Look.priceOn(context) : c.onSurfaceVariant, fontSize: 13.5, fontWeight: FontWeight.w500))),
                             const SizedBox(height: 6),
                             Row(children: [Avatar('${x['avatar']}', 10), const SizedBox(width: 6), Expanded(child: Text('${x['by']} · ${ago(x['ago'])}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.onSurfaceVariant)))]),
                           ])),

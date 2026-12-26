@@ -13,6 +13,7 @@ import 'package:gokonek_app/native/ai.dart';
 import 'package:gokonek_app/native/browse.dart';
 import 'package:gokonek_app/native/chat.dart';
 import 'package:gokonek_app/native/events.dart';
+import 'package:gokonek_app/native/jobs.dart';
 import 'package:gokonek_app/native/notes.dart';
 import 'package:gokonek_app/native/people.dart';
 import 'package:gokonek_app/native/compose.dart';
@@ -177,8 +178,8 @@ void main() {
     await settle(t);
     expect(find.text('Message seller'), findsOneWidget);
     // what stays on the website, and what opens in the app
-    for (final u in ['/signout', '/live', '/admincp', '/packages', '/gomatch/premium', '/chat?create=group', '/goevents/ticket/r1', '/?x=1', '/messages/new']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
-    for (final u in ['/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
+    for (final u in ['/signout', '/admincp', '/packages', '/gomatch/premium', '/chat?create=group', '/?x=1', '/messages/new']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
+    for (final u in ['/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
@@ -375,6 +376,72 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('Jobs: apply, post one, and move an applicant to an interview', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    extra = RoomSample((_) => '', (x) => x);
+    GkApi.sample = (a, q) async { if (a == 'post') sent.add(q); return sample(a, q); };
+    Future<void> tap(Finder f) async { await t.ensureVisible(f); await settle(t); await t.tap(f); await settle(t); }
+    Future<void> type(String label, String text) async { final f = find.ancestor(of: find.textContaining(label), matching: find.byType(TextField)); for (var i = 0; i < 12 && f.evaluate().isEmpty; i++) { await t.drag(find.byType(ListView).first, const Offset(0, -250)); await settle(t); } await t.ensureVisible(f.first); await settle(t); await t.enterText(f.first, text); await t.pump(); }
+    Widget page(Widget w) => MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: Navigator(key: Native.nav, onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => w)));
+
+    await t.pumpWidget(page(const JobPage(700)));
+    await settle(t);
+    await tap(find.text('Apply now'));
+    await tap(find.text('Send application'));
+    expect(sent, isEmpty); // the place and phone are missing
+    expect(find.text('Enter where you live'), findsWidgets);
+    await type('Where you live', 'Silang');
+    await type('Phone', '0900 000 0000');
+    await t.enterText(find.ancestor(of: find.text('Your answer *'), matching: find.byType(TextField)).first, 'Sa Lunes');
+    await tap(find.ancestor(of: find.text('Your answer *'), matching: find.byType(InkWell)).last);
+    await tap(find.text('Yes').last);
+    await tap(find.text('Send application'));
+    expect(sent.single['question_1_answer'], 'Sa Lunes');
+    expect(sent.single['question_2_answer'], 'yes');
+    expect(sent.single['path'], contains('do=apply&post_id=700'));
+    expect(find.text('Your application'), findsOneWidget);
+    expect(find.text('Apply now'), findsNothing);
+
+    sent.clear();
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(page(const JobFormPage()));
+    await settle(t);
+    await type('Job title', 'Cashier');
+    await tap(find.text('Publish'));
+    expect(sent, isEmpty);
+    await tap(find.ancestor(of: find.text('Category *'), matching: find.byType(InkWell)).first);
+    await tap(find.text('Retail & Merchandising'));
+    await type('Location', 'Tagaytay City');
+    await type('Salary', '15000');
+    await type('Job description', 'Kaha at pag-aayos ng tindahan araw-araw.');
+    await tap(find.text('Publish'));
+    expect(sent.single['category'], '48');
+    expect(sent.single['gk_job'], '1');
+    expect(sent.single['benefits[0]'], 'gov');
+    expect(sent.single.containsKey('salary_hidden'), false);
+    expect(find.text('Cashier'), findsOneWidget); // the new job opens
+
+    sent.clear();
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(page(const ApplicantsPage(703)));
+    await settle(t);
+    await tap(find.text('Change status').first);
+    await t.tap(find.widgetWithText(ChoiceChip, 'Interview').last);
+    await settle(t);
+    await tap(find.text('Save and notify'));
+    expect(sent, isEmpty); // an interview needs its date
+    expect(find.textContaining('Choose the date'), findsOneWidget);
+    await t.tap(find.widgetWithText(ChoiceChip, 'Shortlisted').last);
+    await settle(t);
+    await tap(find.text('Save and notify'));
+    expect(sent.single['status'], 'shortlisted');
+    expect(find.text('Shortlisted (2)', skipOffstage: false), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   Future<void> gone(WidgetTester t) async { Talk.now.end(); await t.pumpWidget(const SizedBox()); await t.pump(const Duration(seconds: 6)); }
   Widget over(Widget page) => MaterialApp(theme: gkTheme(false), home: Stack(children: [Positioned.fill(child: Navigator(key: Native.nav, onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => page))), const TalkOverlay()]));
 
@@ -532,13 +599,13 @@ void main() {
   });
 
   final pages = <String, Widget>{
-    'tickets': const TicketsPage(), 'entry pass': const PassPage('r1'), 'order': const OrderPage('K7M2'), 'check-in': const CheckInPage(1), 'live': const LivePage(5), 'live ended': const LivePage(9), 'go live': const GoLivePage(),
+    'my tickets': const TicketsPage(), 'entry pass': const PassPage('r1'), 'order': const OrderPage('K7M2'), 'check-in': const CheckInPage(1), 'live': const LivePage(5), 'live ended': const LivePage(9), 'go live': const GoLivePage(),
     'gomatch': const MatchPage(), 'gomatch likes': const MatchPage(at: 1), 'gomatch matches': const MatchPage(at: 2), 'gomatch messages': const MatchPage(at: 3), 'gomatch chat': const MatchChatPage(7), 'gomatch profile': const MatchProfilePage(), 'gomatch safety': const MatchSafetyPage(), 'gomatch person': PersonPage(RoomSample((_) => '', (_) => long).people.first, reasons: const {'x': 'y'}),
     'calendar plan': const CalendarPage(), 'budget': const BudgetPage(), 'resume': const ResumePage(), 'portfolio': const ResumePage(at: 1),
     'rooms': const RoomsPage(), 'room': const RoomPage(61), 'channel': const RoomPage(63), 'room info': RoomInfoPage(61, RoomSample((_) => '', (_) => long).room({'do': 'get_chat'})), 'live map': const LiveMapPage(),
     'post': const PostPage(id: 1), 'product': const PostPage(id: 7), 'profile': const ProfilePage(id: 9), 'chat': const ChatPage(chat: 1, to: 9, name: 'Ana'),
     'site page': const SitePage('/goauto/listing/1'), 'pop-up form': const FormPage(modal: 'modules/add.php?type=group'), 'write a post': const ComposePage(), 'my day': const StoryCompose(), 'sell': const SellPage(),
-    'saved': postsPage('saved'), 'people': const PeoplePage(), 'requests': const PeoplePage(at: 1), 'pages': const SpacesPage('pages'), 'joined': const SpacesPage('groups', at: 1), 'events': const EventsPage(), 'calendar': const EventsPage(at: 1), 'my events': const EventsPage(at: 2), 'event': const EventPage(1), 'going': const EventPage(2), 'tickets': const EventPage(3), 'watch': const BrowsePage('watch'), 'jobs': const BrowsePage('jobs'), 'blogs': const BrowsePage('blogs'), 'games': const GamesPage(), 'ai': const AiPage(), 'notes': const NotesPage(), 'tasks': const NotesPage(at: 1), 'reminders': const NotesPage(at: 2), 'note': const NotePage(1), 'rich note': const NotePage(2), 'my day hub': MyDayPage(Paged('home')..start()), 'friends': friendsPage(9, long), 'groups': const SpacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'photos': const PhotosPage(9),
+    'saved': postsPage('saved'), 'people': const PeoplePage(), 'requests': const PeoplePage(at: 1), 'pages': const SpacesPage('pages'), 'joined': const SpacesPage('groups', at: 1), 'events': const EventsPage(), 'calendar': const EventsPage(at: 1), 'my events': const EventsPage(at: 2), 'event': const EventPage(1), 'going': const EventPage(2), 'tickets': const EventPage(3), 'watch': const BrowsePage('watch'), 'jobs': const JobsPage(), 'companies': const JobsPage(at: 1), 'my applications': const JobsPage(at: 2), 'my job posts': const JobsPage(at: 3), 'job': const JobPage(700), 'job, applied': const JobPage(702), 'job, mine': const JobPage(703), 'apply': const ApplyPage(700), 'post a job': const JobFormPage(), 'edit a job': const JobFormPage(id: 703), 'applicants': const ApplicantsPage(703), 'company': const CompanyPage(1), 'company form': const CompanyFormPage(id: 1), 'job alerts': const JobAlertsPage(), 'blogs': const BrowsePage('blogs'), 'games': const GamesPage(), 'ai': const AiPage(), 'notes': const NotesPage(), 'tasks': const NotesPage(at: 1), 'reminders': const NotesPage(at: 2), 'note': const NotePage(1), 'rich note': const NotePage(2), 'my day hub': MyDayPage(Paged('home')..start()), 'friends': friendsPage(9, long), 'groups': const SpacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'photos': const PhotosPage(9),
     'my day viewer': StoryPage(days(), 0, plus: plus), 'music': const MusicPage(), 'close friends': const CloseFriendsPage(), 'scheduled': const ScheduledDayPage(), 'archive': const ArchivePage(), 'who': const WhoPage('post', 1), 'pick people': const PickPeople(title: long, button: 'Next'),
     'notifications': const NotifsPage(), 'market': const MarketPage(), 'explore': const ExplorePage(), 'hearts': HeartsPage(Kept.hearts, long), 'module': ModulePage('goauto', modules.first),
   };

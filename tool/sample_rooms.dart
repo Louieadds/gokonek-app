@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:gokonek_app/native/api.dart';
 
+import 'sample_jobs.dart';
+
 class RoomSample {
   final String Function(String) pic;
   final String Function(String) say; // the tests put very long words here
@@ -129,6 +131,7 @@ class RoomSample {
     return '${q['do']}'.startsWith(RegExp('bud_|res_')) ? {'ok': true} : null;
   }
 
+  late final _jobs = JobSample(pic, say);
   // ---- live, tickets and calls ----
   final live = <int, List<Json>>{};
   Json _said(int by, String name, String face, String t) => {'id': _n++, 'name': say(name), 'avatar': pic(face), 'uid': by, 'profile': '', 'verified': false, 'text': say(t), 'image': '', 'voice': '', 'ago': 5, 'likes': 0, 'mine': '', 'replies': 0, 'list': []};
@@ -182,5 +185,5 @@ class RoomSample {
   }
   static bool ringing = false;
 
-  Json? answer(String a, Map<String, String> q) => switch (a) { 'live' => livePage(q), 'tickets' => tickets(q), 'post' => liveSend(q), 'match' when '${q['do']}'.startsWith('call_') => _callOf(q), 'gomatch' => matchPage(q), 'match' => match(q), 'rooms' => rooms(), 'room' => room(q), 'livemap' => mapPage(), 'map' => map(q), 'notes' => plan(q), _ => null };
+  Json? answer(String a, Map<String, String> q) => _jobs.answer(a, q) ?? switch (a) { 'live' => livePage(q), 'tickets' => tickets(q), 'post' => liveSend(q), 'match' when '${q['do']}'.startsWith('call_') => _callOf(q), 'gomatch' => matchPage(q), 'match' => match(q), 'rooms' => rooms(), 'room' => room(q), 'livemap' => mapPage(), 'map' => map(q), 'notes' => plan(q), _ => null };
 }
