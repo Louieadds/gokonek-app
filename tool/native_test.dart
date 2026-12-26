@@ -196,7 +196,7 @@ void main() {
     expect(find.text('Message seller'), findsOneWidget);
     // what stays on the website, and what opens in the app
     for (final u in ['/signout', '/admincp', '/gomatch/premium', '/chat?create=group', '/courses?verify=', '/?x=1', '/goproperty/admin', '/market/cart']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
-    for (final u in ['/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?view=centers', '/courses?center=1', '/courses?payments=803', '/courses?verify=7KQ2MXW9PA', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
+    for (final u in ['/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?view=centers', '/courses?center=1', '/courses?payments=803', '/courses?lessons=803', '/courses?lessons=803&lesson=2', '/courses?verify=7KQ2MXW9PA', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
@@ -958,6 +958,39 @@ void main() {
     expect(sent.single['name'], 'Paolo Reyes');
     expect(sent.single['anyway'], '1');
     expect(find.text('Save the name'), findsOneWidget);
+
+    // online lessons: the teacher adds and arranges, the member finishes
+    sent.clear();
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(page(const LessonsPage(803)));
+    await settle(t);
+    await tap(find.text('Add a lesson'));
+    await type('Title', 'Paglilinis');
+    await tap(find.text('Save'));
+    expect(sent, isEmpty); // a title alone is not a lesson
+    await type('Text', 'Patayin muna ang laptop.');
+    await tap(find.text('Save'));
+    expect(sent.single['title'], 'Paglilinis');
+    expect(sent.single['post_id'], '803');
+    expect(find.text('Paglilinis', skipOffstage: false), findsOneWidget);
+    sent.clear();
+    await tap(find.byTooltip('Change lesson').at(1));
+    await tap(find.text('Move up'));
+    expect(sent.single['id'], '2');
+    expect(sent.single['up'], '1');
+    sent.clear();
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(page(const LessonsPage(800)));
+    await settle(t);
+    await tap(find.text('Pagbukas ng laptop')); // locked: it says why and stays
+    expect(find.byType(LessonPage), findsNothing);
+    expect(find.text('Enroll'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(page(const LessonPage(2)));
+    await settle(t);
+    await tap(find.text('Mark as finished'));
+    expect(sent.single['done'], '1');
+    expect(find.text('Finished'), findsOneWidget);
     expect(t.takeException(), isNull);
     lessons = CourseSample((_) => long);
     await t.pumpWidget(const SizedBox());
@@ -1069,7 +1102,7 @@ void main() {
   final pages = <String, Widget>{
     'ads': const AdsPage(), 'new ad': const AdFormPage(), 'edit an ad': const AdFormPage(id: 1), 'ad for a post': const AdFormPage(post: '101'), 'ad forms': const LeadsPage(2),
     'ai image': const AiImagePage(), 'my tickets': const TicketsPage(), 'entry pass': const PassPage('r1'), 'order': const OrderPage('K7M2'), 'check-in': const CheckInPage(1), 'live': const LivePage(5), 'live ended': const LivePage(9), 'go live': const GoLivePage(),
-    'courses': const CoursesPage(), 'training centers': const CoursesPage(at: 1), 'my enrollments': const CoursesPage(at: 2), 'my courses': const CoursesPage(at: 3), 'course, finished': const CoursePage(804), 'reviews': const ReviewsPage(800), 'leave a review': const ReviewsPage(804), 'training center': const CenterPage(1), 'training center form': const CenterFormPage(id: 1), 'course alerts': const CourseAlertsPage(), 'pay a course': const CoursePayPage(1), 'check a payment': const CoursePayPage(2), 'course payments': const CoursePaymentsPage(803), 'certificate': const CertificatePage('7KQ2MXW9PA'), 'cancelled certificate': const CertificatePage('OLD'), 'give a certificate': const CertFormPage(2), 'courses near me': const CoursesPage(filters: {'tab': 'nearby'}), 'course': const CoursePage(800), 'course, enrolled': const CoursePage(802), 'course, mine': const CoursePage(803), 'enroll': const EnrollPage(800), 'post a course': const CourseFormPage(), 'edit a course': const CourseFormPage(id: 803), 'enrollees': const EnrolleesPage(803),
+    'courses': const CoursesPage(), 'training centers': const CoursesPage(at: 1), 'my enrollments': const CoursesPage(at: 2), 'my courses': const CoursesPage(at: 3), 'course, finished': const CoursePage(804), 'reviews': const ReviewsPage(800), 'leave a review': const ReviewsPage(804), 'training center': const CenterPage(1), 'training center form': const CenterFormPage(id: 1), 'course alerts': const CourseAlertsPage(), 'pay a course': const CoursePayPage(1), 'check a payment': const CoursePayPage(2), 'course payments': const CoursePaymentsPage(803), 'certificate': const CertificatePage('7KQ2MXW9PA'), 'cancelled certificate': const CertificatePage('OLD'), 'give a certificate': const CertFormPage(2), 'lessons': const LessonsPage(802), 'lessons, teacher': const LessonsPage(803), 'lessons, locked': const LessonsPage(800), 'no lessons': const LessonsPage(801), 'lesson, video': const LessonPage(1), 'lesson': const LessonPage(2), 'lesson, being prepared': const LessonPage(3), 'add a lesson': const LessonFormPage(post: 803), 'edit a lesson': const LessonFormPage(id: 1), 'courses near me': const CoursesPage(filters: {'tab': 'nearby'}), 'course': const CoursePage(800), 'course, enrolled': const CoursePage(802), 'course, mine': const CoursePage(803), 'enroll': const EnrollPage(800), 'post a course': const CourseFormPage(), 'edit a course': const CourseFormPage(id: 803), 'enrollees': const EnrolleesPage(803),
     'gomatch': const MatchPage(), 'gomatch likes': const MatchPage(at: 1), 'gomatch matches': const MatchPage(at: 2), 'gomatch messages': const MatchPage(at: 3), 'gomatch chat': const MatchChatPage(7), 'gomatch profile': const MatchProfilePage(), 'gomatch safety': const MatchSafetyPage(), 'gomatch person': PersonPage(RoomSample((_) => '', (_) => long).people.first, reasons: const {'x': 'y'}),
     'calendar plan': const CalendarPage(), 'budget': const BudgetPage(), 'resume': const ResumePage(), 'portfolio': const ResumePage(at: 1),
     'rooms': const RoomsPage(), 'room': const RoomPage(61), 'channel': const RoomPage(63), 'room info': RoomInfoPage(61, RoomSample((_) => '', (_) => long).room({'do': 'get_chat'})), 'live map': const LiveMapPage(),
