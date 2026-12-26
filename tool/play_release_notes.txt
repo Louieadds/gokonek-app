@@ -1,3 +1,3 @@
 New: online lessons in Courses. Teachers add videos, files and text; enrollees open them anytime, continue where they stopped, and see how many they finished.
 Marketplace: Import Many makes product drafts from screenshots or one long text. You now have 500 imports every month.
-Group admins can block people from a group and see the history of what the admins did.
+Group admins can mute members for 1, 7 or 30 days, block people from a group and see the history of what the admins did.
