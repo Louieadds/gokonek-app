@@ -212,6 +212,8 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     if (StoreRules.isBlocked(u)) { final c = Native.nav.currentContext; if (c != null) Native.say(c, StoreRules.notice); return true; }
     if (s.isEmpty) { if (q.isNotEmpty) return false; Native.goTab(0); return true; }
     final a = s[0], id = s.length > 1 ? int.tryParse(s[1]) : null, one = s.length == 1;
+    // the seller's AI auto-reply has a page of its own in the app
+    if (u.path == '/content/plugins/gk-ai-reply/seller.php') { Native.push(const SitePage('/content/plugins/gk-ai-reply/seller.php')); return true; }
     if (RegExp(r'\.(php|html?|txt|xml|js|json|pdf|apk|zip|jpe?g|png|webp|mp4)$', caseSensitive: false).hasMatch(u.path)) return false;
     Widget? w;
     if (q.isEmpty) {

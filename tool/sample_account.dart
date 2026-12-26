@@ -15,6 +15,28 @@ Json? accountSample(String path) {
       return ok('Settings › Account Settings', [{'t': 'links', 'v': [for (final (n, u) in const [('Basic', 'profile'), ('Work', 'profile/work'), ('Location', 'profile/location'), ('Education', 'profile/education'), ('Social Links', 'profile/social'), ('Design', 'profile/design'), ('Password', 'security/password'), ('Manage Sessions', 'security/sessions'), ('Two-Factor Authentication', 'security/two-factor'), ('Notifications', 'notifications'), ('Verification', 'verification'), ('Privacy', 'privacy'), ('Blocking', 'blocking'), ('Linked Accounts', 'linked'), ('Membership', 'membership'), ('Settings', 'monetization'), ('Coupons', 'monetization/coupons'), ('Payments', 'monetization/payments'), ('Earnings', 'monetization/earnings'), ('Bank Transfers', 'bank'), ('Your Addresses', 'addresses'), ('Your Information', 'information'), ('Storage Management', 'storage'), ('Delete Account', 'delete')]) {'v': n, 'url': '$_site/settings/$u'}, {'v': 'AI auto-reply', 'url': '$_site/content/plugins/gk-ai-reply/seller.php'}, {'v': 'Badges & Verification', 'url': '$_site/you/badges'}]}]);
     case '/settings/profile':
       return ok('Settings › Edit Profile', [{'t': 'p', 'v': 'Back To Settings'}, form('Basic', [{'n': 'firstname', 'type': 'text', 'label': 'First Name', 'v': 'Sample'}, {'n': 'lastname', 'type': 'text', 'label': 'Last Name', 'v': 'Member'}, {'n': 'gender', 'type': 'pick', 'label': 'I am', 'v': '2', 'opts': [['1', 'Male'], ['2', 'Female']]}, {'n': 'rel', 'type': 'pick', 'label': 'Relationship Status', 'v': 'single', 'opts': [['single', 'Single'], ['married', 'Married']]}, {'n': 'about', 'type': 'long', 'label': 'About Me', 'v': 'Laptop repair and coffee.'}])]);
+    case '/settings/storage':
+      return ok('Settings › Storage', [
+        {'t': 'hero', 'icon': 'cloud', 'color': '#0369A1', 'v': '1.51 GB of 6 GB used', 'sub': '4.49 GB free'}, {'t': 'meters', 'v': [{'v': '25% of your space is used', 'used': 25, 'of': 100, 'pct': true, 'icon': 'cloud', 'url': ''}]},
+        {'t': 'btn', 'v': 'Free up space', 'main': true, 'url': '$_site/settings/storage?free=1'}, {'t': 'h', 'l': 2, 'v': 'What is using your space'},
+        {'t': 'meters', 'v': [for (final x in const [('Photos · 17.06 MB', 'image', 1), ('Videos & reels · 1.48 GB', 'video', 98), ('Audio & music · 1 MB', 'music', 0), ('Files & docs · 6.1 MB', 'file', 1)]) {'v': x.$1, 'icon': x.$2, 'used': x.$3, 'of': 100, 'pct': true, 'url': ''}]},
+        {'t': 'h', 'l': 2, 'v': 'Where your space comes from'}, {'t': 'kv', 'v': [['Free account storage', '1 GB'], ['From your membership', '+5 GB']]},
+      ]);
+    case '/settings/security/sessions':
+      final out = {'post': '$_site/x', 'body': {'handle': 'session', 'id': '1'}, 'ask': 'Sign out this device?', 'reload': true};
+      return ok('Settings › My devices', [
+        {'t': 'p', 'soft': true, 'v': 'These devices are signed in to your account. Sign out any that you do not know, then change your password.'}, {'t': 'btn', 'v': 'Sign out on every device (2)', 'main': false, 'red': true, ...out},
+        {'t': 'card', 'v': [{'t': 'h', 'l': 3, 'v': 'Phone or app on Android'}, {'t': 'p', 'soft': true, 'v': 'This device · Signed in 2 hr ago\nIP address 203.0.113.4'}]},
+        {'t': 'card', 'v': [{'t': 'h', 'l': 3, 'v': 'Chrome on Windows 10'}, {'t': 'p', 'soft': true, 'v': 'Signed in 3d ago\nIP address 203.0.113.9'}, {'t': 'btn', 'v': 'Sign out this device', 'main': false, ...out}]},
+      ]);
+    case '/settings/blocking':
+      return ok('Settings › Blocked people', [{'t': 'empty', 'icon': 'user', 'v': 'You have not blocked anyone', 'sub': 'To block someone, open their profile or your chat with them.'}]);
+    case '/settings/privacy':
+      Json who(String l) => {'n': l, 'type': 'pick', 'label': l, 'v': 'public', 'opts': [['public', 'Everyone'], ['friends', 'Friends'], ['me', 'Only me']]};
+      return ok('Settings › Privacy', [{'t': 'card', 'v': [{'t': 'form', 'v': {'kind': 'site', 'url': '$_site/sample', 'files': false, 'title': '', 'buttons': [{'n': '', 'v': '', 'label': 'Save Changes'}], 'fields': [{'n': 'p1', 'type': 'head', 'label': 'Who can reach me', 'v': ''}, who('Message me'), who('Post on my wall'), {'n': 'p2', 'type': 'head', 'label': 'Who can see my information', 'v': ''}, who('Birthdate'), who('Work info'), {'n': 'p3', 'type': 'head', 'label': 'Other', 'v': ''}, {'n': 'on', 'type': 'yes', 'label': 'Show when I am online', 'v': true}]}}]}]);
+    case '/content/plugins/gk-ai-reply/seller.php':
+      Json f(List l, String b) => {'t': 'form', 'v': {'kind': 'post', 'url': '$_site$p', 'files': false, 'title': '', 'fields': l, 'buttons': [{'n': '', 'v': '', 'label': b}]}};
+      return ok('AI auto-reply', [{'t': 'hero', 'icon': 'robot', 'color': '#15803D', 'v': 'AI auto-reply is ON', 'sub': 'It answers buyers while you are offline, only about your listing and your terms.'}, f([{'n': 'quick', 'type': 'hidden', 'v': 'off'}], 'Turn it off'), {'t': 'h', 'l': 2, 'v': 'My terms'}, f([{'n': 't_payment', 'type': 'long', 'label': 'Payment', 'hint': 'Example: Cash or GCash.', 'v': ''}], 'Save my terms')]);
     case '/settings/membership':
       return ok('Membership', [
         {'t': 'plan', 'v': 'Silver', 'price': '₱499.00 per 120 days', 'from': 'Dec 9, 2026', 'end': 'Apr 8, 2027', 'left': '103 days left', 'pct': 86},

@@ -372,6 +372,8 @@ void main() {
     await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Navigator(key: Native.nav, onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => const Scaffold()))));
     expect(NativeLayerState.show(Uri.parse('https://gokonek.com/settings?show_categories')), true); await settle(t);
     expect(find.byType(SettingsPage), findsOneWidget);
+    expect(NativeLayerState.show(Uri.parse('https://gokonek.com/content/plugins/gk-ai-reply/seller.php')), true); await settle(t);
+    expect(find.text('AI auto-reply is ON'), findsOneWidget);
     Native.open = opened.add;
     Future<void> open(Widget w) async { await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: w)); await settle(t); }
     await open(const SettingsPage());
@@ -381,7 +383,7 @@ void main() {
     expect(find.text('Name and basic info'), findsNothing);
     await t.tap(find.text('Password')); await settle(t);
     expect(opened, ['https://gokonek.com/settings/security/password']);
-    for (final p in ['/settings?form=1', '/settings/profile', '/settings/membership', '/packages', '/statistics', '/support', '/badge-store', '/wallet', '/contacts', '/static/privacy']) {
+    for (final p in ['/settings?form=1', '/settings/profile', '/settings/storage', '/settings/security/sessions', '/settings/blocking', '/settings/privacy', '/content/plugins/gk-ai-reply/seller.php', '/settings/membership', '/packages', '/statistics', '/support', '/badge-store', '/wallet', '/contacts', '/static/privacy']) {
       await open(SitePage(p));
       expect(t.takeException(), isNull, reason: p);
       expect(find.textContaining('Back To Settings'), findsNothing);

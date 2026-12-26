@@ -112,7 +112,6 @@ Json _page(String path) {
   }
   final mine = accountSample(path);
   if (mine != null) return mine;
-  if (path == '/settings/storage') return {'ok': true, 'title': 'Storage', 'blocks': [{'t': 'card', 'v': [{'t': 'p', 'v': 'You used 97 MB of 5 GB'}, {'t': 'btn', 'v': 'Free up space', 'main': true, 'url': '$_site/settings/storage?free=1'}]}]};
   return {'ok': true, 'title': path.split('/').where((s) => s.isNotEmpty).map((s) => '${s[0].toUpperCase()}${s.substring(1)}').join(' › '), 'blocks': [
     {'t': 'h', 'v': 'Sample page', 'l': 1}, {'t': 'p', 'v': 'In the real app this page is read from gokonek.com and drawn by the app. The mobile view here has only sample content.'},
     {'t': 'form', 'v': {'kind': 'site', 'url': '$_site/sample', 'title': 'Sample form', 'files': false, 'buttons': [{'n': '', 'v': '', 'label': 'Save Changes'}], 'fields': [{'n': 'a', 'type': 'text', 'label': 'Name', 'v': 'You', 'req': true}, {'n': 'b', 'type': 'pick', 'label': 'Who can see this', 'v': 'public', 'opts': [['public', 'Everyone'], ['friends', 'Friends']]}, {'n': 'c', 'type': 'yes', 'label': 'Tell me about new followers', 'v': true}]}},

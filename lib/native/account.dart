@@ -54,6 +54,9 @@ IconData iconOf(String n) => switch (n) {
       'arrow-up' => Icons.north_east,
       'arrow-down' => Icons.south_west,
       'link' => Icons.link,
+      'music' => Icons.music_note_outlined,
+      'robot' => Icons.smart_toy_outlined,
+      'home' => Icons.home_outlined,
       'poll' => Icons.poll_outlined,
       _ => Icons.description_outlined,
     };
@@ -137,16 +140,16 @@ Widget? accountBlock(BuildContext context, Json b, {required _Tap tap, required 
       return card(Column(children: [
         for (final (i, x) in _maps(v).indexed) ...[
           if (i > 0) const Divider(height: 1),
-          InkWell(onTap: () => tap(context, x), child: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Row(children: [
-            SoftIcon(iconOf('${x['icon']}'), const Color(0xFFB45309)),
+          InkWell(onTap: '${x['url'] ?? ''}'.isEmpty ? null : () => tap(context, x), child: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Row(children: [
+            SoftIcon(iconOf('${x['icon']}'), const [Color(0xFF2563EB), Color(0xFFBE185D), Color(0xFF7C3AED), Color(0xFFB45309)][i % 4]),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [Expanded(child: Text('${x['v']}', style: const TextStyle(fontWeight: FontWeight.w700))), if (x['pct'] != true) Text('${x['used']} of ${x['of']} used', style: soft)]),
+              Row(children: [Expanded(child: Text('${x['v']}', style: const TextStyle(fontWeight: FontWeight.w700))), if (x['pct'] != true) Text('${x['used']} of ${x['of']} used', style: soft) else if ('${x['url'] ?? ''}'.isEmpty) Text('${x['used']}%', style: soft)]),
               const SizedBox(height: 7),
               ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(minHeight: 7, value: _part(x), backgroundColor: c.surfaceContainerHighest)),
               if ('${x['sub'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${x['sub']}', style: soft)),
             ])),
-            Icon(Icons.chevron_right, color: c.onSurfaceVariant),
+            if ('${x['url'] ?? ''}'.isNotEmpty) Icon(Icons.chevron_right, color: c.onSurfaceVariant),
           ]))),
         ],
       ]), pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 2));
