@@ -526,6 +526,18 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   child: _Words(text, TextStyle(fontSize: 15.5, height: 1.3, color: me ? Colors.white : c.onSurface)),
                 ),
               ),
+            // the website says so when the other person asks for money or a code
+            if (!me && '${m['warn'] ?? ''}'.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFCD34D))),
+                child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.shield_outlined, size: 17, color: Color(0xFF78350F)),
+                  const SizedBox(width: 7),
+                  Flexible(child: Text('${m['warn']}', style: const TextStyle(fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600, color: Color(0xFF78350F)))),
+                ]),
+              ),
             if (place != null) card(Icons.location_on, me ? 'My location' : 'Shared location', failed != null ? 'Tap to try again' : me ? 'Open in Maps' : 'Tap to go there', () { if (failed != null) { _send(again: m); } else if (me) { Native.open(place); } else { final p = place.split('q=').last.split(','); headTo(context, '${m['name'] ?? _chat['name'] ?? ''}', num.parse(p[0]), num.parse(p[1])); } }),
             if (file != null) card(Icons.insert_drive_file_outlined, '${file['name']}', '${fileSize(file['size'] as num? ?? 0)} • Tap to open', () => Native.outside('${file['url']}'))
             else if (sending && doc != null) card(Icons.insert_drive_file_outlined, doc.name, failed != null ? 'Tap to try again' : 'Sending…', failed != null ? () => _send(again: m) : null),

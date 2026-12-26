@@ -336,6 +336,18 @@ void main() {
     await t.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('Chat: a safety line under a message that asks for money', (t) async {
+    small(t);
+    const line = 'Be careful: meet and see the item first before you pay.';
+    GkApi.sample = (a, q) async => a == 'chat' ? {...await sample(a, q), 'messages': [message(1, {'text': 'Gcash muna po', 'warn': line}), message(3), message(2, {'warn': line})]} : sample(a, q);
+    await t.pumpWidget(MaterialApp(theme: gkTheme(true), home: const ChatPage(chat: 1, to: 9, name: 'Ana')));
+    await settle(t);
+    expect(find.text(line), findsOneWidget); // not under your own message
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('Chat: hold a picture to download it', (t) async {
     small(t);
     GkApi.sample = (a, q) async => a == 'chat' ? {...await sample(a, q), 'messages': [message(1, {'text': 'With a picture', 'image': 'https://gokonek.com/x.jpg'}), message(2)]} : sample(a, q);
