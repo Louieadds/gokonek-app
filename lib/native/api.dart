@@ -534,6 +534,8 @@ class Native {
   /// The camera that reads QR codes (the app fills it; the mobile view has none).
   static Widget Function(void Function(String) seen)? scanner;
   static void Function(int createItem) create = (_) {};
+  /// Screenshots made small, a long one cut into readable parts (Android; null elsewhere, then the gallery makes them small).
+  static Future<List<List<String>>> Function(List<String> paths)? shots;
   static Future<String> Function(String js) pageValue = (_) async => '';
   static void Function() off = () {};
   static void Function(int tab) goTab = (_) {};

@@ -33,6 +33,7 @@ import 'package:gokonek_app/native/extras.dart';
 import 'package:gokonek_app/native/form.dart';
 import 'package:gokonek_app/native/import.dart';
 import 'package:gokonek_app/native/many.dart';
+import 'package:gokonek_app/native/share_in.dart';
 import 'package:gokonek_app/native/more.dart';
 import 'package:gokonek_app/native/site.dart';
 import 'package:gokonek_app/native/keep.dart';
@@ -452,6 +453,42 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('Shared from another app: sell it or post it, then Import Many has it ready', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    GkApi.sample = (a, q) async {
+      if (a == 'read' && q['drafts'] == '1') return {'list': []};
+      if (a == 'post') { sent.add(q); if (q['do'] == 'many_split') return {'ok': 1, 'left': 5, 'cut': 0, 'items': [{'title': 'A', 'text': 'Printer 5,500'}]}; }
+      return sample(a, q);
+    };
+    String? pick = 'none';
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Builder(builder: (c) => TextButton(onPressed: () async => pick = await ShareIn.ask(c, photos: 2), child: const Text('go')))));
+    await t.tap(find.text('go'));
+    await settle(t);
+    expect(find.textContaining('these pictures'), findsOneWidget);
+    await t.tap(find.text('Sell in the Marketplace'));
+    await settle(t);
+    expect(pick, 'sell');
+    expect([ShareIn.isLink('https://fb.com/x'), ShareIn.isLink('Printer https://fb.com/x')], [true, false]);
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: Navigator(key: Native.nav, onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => const ManyPage(shots: [['a.jpg', 'b.jpg'], ['c.jpg']], text: 'Printer 5,500')))));
+    await settle(t);
+    expect(find.byTooltip('Remove screenshot'), findsNWidgets(2)); // the two parts of a long one are one picture
+    final go = find.text('Find my products');
+    await t.ensureVisible(go);
+    await settle(t);
+    await t.tap(go);
+    await settle(t);
+    expect(sent.first['text'], 'Printer 5,500');
+    expect(sent.any((q) => q['do'] == 'import' && q['draft'] == '1'), isTrue);
+    GkApi.sample = (a, q) async => q['import'] == '1' ? {'on': false} : sample(a, q);
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: Navigator(key: Native.nav, onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => const ManyPage(text: 'Printer 5,500')))));
+    await settle(t);
+    expect(find.text('Get verified'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('Marketplace: Import Many, from text to drafts to a published product', (t) async {
     small(t);
     final sent = <Map<String, String>>[];
@@ -482,7 +519,6 @@ void main() {
     await look(find.textContaining('Add screenshots, or paste'));
     await look(find.byType(TextField));
     await t.enterText(find.byType(TextField), 'Acer 18,500 at Broken');
-    await tap(find.byType(Checkbox));
     await tap(find.text('Find my products'));
     await look(find.textContaining('1 draft is ready below'));
     expect(find.textContaining('1 more was left out'), findsOneWidget);
