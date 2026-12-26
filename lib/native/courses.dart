@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../config.dart';
@@ -113,6 +114,28 @@ class _PayLine extends StatelessWidget {
   }
 }
 
+/// The certificate of one enrollment: open it, or what it waits for. The teacher gives it from here.
+class _CertLine extends StatelessWidget {
+  final Json a;
+  final bool teacher;
+  final VoidCallback changed;
+  const _CertLine(this.a, this.changed, {this.teacher = false});
+  @override
+  Widget build(BuildContext context) {
+    final x = _map(a['cert']), given = x['key'] == 'given';
+    if (x.isEmpty) return const SizedBox.shrink();
+    final color = Look.on(context, given ? _green : _gold);
+    void open() => Native.push(teacher ? CertFormPage(_n(a['id'])) : CertificatePage('${x['code']}')).then((_) => changed());
+    final t = Text(given || !teacher ? 'Certificate' : 'Give');
+    return Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
+      Icon(Icons.workspace_premium_outlined, size: 18, color: color),
+      const SizedBox(width: 7),
+      Expanded(child: Text('${x['label']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, height: 1.3, fontWeight: FontWeight.w700, color: color))),
+      if (teacher || given) ...[const SizedBox(width: 8), teacher ? OutlinedButton(onPressed: open, child: t) : FilledButton(onPressed: open, child: t)],
+    ]));
+  }
+}
+
 /// What the member sees of their own enrollment.
 class _MyStep extends StatelessWidget {
   final Json a;
@@ -178,6 +201,7 @@ class _CourseCard extends StatelessWidget {
             if (enrolled) ...[
               _MyStep(app),
               _PayLine(app, changed),
+              _CertLine(app, changed),
               if (x['can_review'] == true) Padding(padding: const EdgeInsets.only(top: 10), child: SizedBox(width: double.infinity, child: FilledButton.tonalIcon(onPressed: () => Native.push(ReviewsPage(x['id'] as int)).then((_) => changed()), icon: const Icon(Icons.star_outline, size: 20), label: Text(x['reviewed'] == true ? 'My review' : 'Leave a review')))),
             ] else Row(children: [Flexible(child: _step(app)), const SizedBox(width: 8), const Text('Your enrollment', style: TextStyle(fontSize: 12.5))]),
           ],
@@ -473,7 +497,7 @@ class _CoursePageState extends State<CoursePage> with _Load {
           ]),
         ]),
         if (x['sample'] == true) _box(context, [Text('This is a sample that shows how a course looks. It is not a real class, so you cannot enroll.', style: TextStyle(fontSize: 13.5, height: 1.4, color: Look.on(context, const Color(0xFF92400E))))], pad: const EdgeInsets.all(13)),
-        if (app != null) _box(context, [_title('Your enrollment'), _MyStep(app), _PayLine(app, () { if (mounted) load(); }), if (x['can_review'] == true) Padding(padding: const EdgeInsets.only(top: 12), child: SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _reviews, icon: const Icon(Icons.star_outline, size: 20), label: Text(x['reviewed'] == true ? 'My review' : 'Leave a review'))))]),
+        if (app != null) _box(context, [_title('Your enrollment'), _MyStep(app), _PayLine(app, () { if (mounted) load(); }), _CertLine(app, () { if (mounted) load(); }), if (x['can_review'] == true) Padding(padding: const EdgeInsets.only(top: 12), child: SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _reviews, icon: const Icon(Icons.star_outline, size: 20), label: Text(x['reviewed'] == true ? 'My review' : 'Leave a review'))))]),
         _box(context, [
           _title('Details'),
           for (final f in _opts(x['facts'])) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 4, child: Text('${f[0]}', style: TextStyle(color: c.onSurfaceVariant))), Expanded(flex: 6, child: Text('${f[1]}', style: const TextStyle(fontWeight: FontWeight.w600)))])),
@@ -607,6 +631,9 @@ class _CourseFormPageState extends State<CourseFormPage> with _Asks, _Load {
     ask('slots', 'number', 'Slots', v: v('slots'), help: 'The course closes by itself when this many are confirmed.');
     ask('enroll_until', 'date', 'Last day to enroll', v: v('enroll_until'), help: 'If empty, enrollment ends on the start date.');
     ask('certificate', 'yes', 'They get a certificate', v: v('certificate') == '1');
+    ask('cert_hours', 'number', 'Hours of training (optional)', v: v('cert_hours'));
+    ask('cert_signer', 'text', 'Teacher who signs', v: v('cert_signer'), max: 100, help: 'If empty, your name is used.');
+    ask('cert_sign', 'upload', 'Signature on white paper (optional)', v: v('cert_sign'), more: const {'handle': 'x-image'});
     ask('outcomes', 'long', 'What they will learn', v: v('outcomes'), max: 3000, hint: 'One per line');
     ask('requirements', 'long', 'What to bring or know first', v: v('requirements'), max: 3000, hint: 'Laptop, notebook, valid ID');
     ask('cover_image', 'upload', 'Cover photo (optional)', v: v('cover_image'), more: const {'handle': 'x-image'});
@@ -621,6 +648,7 @@ class _CourseFormPageState extends State<CourseFormPage> with _Asks, _Load {
       'location': val('location').isEmpty && !online ? 'Enter where the class is held' : null,
       'fees': !free && (fee == null || fee < 0) ? 'Enter the course fee, or choose free' : null,
       'end_date': a.isNotEmpty && b.isNotEmpty && b.compareTo(a) < 0 ? 'The end date must not be earlier than the start date' : null,
+      'cert_hours': val('cert_hours').isNotEmpty && (int.tryParse(val('cert_hours')) ?? 0) < 1 ? 'Enter the hours as a whole number' : null,
       'description': val('description').length < 32 ? 'Describe the course in at least 32 characters' : null,
     })) return;
     submit(() async {
@@ -672,7 +700,14 @@ class _CourseFormPageState extends State<CourseFormPage> with _Asks, _Load {
           title: const Text('More details', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
           subtitle: const Text('Level, slots, certificate, lessons, photo', style: TextStyle(fontSize: 12.5)),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
-          children: [for (final n in const ['level', 'slots', 'enroll_until', 'certificate', 'outcomes', 'requirements', 'cover_image']) q(n)],
+          children: [
+            for (final n in const ['level', 'slots', 'enroll_until', 'certificate']) q(n),
+            if (asks['certificate']!['v'] == true) ...[
+              const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('A PDF with a QR code that anyone can check on GoKonek. You give it to those who finish.', style: TextStyle(fontSize: 13, height: 1.4))),
+              for (final n in const ['cert_hours', 'cert_signer', 'cert_sign']) q(n),
+            ],
+            for (final n in const ['outcomes', 'requirements', 'cover_image']) q(n),
+          ],
         ))], pad: EdgeInsets.zero),
       ]),
     );
@@ -706,6 +741,15 @@ class _EnrolleesPageState extends State<EnrolleesPage> {
     _data.refresh();
   }
 
+  bool _busy = false;
+  Future<void> _all() async {
+    final n = _n(_data.first['certs']);
+    if (!await sure(context, 'Give a certificate to $n enrollee${n == 1 ? '' : 's'}?', 'Give', text: 'Each one is notified and can download the PDF.') || !mounted) return;
+    setState(() => _busy = true);
+    try { final r = await _send('cert_all', {'post_id': '${widget.id}'}); if (mounted) Native.say(context, '${_n(r['n'])} certificate${_n(r['n']) == 1 ? '' : 's'} given.'); await _data.refresh(); } catch (e) { if (mounted) Native.say(context, e); }
+    if (mounted) setState(() => _busy = false);
+  }
+
   Widget _one(BuildContext context, Json x) {
     final a = _map(x['app']), grey = TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant);
     return _box(context, [
@@ -724,6 +768,7 @@ class _EnrolleesPageState extends State<EnrolleesPage> {
       if ('${x['email']}'.isNotEmpty) _info(context, Icons.mail_outline, '${x['email']}', onTap: () => Native.open('mailto:${Uri.encodeComponent('${x['email']}').replaceAll('%40', '@')}')),
       if ('${a['note']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Your message: ${a['note']}', style: grey)),
       _PayLine(a, () { if (mounted) _data.refresh(); }, teacher: true),
+      _CertLine(a, () { if (mounted) _data.refresh(); }, teacher: true),
       const SizedBox(height: 8),
       Row(children: [
         Expanded(child: FilledButton(onPressed: () => _set(x), child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Change status')))),
@@ -745,6 +790,11 @@ class _EnrolleesPageState extends State<EnrolleesPage> {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if ('${f['title'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 2), child: Text('${f['title']}', style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w800))),
               if (steps.isNotEmpty) Pills([('All (${_n(f['total'])})', _s.isEmpty, () => _to('')), for (final s in steps) ('${s[1]} (${_n(s[2])})', _s == '${s[0]}', () => _to('${s[0]}'))]),
+              if (_n(f['certs']) > 0) _box(context, [
+                Text('${f['certs']} finished without a certificate yet', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                const Padding(padding: EdgeInsets.only(top: 3, bottom: 10), child: Text('Give it only to those who completed the class.', style: TextStyle(fontSize: 13.5, height: 1.4))),
+                SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _busy ? null : _all, icon: const Icon(Icons.workspace_premium_outlined, size: 20), label: Text('Give to all (${f['certs']})'))),
+              ]),
               if (_data.loaded && _data.items.isEmpty && !_data.busy) Nothing(icon: Icons.groups_outlined, title: _s.isEmpty ? 'No enrollees yet' : 'No enrollees in this step'),
             ]);
           }),
@@ -1102,6 +1152,7 @@ class _Payment extends StatelessWidget {
         Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [Text('${x['amount']}', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)), _Tag('${x['label']}', _payColors[x['status']] ?? _navy)]),
         if (who) Text('${x['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
         Text(['${x['no']}', '${x['date']}', '${x['method']}', if ('${x['ref']}'.isNotEmpty) 'Ref. ${x['ref']}'].join(' · '), style: TextStyle(fontSize: 12.5, height: 1.5, color: c.onSurfaceVariant)),
+        if ('${x['balance'] ?? ''}'.isNotEmpty) Text('${x['balance']}', style: TextStyle(fontSize: 13.5, height: 1.5, fontWeight: FontWeight.w700, color: Look.on(context, x['full'] == true ? _green : _gold))),
         if ('${x['note']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${x['note']}', style: const TextStyle(fontSize: 13.5, height: 1.4))),
         if (acts.isNotEmpty || record.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 8, children: [...acts, if (record.isNotEmpty) TextButton(onPressed: () => Native.openWeb(record), child: const Text('Payment record'))])),
       ])),
@@ -1127,9 +1178,18 @@ class _CoursePayPageState extends State<CoursePayPage> with _Asks, _Load {
     asks.clear();
     round++;
     final m = _opts(j!['methods']);
-    ask('amount', 'number', 'Amount', v: '${j!['amount']}', req: true);
+    ask('amount', 'number', 'Amount', v: '${j!['amount']}', req: true, more: const {'live': true});
     ask('method', 'pick', 'Paid with', v: j!['teacher'] == true ? 'cash' : '${m.firstOrNull?.firstOrNull ?? ''}', req: true, opts: m);
     ask('reference', 'text', 'Reference number (optional)', max: 50);
+  }
+
+  /// What is still to pay after the amount that is typed.
+  String get _after {
+    final n = num.tryParse(val('amount').replaceAll(RegExp(r'[, ]'), '')), left = num.tryParse('${j!['amount']}') ?? 0;
+    if (n == null || n <= 0) return '';
+    final rest = ((left - n) * 100).round() / 100;
+    if (rest < 0) return 'This is more than the balance';
+    return rest == 0 ? 'Fully paid' : 'With balance: ${j!['sign'] ?? ''}${rest.toStringAsFixed(rest == rest.roundToDouble() ? 0 : 2).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')}';
   }
 
   Future<void> _pick() async {
@@ -1186,8 +1246,9 @@ class _CoursePayPageState extends State<CoursePayPage> with _Asks, _Load {
         _box(context, [
           Text('${x['title']}', style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w800)),
           Text('${x['with']}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          if (pay.isNotEmpty) _sums(context, [('Course fee', '${x['fee']}'), ('Paid', '${x['paid']}'), ('Left to pay', '${x['left']}')]) else const Padding(padding: EdgeInsets.only(top: 8), child: Text('There is nothing to pay.')),
-          if (said.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(said, style: const TextStyle(fontSize: 14, height: 1.4))),
+          if (pay.isNotEmpty) _sums(context, [('Course fee', '${x['fee']}'), ('Paid', '${x['paid']}'), ('Balance', '${x['left']}')]) else const Padding(padding: EdgeInsets.only(top: 8), child: Text('There is nothing to pay.')),
+          if (pay.isNotEmpty && pay['key'] != 'wait') Padding(padding: const EdgeInsets.only(top: 12), child: Text('${pay['label']}', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Look.on(context, _payColors[pay['key']] ?? _navy)))),
+          if (said.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(said, style: const TextStyle(fontSize: 14, height: 1.4))),
           if (teacher && x['no_how'] == true) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Enrollees cannot see how to pay you yet. Add your GCash or bank details in Edit course.', style: TextStyle(fontSize: 13.5, height: 1.4))),
         ]),
         for (final p in l) _Payment(p, acts: [
@@ -1204,7 +1265,9 @@ class _CoursePayPageState extends State<CoursePayPage> with _Asks, _Load {
         if (send) _box(context, [
           _title(teacher ? 'Record a payment you received' : '2. Send your receipt'),
           const SizedBox(height: 6),
-          for (final n in const ['amount', 'method', 'reference']) q(n),
+          q('amount'),
+          if (_after.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_after, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Look.on(context, _after == 'Fully paid' ? _green : _gold)))),
+          for (final n in const ['method', 'reference']) q(n),
           SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: sending ? null : _pick, icon: Icon(_photo == null ? Icons.add_a_photo_outlined : Icons.check, size: 20), label: Text(_photo != null ? 'Change picture' : teacher ? 'Receipt picture (optional)' : 'Attach your receipt'))),
           Padding(padding: const EdgeInsets.only(top: 8), child: Text('Only you, the other person and GoKonek admins can open it.', style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant))),
         ]),
@@ -1249,7 +1312,7 @@ class _CoursePaymentsPageState extends State<CoursePaymentsPage> {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (f.isNotEmpty) _box(context, [
                 Text('${f['title'] ?? ''}', style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w800)),
-                _sums(context, [('Received', '${f['received']}'), ('To check', '${f['waiting']}'), ('Left to pay', '${f['left']}')]),
+                _sums(context, [('Received', '${f['received']}'), ('To check', '${f['waiting']}'), ('Balance', '${f['left']}')]),
                 if (f['no_how'] == true) Padding(padding: const EdgeInsets.only(top: 12), child: Row(children: [const Expanded(child: Text('Enrollees cannot see how to pay you yet.', style: TextStyle(fontSize: 13.5, height: 1.4))), TextButton(onPressed: () => Native.push(CourseFormPage(id: widget.id)).then((_) { if (mounted) _data.refresh(); }), child: const Text('Add it'))])),
               ]),
               if (people.isNotEmpty && _s.isEmpty) _box(context, [
@@ -1263,4 +1326,105 @@ class _CoursePaymentsPageState extends State<CoursePaymentsPage> {
           item: (_, x, __) => _Payment(x, who: true, onTap: () => _open(x['app'])),
         ),
       );
+}
+
+Widget _certPicture(BuildContext context, String url) => Semantics(label: 'Certificate', button: true, child: InkWell(onTap: () => _seePicture(context, url), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: AspectRatio(aspectRatio: 2480 / 1754, child: PassPic(url)))));
+
+/// A certificate: real or cancelled, whose it is, and the PDF for its owner. The QR code on the paper opens this.
+class CertificatePage extends StatefulWidget {
+  final String code;
+  const CertificatePage(this.code, {super.key});
+  @override
+  State<CertificatePage> createState() => _CertificatePageState();
+}
+
+class _CertificatePageState extends State<CertificatePage> with _Load {
+  @override
+  Future<Json> read() async { await GkApi.passes(); return _get('cert', {'code': widget.code}); }
+
+  @override
+  Widget build(BuildContext context) {
+    final x = j ?? {}, on = x['on'] == true, img = '${x['image'] ?? ''}', color = on ? _green : const Color(0xFFB91C1C);
+    return Scaffold(
+      backgroundColor: pageGrey(context),
+      appBar: AppBar(title: const Text('Certificate')),
+      body: j == null ? wait() : ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        _box(context, [Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(on ? Icons.verified : Icons.cancel, size: 30, color: Look.on(context, color)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(on ? 'This certificate is real' : 'This certificate was cancelled', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Look.on(context, color))),
+            Text(on ? 'The teacher or training center gave it on GoKonek.' : 'The teacher or training center cancelled it, so it is no longer valid.', style: const TextStyle(fontSize: 13.5, height: 1.45)),
+          ])),
+        ])]),
+        if (img.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 0), child: _certPicture(context, img)),
+        if (on) Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 0), child: Row(children: [
+          if ('${x['pdf']}'.isNotEmpty) ...[Expanded(child: FilledButton.icon(onPressed: () => Native.openWeb('${x['pdf']}'), icon: const Icon(Icons.download_outlined, size: 20), label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Download PDF')))), const SizedBox(width: 10)],
+          Expanded(child: OutlinedButton.icon(style: OutlinedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.surface), onPressed: () { Clipboard.setData(ClipboardData(text: '${x['url']}')); Native.say(context, 'Link copied'); }, icon: const Icon(Icons.link, size: 20), label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Copy link')))),
+        ])),
+        _box(context, [
+          for (final f in _opts(x['facts'])) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 4, child: Text('${f[0]}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))), Expanded(flex: 6, child: SelectableText('${f[1]}', style: const TextStyle(fontWeight: FontWeight.w600)))])),
+          if (_n(x['center']) > 0) TextButton(onPressed: () => Native.push(CenterPage(_n(x['center']))), child: const Text('See the training center')),
+        ]),
+        Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 0), child: Text('GoKonek shows who gave this certificate and to whom. GoKonek does not run the course and is not the one who gave it.', style: TextStyle(fontSize: 12.5, height: 1.45, color: Theme.of(context).colorScheme.onSurfaceVariant))),
+      ]),
+    );
+  }
+}
+
+/// The teacher gives a certificate, corrects the name on it, or cancels it.
+class CertFormPage extends StatefulWidget {
+  final int id;
+  const CertFormPage(this.id, {super.key});
+  @override
+  State<CertFormPage> createState() => _CertFormPageState();
+}
+
+class _CertFormPageState extends State<CertFormPage> with _Asks, _Load {
+  @override
+  Future<Json> read() async { await GkApi.passes(); return _get('cert_form', {'id': '${widget.id}'}); }
+  @override
+  void got() { asks.clear(); round++; ask('name', 'text', 'Name on the certificate', v: '${j!['name']}', req: true, max: 80); }
+
+  Future<void> _go() async {
+    if (!check({'name': val('name').length < 2 ? 'Enter the name for the certificate' : null})) return;
+    final owe = '${j!['balance']}', given = j!['key'] == 'given';
+    if (!given && owe.isNotEmpty && !await sure(context, 'There is still a balance of $owe', 'Give anyway')) return;
+    if (!mounted) return;
+    submit(() async {
+      await _send('cert_give', {'id': '${widget.id}', 'name': val('name'), if (owe.isNotEmpty) 'anyway': '1'});
+      await load();
+      if (mounted) Native.say(context, given ? 'Saved' : 'Given. The enrollee was notified.');
+    });
+  }
+
+  Future<void> _cancel() async {
+    if (!await sure(context, 'Cancel this certificate?', 'Cancel it', text: 'Anyone who scans its QR code will see that it is no longer valid.') || !mounted) return;
+    submit(() async { await _send('cert_cancel', {'id': '${widget.id}'}); await load(); if (mounted) Native.say(context, 'The certificate was cancelled.'); });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final x = j ?? {}, given = x['key'] == 'given', img = '${x['image'] ?? ''}';
+    return Scaffold(
+      backgroundColor: pageGrey(context),
+      appBar: AppBar(title: const Text('Certificate')),
+      bottomNavigationBar: j == null ? null : save(given ? 'Save the name' : 'Give certificate', _go),
+      body: j == null ? wait() : ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        _box(context, [
+          Text('${x['title']}', style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w800)),
+          Text('${x['who']}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 6),
+          Text('${x['label']}', style: TextStyle(fontWeight: FontWeight.w700, color: Look.on(context, given ? _green : _gold))),
+        ]),
+        if (img.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 0), child: _certPicture(context, img)),
+        _box(context, [const SizedBox(height: 4), q('name'), if (!given) const Text('Give it only when the enrollee completed the class. They are notified and can download the PDF.', style: TextStyle(fontSize: 13, height: 1.4))]),
+        if (given) _box(context, [
+          ListTile(leading: const Icon(Icons.verified_outlined), title: const Text('Open the certificate'), trailing: const Icon(Icons.chevron_right), onTap: () => Native.push(CertificatePage('${x['code']}'))),
+          ListTile(leading: const Icon(Icons.download_outlined), title: const Text('Download PDF'), onTap: () => Native.openWeb('${x['pdf']}')),
+          ListTile(leading: const Icon(Icons.cancel_outlined), title: const Text('Cancel certificate'), onTap: sending ? null : _cancel),
+        ], pad: const EdgeInsets.symmetric(vertical: 4)),
+      ]),
+    );
+  }
 }

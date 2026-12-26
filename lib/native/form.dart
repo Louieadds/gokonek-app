@@ -237,7 +237,7 @@ class _QuestionState extends State<Question> {
       default:
         w = TextField(
           controller: _t,
-          onChanged: (v) => f['v'] = v,
+          onChanged: (v) { f['v'] = v; if (f['live'] == true) widget.changed?.call(); },
           obscureText: type == 'password' && _hide,
           minLines: type == 'long' ? 3 : 1,
           maxLines: type == 'long' ? 10 : 1,

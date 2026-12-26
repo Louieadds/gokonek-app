@@ -13,11 +13,12 @@ class CourseSample {
   Json? _mine;
   Json _review(int id, String name, int stars, String text, {String reply = '', bool mine = false}) => {'id': id, 'name': say(name), 'avatar': '', 'verified': true, 'profile': 'https://gokonek.com/sample', 'stars': stars, 'text': say(text), 'reply': say(reply), 'course': say('Laptop Repair'), 'ago': 9000, 'mine': mine, 'can_reply': !mine, 'can_delete': mine};
   late final List<Json> _reviews = [_review(1, 'Aira Lim', 5, 'Ang linaw magturo.', reply: 'Salamat!'), _review(2, 'Paolo Reyes', 4, 'Maganda.')];
-  static const _payLabels = {'due': 'To pay: ₱1,200', 'sent': 'Payment being checked', 'paid': 'Paid', 'wait': 'Pay after your slot is confirmed'};
+  static const _payLabels = {'due': 'To pay: ₱1,200', 'sent': 'Payment being checked', 'paid': 'Fully paid', 'wait': 'Pay after your slot is confirmed'};
   Json _pay(String k) => {'key': k, 'label': _payLabels[k], 'can': k == 'due'};
-  Json _payment(int id, String status) => {'id': id, 'app': 2, 'no': 'CP-0000$id', 'name': say('Paolo Reyes'), 'avatar': '', 'amount': '₱1,200', 'method': 'GCash', 'ref': '1234567890', 'status': status, 'label': const {'sent': 'To check', 'paid': 'Paid', 'returned': 'Returned'}[status], 'note': status == 'returned' ? say('Hindi dumating') : '', 'date': 'Dec 26, 2026', 'file': status == 'sent' ? 'https://gokonek.com/x' : '', 'record': status == 'paid' ? 'https://gokonek.com/r' : ''};
+  Json _payment(int id, String status) => {'id': id, 'app': 2, 'no': 'CP-0000$id', 'name': say('Paolo Reyes'), 'avatar': '', 'amount': '₱1,200', 'method': 'GCash', 'ref': '1234567890', 'status': status, 'label': const {'sent': 'To check', 'paid': 'Paid', 'returned': 'Returned'}[status], 'note': status == 'returned' ? say('Hindi dumating') : '', 'date': 'Dec 26, 2026', 'balance': status == 'returned' ? '' : 'With balance: ₱500', 'full': false, 'file': status == 'sent' ? 'https://gokonek.com/x' : '', 'record': status == 'paid' ? 'https://gokonek.com/r' : ''};
   late final List<Json> _payments = [_payment(1, 'sent')];
-  Json _app(String s, [String note = '']) => {'id': s == 'confirmed' ? 1 : 3, 'pay': _pay(s == 'confirmed' ? 'due' : s == 'finished' ? 'paid' : 'wait'), 'status': s, 'label': _labels[s], 'note': say(note), 'ago': 7200};
+  String _cert = 'ready';
+  Json _app(String s, [String note = '']) => {'cert': s == 'finished' ? {'key': 'given', 'label': 'Certificate given', 'code': '7KQ2MXW9PA'} : null, 'id': s == 'confirmed' ? 1 : 3, 'pay': _pay(s == 'confirmed' ? 'due' : s == 'finished' ? 'paid' : 'wait'), 'status': s, 'label': _labels[s], 'note': say(note), 'ago': 7200};
   Json _course(int id, String title, String fee, [Json more = const {}]) => {'id': id, 'title': say(title), 'by': say('Sample Training Center'), 'center_id': 1, 'logo': '', 'stars': id == 800 ? 4.5 : 0, 'reviews': id == 800 ? 2 : 0, 'can_review': false, 'reviewed': false, 'image': '', 'fee': fee, 'free': fee == 'Free', 'date': 'Jan 16 - Feb 13, 2027', 'schedule': say('Saturdays, 9am to 4pm'), 'mode': 'Face-to-face', 'place': say('Tagaytay City, Cavite'), 'level': 'Beginner', 'certificate': true, 'sample': false, 'state': '', 'left': 10, 'days': 20, 'ago': 9000, 'mine': false, 'app': null, 'people': 0, 'fresh': 0, 'saved': false, 'url': 'https://gokonek.com/posts/$id', ...more};
   late final List<Json> _all = [
     _course(800, 'Laptop Repair', '₱3,500'),
@@ -52,13 +53,15 @@ class CourseSample {
         return {'ok': true, 'title': x!['title'], 'stars': 4.5, 'total': l.length, 'can': x['can_review'], 'my': _mine == null ? null : {'id': 9, 'stars': _mine!['stars'], 'text': _mine!['text']}, 'items': l, 'more': false};
       case 'enroll': return {'ok': true, 'title': x!['title'], 'by': x['by'], 'fee': x['fee'], 'free': false, 'name': 'Sample Member', 'phone': '', 'email': 'sample@example.com'};
       case 'form': return {'ok': true, 'web': false, 'now': {'mode': 'inperson', 'fees_currency': '15', if (x != null) ...{'title': x['title'], 'category': '40', 'location': 'Silang', 'fees': '500', 'description': 'Isang araw na klase para sa mga baguhan.'}}, 'cover': '', 'opts': _opts, 'cats': const [['40', 'Information Technology'], ['29', 'Cooking & Baking']], 'centers': [['1', say('Sample Training Center')]], 'currencies': const [['15', '₱ (PHP)']], 'today': '2026-12-26', 'cost': x == null ? '₱100.00' : '', 'balance': short ? '₱20.00' : '₱500.00', 'short': short};
+      case 'cert': return {'ok': true, 'on': q['code'] != 'OLD', 'facts': [['Name', say('Paolo Reyes')], ['Course', say('Cupcake Baking')], ['Certificate no.', 'GK-7KQ2M-XW9PA']], 'center': 1, 'image': q['code'] == 'OLD' ? '' : 'https://gokonek.com/x', 'url': 'https://gokonek.com/courses?verify=7KQ2MXW9PA', 'pdf': 'https://gokonek.com/p'};
+      case 'cert_form': return {'ok': true, 'title': say('My Class'), 'who': say('Paolo Reyes'), 'name': 'Paolo Reyes', 'key': _cert, 'label': _cert == 'given' ? 'Certificate given' : 'Certificate not given yet', 'code': '7KQ2MXW9PA', 'image': '', 'pdf': 'https://gokonek.com/p', 'balance': _cert == 'given' ? '' : '₱500'};
       case 'pay':
         final t = q['id'] == '2', k = !t ? 'due' : _payments.any((p) => p['status'] == 'sent') ? 'sent' : _payments.any((p) => p['status'] == 'paid') ? 'paid' : 'due';
-        return {'ok': true, 'id': 1, 'course': 802, 'teacher': t, 'title': say('Cupcake Baking'), 'with': say('Paolo Reyes'), 'uid': 4, 'chat': true, 'pay': _pay(k), 'fee': '₱1,200', 'paid': k == 'paid' ? '₱1,200' : '₱0', 'left': k == 'paid' ? '₱0' : '₱1,200', 'amount': k == 'paid' ? '0' : '1200', 'send': k == 'due', 'how': say('GCash 0900 000 0000'), 'qr': '', 'no_how': t, 'methods': [['gcash', 'GCash'], ['bank', 'Bank'], if (t) ['cash', 'Cash']], 'items': t ? _payments : const []};
+        return {'ok': true, 'id': 1, 'course': 802, 'teacher': t, 'title': say('Cupcake Baking'), 'with': say('Paolo Reyes'), 'uid': 4, 'chat': true, 'pay': _pay(k), 'fee': '₱1,200', 'paid': k == 'paid' ? '₱1,200' : '₱0', 'left': k == 'paid' ? '₱0' : '₱1,200', 'amount': k == 'paid' ? '0' : '1200', 'sign': '₱', 'send': k == 'due', 'how': say('GCash 0900 000 0000'), 'qr': '', 'no_how': t, 'methods': [['gcash', 'GCash'], ['bank', 'Bank'], if (t) ['cash', 'Cash']], 'items': t ? _payments : const []};
       case 'payments':
         return {'ok': true, 'title': say('My Class'), 'received': '₱10,000', 'waiting': '₱1,200', 'left': '₱1,200', 'total': _payments.length, 'no_how': true, 'steps': [for (final s in const ['sent', 'paid', 'returned']) [s, s == 'sent' ? 'To check' : s == 'paid' ? 'Paid' : 'Returned', _payments.where((p) => p['status'] == s).length]], 'people': [{'id': 2, 'name': say('Paolo Reyes'), 'pay': _pay('sent')}], 'items': [for (final p in _payments) if (q['step'] == null || p['status'] == q['step']) p], 'more': false, 'export': 'https://gokonek.com/e='};
       case 'people':
-        return {'ok': true, 'title': say('My Class'), 'chat': true, 'more': false, 'total': _people.length, 'steps': [for (final e in _labels.entries) [e.key, e.value, _people.where((p) => (p['app'] as Map)['status'] == e.key).length]], 'items': [for (final p in _people) if (q['step'] == null || (p['app'] as Map)['status'] == q['step']) p]};
+        return {'ok': true, 'certs': 1, 'title': say('My Class'), 'chat': true, 'more': false, 'total': _people.length, 'steps': [for (final e in _labels.entries) [e.key, e.value, _people.where((p) => (p['app'] as Map)['status'] == e.key).length]], 'items': [for (final p in _people) if (q['step'] == null || (p['app'] as Map)['status'] == q['step']) p]};
     }
     return {'ok': false};
   }
@@ -76,6 +79,9 @@ class CourseSample {
       case 'center_save': return {'go': 'https://gokonek.com/courses?center=1'};
       case 'alert_save': if ((q['query'] ?? '') == 'baking') return {'message': 'You already have this alert'}; _alerts.insert(0, {'id': 2, 'text': q['query']}); return {'template': ''};
       case 'alert_delete': _alerts.removeWhere((x) => '${x['id']}' == q['id']); return {'template': ''};
+      case 'cert_give': _cert = 'given'; return {'ok': true, 'template': ''};
+      case 'cert_cancel': _cert = 'cancelled'; return {'ok': true, 'template': ''};
+      case 'cert_all': return {'ok': true, 'n': 1};
       case 'pay_set': final i = _payments.indexWhere((p) => '${p['id']}' == q['payment']); _payments[i] = _payment(i + 1, q['status']!); return {'ok': true, 'template': ''};
       case 'pay_send': _payments.insert(0, _payment(_payments.length + 1, 'paid')); return {'ok': true, 'template': ''};
       case 'status': _people.firstWhere((x) => '${x['id']}' == q['id'])['app'] = _app(q['status']!, q['note'] ?? ''); return {'ok': true, 'sent': q['status'] != 'new', 'open': ''};
