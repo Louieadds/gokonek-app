@@ -1651,7 +1651,7 @@ class _LessonFormPageState extends State<LessonFormPage> with _Asks, _Load {
   String _video = '', _was = '', _file = '';
   XFile? _doc;
   double? _sent;
-  bool _stop = false, _noFile = false;
+  bool _stop = false, _noFile = false, _ai = false;
   List<Json> _quiz = [];
 
   @override
@@ -1701,6 +1701,21 @@ class _LessonFormPageState extends State<LessonFormPage> with _Asks, _Load {
     }
   }
 
+  /// The AI drafts questions from the text and file of this lesson. Nothing is saved until the teacher taps Save.
+  Future<void> _write() async {
+    if (_ai) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _ai = true);
+    try {
+      final body = {if (widget.id != null) 'id': '${widget.id}', 'post_id': '${j!['post']}', 'title': val('title'), 'text': val('text'), 'quiz': jsonEncode(_quiz), if (_noFile) 'remove_file': '1'};
+      final r = _doc == null ? await GkApi.postSlow('/includes/ajax/posts/course.php?do=quiz_ai', body) : await GkApi.postFile('/includes/ajax/posts/course.php?do=quiz_ai', body, 'file', _doc!.path, _doc!.name);
+      if (!mounted) return;
+      setState(() { _quiz.addAll(_maps(r['quiz'])); j!['ai'] = {'on': true, 'left': _n(r['left'])}; });
+      Native.say(context, 'Check every question and answer before you save.');
+    } catch (e) { if (mounted) Native.say(context, e); }
+    if (mounted) setState(() => _ai = false);
+  }
+
   Future<void> _question(int? i) async {
     final r = await Native.push<Json>(QuestionPage(i == null ? const {} : _quiz[i], no: (i ?? _quiz.length) + 1));
     if (r == null || !mounted) return;
@@ -1710,6 +1725,7 @@ class _LessonFormPageState extends State<LessonFormPage> with _Asks, _Load {
   void _go() {
     final tube = val('youtube');
     if (_sent != null) return Native.say(context, 'Please wait until the video is sent');
+    if (_ai) return Native.say(context, 'Please wait until the questions are ready');
     if (!check({
       'title': val('title').length < 2 ? 'Enter the title of the lesson' : null,
       'youtube': tube.isNotEmpty && _video.isNotEmpty ? 'Use an uploaded video or a YouTube link, not both' : null,
@@ -1765,6 +1781,12 @@ class _LessonFormPageState extends State<LessonFormPage> with _Asks, _Load {
             for (final (i, x) in _quiz.indexed) ListTile(contentPadding: EdgeInsets.zero, leading: Text('${i + 1}.', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)), title: Text('${x['q']}', maxLines: 2, overflow: TextOverflow.ellipsis), subtitle: Text('Answer: ${(x['a'] as List)[_n(x['ok'])]}', maxLines: 1, overflow: TextOverflow.ellipsis), trailing: const Icon(Icons.edit_outlined, size: 20), onTap: sending ? null : () => _question(i)),
             const SizedBox(height: 10),
             SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: sending || _quiz.length >= 30 ? null : () => _question(null), icon: const Icon(Icons.add, size: 20), label: const Text('Add a question'))),
+            if (_map(j!['ai'])['on'] == true) ...[
+              const SizedBox(height: 8),
+              SizedBox(width: double.infinity, child: FilledButton.tonalIcon(onPressed: _ai || sending || _sent != null || _quiz.length >= 30 || _n(_map(j!['ai'])['left']) < 1 ? null : _write, icon: _ai ? _busyRing(18) : const Icon(Icons.auto_awesome_outlined, size: 20), label: Text(_ai ? 'Reading the lesson...' : 'Write the quiz for me'))),
+              const SizedBox(height: 6),
+              Text('The AI reads the text and file of this lesson and adds up to 5 questions. It cannot read the video. ${_n(_map(j!['ai'])['left'])} left this month.', style: grey),
+            ],
             if (_quiz.isNotEmpty) ...[const SizedBox(height: 14), q('quiz_pass')],
           ]),
           _box(context, [q('free'), q('draft')]),

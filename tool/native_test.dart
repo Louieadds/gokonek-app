@@ -1215,6 +1215,21 @@ void main() {
     await tap(find.text('Save'));
     expect(jsonDecode(sent.single['quiz']!), [{'q': '2 + 2?', 'a': ['3', '4'], 'ok': 1}]);
     expect(sent.single['quiz_pass'], '70');
+    // the AI drafts questions; they are saved only with the lesson
+    sent.clear();
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(page(const LessonFormPage(post: 803)));
+    await settle(t);
+    await type('Title', 'Gawa ng AI');
+    await type('Text', 'Patayin muna ang laptop.');
+    for (var i = 0; i < 12 && find.text('Write the quiz for me').evaluate().isEmpty; i++) { await t.drag(find.byType(ListView).first, const Offset(0, -250)); await settle(t); }
+    await tap(find.text('Write the quiz for me'));
+    expect(sent.single['path'], contains('do=quiz_ai'));
+    expect(sent.single['text'], 'Patayin muna ang laptop.');
+    expect(find.text('Answer: Ang laptop'), findsOneWidget);
+    expect(find.textContaining('29 left this month'), findsOneWidget);
+    await tap(find.text('Save'));
+    expect(jsonDecode(sent.last['quiz']!), hasLength(1));
     expect(t.takeException(), isNull);
     lessons = CourseSample((_) => long);
     await t.pumpWidget(const SizedBox());

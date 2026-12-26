@@ -63,6 +63,12 @@ class GkApi {
     return _answer(await _send(http.Request('POST', Uri.parse('${AppConfig.site}$path'))..bodyFields = body..headers.addAll(headers)));
   }
 
+  /// The same, for a page that needs up to a minute to answer.
+  static Future<Json> postSlow(String path, Map<String, String> body) async {
+    if (sample != null) return sample!('post', {'path': path, ...body});
+    return _answer(await _send(http.Request('POST', Uri.parse('${AppConfig.site}$path'))..bodyFields = body, seconds: 75));
+  }
+
   /// Reads from one of the site's own ajax pages.
   static Future<Json> read(String path, Map<String, String> q) async {
     if (sample != null) return sample!('read', {'path': path, ...q});

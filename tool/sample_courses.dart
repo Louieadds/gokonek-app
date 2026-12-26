@@ -65,7 +65,7 @@ class CourseSample {
       case 'lesson':
         final l = _less.firstWhere((e) => '${e['id']}' == q['id']);
         return {'ok': true, ...l, 'post': 802, 'course': say('Cupcake Baking'), 'teacher': l['id'] == 3, 'member': l['id'] != 3, 'text': say('Basahin muna ito.'), 'video': l['id'] == 1 ? {'state': 'ready', 'src': 'https://gokonek.com/v.m3u8', 'thumb': ''} : l['id'] == 3 ? {'state': 'wait', 'src': '', 'thumb': ''} : null, 'at': 40, 'youtube': l['id'] == 2 ? 'dQw4w9WgXcQ' : '', 'file': l['id'] == 2 ? null : {'name': say('Checklist.pdf'), 'about': 'PDF, 1.2 MB', 'url': 'https://gokonek.com/f'}, 'next': l['id'] == 1 ? 2 : 0, 'quiz': l['id'] == 1 ? null : quiz(teacher: l['id'] == 3)};
-      case 'lesson_form': return {'ok': true, 'post': 803, 'can_video': true, 'files': const ['pdf', 'docx', 'pptx', 'xlsx'], 'max': 50, 'quiz': q['id'] == null ? const [] : [{'q': say('Ano ang gamit?'), 'a': [say('Martilyo'), say('Screwdriver')], 'ok': 1}], 'pass': 70, 'passes': const [50, 70, 100], 'now': q['id'] == null ? null : {'title': 'Mga gamit', 'text': say('Basahin'), 'video': 'videos/a.m3u8', 'youtube': '', 'file': say('Checklist.pdf'), 'free': true, 'draft': false}};
+      case 'lesson_form': return {'ok': true, 'post': 803, 'can_video': true, 'files': const ['pdf', 'docx', 'pptx', 'xlsx'], 'max': 50, 'quiz': q['id'] == null ? const [] : [{'q': say('Ano ang gamit?'), 'a': [say('Martilyo'), say('Screwdriver')], 'ok': 1}], 'pass': 70, 'passes': const [50, 70, 100], 'ai': {'on': true, 'left': 30}, 'now': q['id'] == null ? null : {'title': 'Mga gamit', 'text': say('Basahin'), 'video': 'videos/a.m3u8', 'youtube': '', 'file': say('Checklist.pdf'), 'free': true, 'draft': false}};
       case 'cert': return {'ok': true, 'on': q['code'] != 'OLD', 'facts': [['Name', say('Paolo Reyes')], ['Course', say('Cupcake Baking')], ['Certificate no.', 'GK-7KQ2M-XW9PA']], 'center': 1, 'image': q['code'] == 'OLD' ? '' : 'https://gokonek.com/x', 'url': 'https://gokonek.com/courses?verify=7KQ2MXW9PA', 'pdf': 'https://gokonek.com/p'};
       case 'cert_form': return {'ok': true, 'title': say('My Class'), 'who': say('Paolo Reyes'), 'name': 'Paolo Reyes', 'key': _cert, 'label': _cert == 'given' ? 'Certificate given' : 'Certificate not given yet', 'code': '7KQ2MXW9PA', 'image': '', 'pdf': 'https://gokonek.com/p', 'balance': _cert == 'given' ? '' : '₱500'};
       case 'pay':
@@ -93,6 +93,7 @@ class CourseSample {
       case 'alert_save': if ((q['query'] ?? '') == 'baking') return {'message': 'You already have this alert'}; _alerts.insert(0, {'id': 2, 'text': q['query']}); return {'template': ''};
       case 'alert_delete': _alerts.removeWhere((x) => '${x['id']}' == q['id']); return {'template': ''};
       case 'lesson_mark': final l = _less.firstWhere((e) => '${e['id']}' == q['id']); if (q['done'] != null) l['done'] = q['done'] == '1'; return {'ok': true, 'done': _less.where((e) => e['done'] == true).length, 'of': 2};
+      case 'quiz_ai': return {'ok': true, 'left': 29, 'quiz': [{'q': say('Ano ang papatayin muna?'), 'a': [say('Ang ilaw'), say('Ang laptop')], 'ok': 1}]};
       case 'quiz_send':
         final a = q['answers'], ok = a == '[0,1]';
         if (ok) _less.firstWhere((e) => '${e['id']}' == q['id'])['done'] = true;
