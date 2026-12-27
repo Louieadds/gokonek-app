@@ -7,6 +7,7 @@ import 'api.dart';
 import 'post.dart';
 import 'video.dart';
 import 'widgets.dart';
+import 'stars.dart';
 
 /// Reels, swiped up and down. The next one is loaded while the current one plays, so it starts at once.
 class ReelsScreen extends StatefulWidget {
@@ -146,9 +147,9 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
           Positioned(
             right: 8, bottom: 20,
             child: Column(children: [
-              _side('${x['mine']}'.isEmpty ? const Icon(Icons.favorite_border, color: Colors.white, size: 32) : Text(reactions[x['mine']] ?? '❤️', style: const TextStyle(fontSize: 28)), count(x['likes'] as int? ?? 0), 'Like',
+              StarPop('p${x['id']}', x['stars'] as int? ?? 0, child: _side('${x['mine']}'.isEmpty ? const Icon(Icons.favorite_border, color: Colors.white, size: 32) : Text(reactions[x['mine']] ?? '❤️', style: const TextStyle(fontSize: 28)), count(x['likes'] as int? ?? 0), 'Like',
                   () => doReact(context, x, '${x['mine']}'.isEmpty ? 'love' : '${x['mine']}', () { if (mounted) setState(() {}); }),
-                  onLong: () => pickReaction(context, (r) { if (x['mine'] != r) doReact(context, x, r, () { if (mounted) setState(() {}); }); })),
+                  onLong: () => pickReaction(context, (r) { if (x['mine'] != r) doReact(context, x, r, () { if (mounted) setState(() {}); }); }))),
               if (x['comments_off'] != true) _side(const Icon(Icons.mode_comment_outlined, color: Colors.white, size: 30), count(x['comments'] as int? ?? 0), 'Comments', () => Native.push(PostPage(id: x['id'] as int, post: x))),
               _side(const Icon(Icons.reply, textDirection: TextDirection.rtl, color: Colors.white, size: 32), count(x['shares'] as int? ?? 0), 'Share', () => sharePost(context, x, () { if (mounted) setState(() {}); })),
             ]),

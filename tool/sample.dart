@@ -27,7 +27,7 @@ Json _post(int id, int by, int ago, String text, [Json more = const {}]) => {
 Json _product(String name, String price, String place, String cat, [String st = 'old']) => {'name': name, 'price': price, 'place': place, 'category': cat, 'status': st, 'sold': false, 'store': 'https://gokonek.com/market?seller=sample'};
 
 final List<Json> _posts = [
-  _post(101, 2, 480, 'Good morning mga ka-GoKonek! ☕ Bukas na ulit ang shop namin sa Tagaytay. Dala na ang mga laptop na mabagal, libre ang check-up hanggang Sabado.', {'photos': [pic('laptopfix')], 'feel': 'is Feeling Happy', 'place': 'Tagaytay City'}),
+  _post(101, 2, 480, 'Good morning mga ka-GoKonek! ☕ Bukas na ulit ang shop namin sa Tagaytay. Dala na ang mga laptop na mabagal, libre ang check-up hanggang Sabado.', {'photos': [pic('laptopfix')], 'feel': 'is Feeling Happy', 'place': 'Tagaytay City', 'top': ['super', 'like', 'love'], 'stars': 2}),
   _post(102, 5, 2100, 'Merry Christmas sa inyong lahat! 🎄', {'color': {'id': 1, 'a': '#8E1230', 'b': '#E0762B', 'image': '', 'ink': '#FFFFFF'}, 'feel': 'is Celebrating Christmas', 'comments': 9}),
   _post(103, 4, 3900, 'Lipat bahay weekend! Salamat sa mga tumulong. Eto ang bago naming tambayan.', {'photos': [pic('home1'), pic('home2'), pic('home3'), pic('home4'), pic('home5')], 'top': ['love', 'wow']}),
   {'type': 'ad', 'ad': 5, 'token': 't', 'name': 'AgarwoodPH Forest Tree Nursery', 'avatar': pic('agarwood'), 'verified': true, 'site': 'gokonek.com', 'why': ['Members in Cavite'], 'text': 'Agarwood seedlings, ready to plant. Visit the nursery in Silang.', 'title': 'Agarwood seedlings', 'image': pic('agarwood'), 'video': '', 'url': '$_site/agarwood', 'cta': 'Learn More'},

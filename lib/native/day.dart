@@ -17,6 +17,7 @@ import 'look.dart';
 import 'profile.dart';
 import 'video.dart';
 import 'widgets.dart';
+import 'stars.dart';
 
 const dayFaces = ['❤️', '😂', '😮', '😢', '👏', '🔥'];
 
@@ -201,6 +202,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
     final was = _x['react'];
     setState(() { _flying = e; _keep('react', e); });
     _fly.forward(from: 0);
+    if (e == '🌟') starBurst(context);
     if (!await _do('p_react', {'emoji': e}, '') && mounted) setState(() => _keep('react', was));
   }
 
@@ -337,7 +339,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
           if (_mine && _can('viewers'))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child: TextButton.icon(onPressed: _viewers, style: TextButton.styleFrom(foregroundColor: Colors.white), icon: const Icon(Icons.visibility_outlined), label: Text(_seen[_m['id']] == null ? 'Viewers' : '${_seen[_m['id']]} viewer${_seen[_m['id']] == 1 ? '' : 's'}${'${_faces[_m['id']] ?? ''}'.isEmpty ? '' : '  ${_faces[_m['id']]}'}')),
+              child: StarPop('d${_m['id']}', '${_faces[_m['id']] ?? ''}'.contains('🌟') ? 1 : 0, child: TextButton.icon(onPressed: _viewers, style: TextButton.styleFrom(foregroundColor: Colors.white), icon: const Icon(Icons.visibility_outlined), label: Text(_seen[_m['id']] == null ? 'Viewers' : '${_seen[_m['id']]} viewer${_seen[_m['id']] == 1 ? '' : 's'}${'${_faces[_m['id']] ?? ''}'.isEmpty ? '' : '  ${_faces[_m['id']]}'}'))),
             ),
           if (reply && !_focus.hasFocus && _quick.isNotEmpty)
             SizedBox(
@@ -475,7 +477,7 @@ class _ViewersSheetState extends State<ViewersSheet> {
                     for (final t in (p['said'] as List? ?? []))
                       Container(margin: const EdgeInsets.only(top: 4), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(14)), child: Text('$t', style: TextStyle(fontSize: 15, color: Theme.of(context).colorScheme.onSurface))),
                   ]),
-                  trailing: '${p['react'] ?? ''}'.isEmpty ? null : Text('${p['react']}', style: const TextStyle(fontSize: 28)),
+                  trailing: '${p['react'] ?? ''}'.isEmpty ? null : StarPop('v${widget.id}${p['url']}', p['react'] == '🌟' ? 1 : 0, child: Text('${p['react']}', style: const TextStyle(fontSize: 28))),
                   onTap: () => go(p),
                 ),
               const Padding(padding: EdgeInsets.all(16), child: Text('Only you can see this list.', textAlign: TextAlign.center)),

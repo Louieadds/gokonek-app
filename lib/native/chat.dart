@@ -19,6 +19,7 @@ import 'save.dart';
 import 'video.dart';
 import 'wallet.dart' show fileSize;
 import 'widgets.dart';
+import 'stars.dart';
 
 /// Messages: the list of chats.
 class ChatsScreen extends StatefulWidget {
@@ -271,6 +272,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     final f = _faces.whereType<List>().where((x) => x[0] == k).firstOrNull;
     void put(dynamic mine, dynamic l) { for (final x in _m) { if (x['id'] == m['id']) { x['react'] = mine; x['marks'] = l; } } }
     setState(() => put(k, f == null ? const [] : [[f[1], 1]]));
+    if (k == 'super') { StarSeen.put('m${m['id']}', starsIn(marks) + 1); starBurst(context); }
     try {
       final s = (await GkApi.post('/includes/ajax/chat/actions.php', {'do': 'react', 'message_id': '${m['id']}', 'reaction': k}))['state'];
       if (mounted && s is Map) setState(() => put(s['mine'], s['marks']));
@@ -567,7 +569,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   margin: const EdgeInsets.only(top: 3),
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(14), border: '${m['react'] ?? ''}'.isEmpty ? null : Border.all(color: AppConfig.brand)),
-                  child: Text([for (final x in (m['marks'] as List).whereType<List>()) '${x[0]}${(x[1] as int? ?? 1) > 1 ? ' ${x[1]}' : ''}'].join('  '), style: TextStyle(fontSize: 14, color: c.onSurface)),
+                  child: StarPop('m${m['id']}', starsIn(m['marks']), child: Text([for (final x in (m['marks'] as List).whereType<List>()) '${x[0]}${(x[1] as int? ?? 1) > 1 ? ' ${x[1]}' : ''}'].join('  '), style: TextStyle(fontSize: 14, color: c.onSurface))),
                 ),
               )
             else if (m['marks'] == null && (m['top'] as List? ?? []).isNotEmpty) Text([for (final r in m['top'] as List) reactions['$r'] ?? ''].join(), style: const TextStyle(fontSize: 15)),

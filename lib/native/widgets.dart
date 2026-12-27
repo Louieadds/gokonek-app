@@ -16,6 +16,7 @@ import 'profile.dart';
 import 'save.dart';
 import 'share_out.dart';
 import 'site.dart';
+import 'stars.dart';
 import 'video.dart';
 
 /// The same list as includes/gk-reactions.php on the website.
@@ -133,6 +134,9 @@ Future<void> doReact(BuildContext context, Json p, String reaction, VoidCallback
   p['sending'] = true;
   p['mine'] = off ? '' : reaction;
   p['likes'] = likes + (off ? -1 : (was.isEmpty ? 1 : 0));
+  final stars = p['stars'] as int? ?? 0;
+  p['stars'] = stars + (!off && reaction == 'super' ? 1 : was == 'super' ? -1 : 0);
+  if (!off && reaction == 'super') { StarSeen.put('${comment ? 'c' : 'p'}${p['id']}', stars + 1); starBurst(context); }
   changed();
   HapticFeedback.selectionClick();
   try {
@@ -140,6 +144,7 @@ Future<void> doReact(BuildContext context, Json p, String reaction, VoidCallback
   } catch (e) {
     p['likes'] = likes;
     p['mine'] = was;
+    p['stars'] = stars;
     if (context.mounted) Native.say(context, e);
   }
   p.remove('sending');
@@ -418,7 +423,7 @@ class _PostCardState extends State<PostCard> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
               child: Row(children: [
-                if (likes > 0) InkWell(onTap: () => Native.push(WhoPage('post', p['id'] as int)), child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('${(p['top'] as List? ?? []).map((k) => reactions[k] ?? '').join()} ${count(likes)}', style: small))),
+                if (likes > 0) InkWell(onTap: () => Native.push(WhoPage('post', p['id'] as int)), child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: StarPop('p${p['id']}', p['stars'] as int? ?? 0, child: Text('${(p['top'] as List? ?? []).map((k) => reactions[k] ?? '').join()} ${count(likes)}', style: small)))),
                 const SizedBox(width: 12),
                 Expanded(child: Text([if (comments > 0) '${count(comments)} comment${comments == 1 ? '' : 's'}', if (shares > 0) '${count(shares)} share${shares == 1 ? '' : 's'}'].join(' · '), textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: small)),
               ]),

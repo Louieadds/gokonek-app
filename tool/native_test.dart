@@ -41,6 +41,7 @@ import 'package:gokonek_app/native/share_in.dart';
 import 'package:gokonek_app/native/more.dart';
 import 'package:gokonek_app/native/save.dart';
 import 'package:gokonek_app/native/site.dart';
+import 'package:gokonek_app/native/stars.dart';
 import 'package:gokonek_app/native/keep.dart';
 import 'package:gokonek_app/native/layer.dart';
 import 'package:gokonek_app/native/look.dart';
@@ -624,6 +625,44 @@ void main() {
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Superlike: stars when it is given, once when it is opened, never for another reaction', (t) async {
+    small(t);
+    StarSeen.reset();
+    final stars = find.byWidgetPredicate((w) => '${w.runtimeType}' == '_Burst');
+    GkApi.sample = (a, q) async => sample(a, q);
+    final p = post(77, {'likes': 3, 'top': ['super'], 'stars': 1}), plain = post(78, {'likes': 3, 'top': ['like']});
+    Future<void> show(Json x) async { await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Scaffold(body: SingleChildScrollView(child: PostCard(x, changed: () {}))))); for (var i = 0; i < 6; i++) { await t.pump(const Duration(milliseconds: 100)); } }
+    Future<void> clear() async { await t.pumpWidget(const SizedBox()); await t.pump(const Duration(seconds: 3)); }
+    await show(p);
+    expect(stars, findsOneWidget);
+    await t.pump(const Duration(seconds: 2));
+    await t.pump();
+    expect(stars, findsNothing); // it goes away by itself
+    await clear();
+    await show(p);
+    expect(stars, findsNothing); // celebrated already
+    await clear();
+    await show({...p, 'stars': 2});
+    expect(stars, findsOneWidget); // one more came
+    await clear();
+    await show(plain);
+    expect(stars, findsNothing);
+    final x = t.element(find.byType(PostCard));
+    doReact(x, plain, 'love', () {});
+    await t.pump(const Duration(milliseconds: 50));
+    expect(stars, findsNothing);
+    await t.pump(const Duration(milliseconds: 300));
+    doReact(x, plain, 'super', () {});
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    expect(stars, findsOneWidget);
+    expect((plain['stars'], StarSeen.has('p78', 1)), (1, true));
+    expect(starsIn([['👍', 2], ['🌟', 3]]), 3);
+    expect(t.takeException(), isNull);
+    await clear();
+    StarSeen.reset();
   });
 
   testWidgets('Posts: hold React for Superlike and more', (t) async {

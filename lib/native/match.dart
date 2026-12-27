@@ -15,6 +15,7 @@ import 'people.dart';
 import 'place.dart';
 import 'talk.dart';
 import 'widgets.dart';
+import 'stars.dart';
 
 const _rose = Color(0xFFE11D62), _good = Color(0xFF15803D), _star = Color(0xFF2563EB);
 List<Json> _maps(dynamic l) => [for (final x in (l as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -77,6 +78,7 @@ class _MatchPageState extends State<MatchPage> {
     try {
       final j = await GkApi.match(what, {'target': '${x['id']}', if (note.isNotEmpty) 'message': note});
       if (!mounted) return true;
+      if (what == 'superlike') starBurst(context);
       setState(() => _left = Map<String, dynamic>.from(_map(j['remaining'])));
       if (j['matched'] == true) _matched(_map(j['match']));
       return true;
