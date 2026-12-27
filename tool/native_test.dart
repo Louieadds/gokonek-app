@@ -498,7 +498,8 @@ void main() {
     expect(shop.sent.any((q) => q['path']!.contains('do=owner_offer')), false);
     // the menu of a comment on a post of the page
     await open(const PostPage(id: 11));
-    await t.scrollUntilVisible(find.byTooltip('More').last, 200, scrollable: find.byType(Scrollable).first); await settle(t);
+    await t.scrollUntilVisible(find.text('Comment 3'), 200, scrollable: find.byType(Scrollable).first); await settle(t);
+    await t.drag(find.byType(ListView).first, const Offset(0, -300)); await settle(t);
     await t.tap(find.byTooltip('More').last); await settle(t);
     await t.tap(find.text('Hide comment')); await settle(t);
     expect([shop.sent.last['comment'], shop.sent.last['hide']], ['3', '1']);
@@ -588,7 +589,7 @@ void main() {
     expect(FundingSend.now.value, isNull);
     await open(const FundingFormPage()); // the ready cover follows what the request is for
     await t.scrollUntilVisible(find.text('What is it for? *'), 100, scrollable: find.byType(Scrollable).first); await settle(t);
-    await t.drag(find.byType(ListView).first, const Offset(0, -120)); await settle(t);
+    await t.drag(find.byType(ListView).first, const Offset(0, 120)); await settle(t);
     await t.tap(find.text('What is it for? *'), warnIfMissed: false); await settle(t);
     await t.tap(find.text('Calamity').last); await settle(t);
     expect(find.descendant(of: find.byType(InputDecorator), matching: find.text('Calamity')), findsOneWidget);
