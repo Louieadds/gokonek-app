@@ -143,6 +143,27 @@ class _CertLine extends StatelessWidget {
   }
 }
 
+/// The newest message of the teacher, and the way to all of them.
+class _NoticeLine extends StatelessWidget {
+  final Json x, a;
+  final VoidCallback changed;
+  const _NoticeLine(this.x, this.a, this.changed);
+  @override
+  Widget build(BuildContext context) => _n(a['notices']) == 0 ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 10), child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => Native.push(NoticesPage(x['id'] as int)).then((_) => changed()),
+        child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.campaign_outlined, size: 21, color: Look.on(context, _navy)),
+          const SizedBox(width: 9),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${a['notice']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.4)),
+            Text('Messages from the teacher (${a['notices']})', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Look.on(context, _navy))),
+          ])),
+          const Icon(Icons.chevron_right, size: 20),
+        ])),
+      ));
+}
+
 String _lessonsText(int n) => '$n online lesson${n == 1 ? '' : 's'}';
 
 /// How many lessons the member finished, and the button to go on.
@@ -238,6 +259,7 @@ class _CourseCard extends StatelessWidget {
             const Divider(height: 22),
             if (enrolled) ...[
               _MyStep(app),
+              _NoticeLine(x, app, changed),
               _LessonLine(x, app, changed),
               _PayLine(app, changed),
               _CertLine(app, changed),
@@ -251,6 +273,7 @@ class _CourseCard extends StatelessWidget {
               icon: const Icon(Icons.groups_outlined, size: 20),
               label: FittedBox(fit: BoxFit.scaleDown, child: Text(_n(x['people']) == 0 ? 'No enrollees yet' : '${count(_n(x['people']))} enrollee${_n(x['people']) == 1 ? '' : 's'}${_n(x['fresh']) > 0 ? ' · ${_n(x['fresh'])} new' : ''}')),
             )),
+            if (_n(x['people']) > 0) SizedBox(width: double.infinity, child: TextButton.icon(onPressed: () => Native.push(NoticesPage(x['id'] as int)).then((_) => changed()), icon: const Icon(Icons.campaign_outlined, size: 20), label: const Text('Message all enrollees'))),
             SizedBox(width: double.infinity, child: TextButton.icon(onPressed: () => Native.push(CourseFormPage(copy: x['id'] as int)).then((_) => changed()), icon: const Icon(Icons.copy_outlined, size: 18), label: const Text('Copy this course'))),
             SizedBox(width: double.infinity, child: TextButton.icon(onPressed: () => Native.push(LessonsPage(x['id'] as int)).then((_) => changed()), icon: const Icon(Icons.play_circle_outline, size: 19), label: Text(_n(x['lessons']) == 0 ? 'Add online lessons' : 'Lessons (${x['lessons']})'))),
             if (x['pays'] == true) SizedBox(width: double.infinity, child: TextButton.icon(onPressed: () => Native.push(CoursePaymentsPage(x['id'] as int)).then((_) => changed()), icon: const Icon(Icons.receipt_long_outlined, size: 19), label: Text(_n(x['pay_new']) > 0 ? 'Payments (${x['pay_new']} to check)' : 'Payments'))),
@@ -543,7 +566,7 @@ class _CoursePageState extends State<CoursePage> with _Load {
           ]),
         ]),
         if (x['sample'] == true) _box(context, [Text('This is a sample that shows how a course looks. It is not a real class, so you cannot enroll.', style: TextStyle(fontSize: 13.5, height: 1.4, color: Look.on(context, const Color(0xFF92400E))))], pad: const EdgeInsets.all(13)),
-        if (app != null) _box(context, [_title('Your enrollment'), _MyStep(app), _LessonLine(x, app, () { if (mounted) load(); }), _PayLine(app, () { if (mounted) load(); }), _CertLine(app, () { if (mounted) load(); }), if (x['can_review'] == true) Padding(padding: const EdgeInsets.only(top: 12), child: SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _reviews, icon: const Icon(Icons.star_outline, size: 20), label: Text(x['reviewed'] == true ? 'My review' : 'Leave a review'))))]),
+        if (app != null) _box(context, [_title('Your enrollment'), _MyStep(app), _NoticeLine(x, app, () { if (mounted) load(); }), _LessonLine(x, app, () { if (mounted) load(); }), _PayLine(app, () { if (mounted) load(); }), _CertLine(app, () { if (mounted) load(); }), if (x['can_review'] == true) Padding(padding: const EdgeInsets.only(top: 12), child: SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _reviews, icon: const Icon(Icons.star_outline, size: 20), label: Text(x['reviewed'] == true ? 'My review' : 'Leave a review'))))]),
         _box(context, [
           _title('Details'),
           for (final f in _opts(x['facts'])) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 4, child: Text('${f[0]}', style: TextStyle(color: c.onSurfaceVariant))), Expanded(flex: 6, child: Text('${f[1]}', style: const TextStyle(fontWeight: FontWeight.w600)))])),
@@ -852,6 +875,7 @@ class _EnrolleesPageState extends State<EnrolleesPage> {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if ('${f['title'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 2), child: Text('${f['title']}', style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w800))),
               if (steps.isNotEmpty) Pills([('All (${_n(f['total'])})', _s.isEmpty, () => _to('')), for (final s in steps) ('${s[1]} (${_n(s[2])})', _s == '${s[0]}', () => _to('${s[0]}'))]),
+              if (_n(f['total']) > 0) Padding(padding: const EdgeInsets.fromLTRB(10, 2, 10, 10), child: OutlinedButton.icon(onPressed: () => Native.push(NoticesPage(widget.id)), icon: const Icon(Icons.campaign_outlined, size: 20), label: const Text('Message all enrollees'))),
               if (_n(f['certs']) > 0) _box(context, [
                 Text('${f['certs']} finished without a certificate yet', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                 const Padding(padding: EdgeInsets.only(top: 3, bottom: 10), child: Text('Give it only to those who completed the class.', style: TextStyle(fontSize: 13.5, height: 1.4))),
@@ -1946,4 +1970,83 @@ class _QuestionPageState extends State<QuestionPage> {
           ])),
         ])]),
       );
+}
+
+/// One message of the teacher to all enrollees. Enrollees read the same page without the form.
+class NoticesPage extends StatefulWidget {
+  final int id;
+  const NoticesPage(this.id, {super.key});
+  @override
+  State<NoticesPage> createState() => _NoticesPageState();
+}
+
+class _NoticesPageState extends State<NoticesPage> with _Load {
+  final _text = TextEditingController();
+  String _to = '';
+  bool _busy = false;
+  @override
+  Future<Json> read() => _get('notices', {'id': '${widget.id}'});
+  @override
+  void dispose() { _text.dispose(); super.dispose(); }
+  List<List> get _groups => [for (final g in _opts(j?['groups'])) if (_n(g[2]) > 0) g];
+  List get _on => _groups.firstWhere((g) => '${g[0]}' == _to, orElse: () => _groups.first);
+
+  void _quick(String t) {
+    final was = _text.text.trimRight(), now = was.isEmpty ? t : '$was\n$t';
+    _text.value = TextEditingValue(text: now, selection: TextSelection.collapsed(offset: now.length));
+  }
+
+  Future<void> _go() async {
+    final t = _text.text.trim(), g = _on, n = _n(g[2]);
+    if (t.length < 3) return Native.say(context, 'Write the message');
+    FocusScope.of(context).unfocus();
+    if (!await sure(context, 'Send to $n enrollee${n == 1 ? '' : 's'}?', 'Send', text: 'Each one gets a notification.') || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final r = await _send('notice_send', {'post_id': '${widget.id}', 'audience': '${g[0]}', 'text': t});
+      _text.clear();
+      if (mounted) Native.say(context, 'Sent to ${_n(r['n'])} enrollee${_n(r['n']) == 1 ? '' : 's'}');
+      await load();
+    } catch (e) { if (mounted) Native.say(context, e); }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _delete(int id) async {
+    if (!await sure(context, 'Delete this message?', 'Delete', text: 'It leaves this page. Notifications that were already sent stay.') || !mounted) return;
+    try { await _send('notice_delete', {'id': '$id'}); await load(); } catch (e) { if (mounted) Native.say(context, e); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final x = j ?? {}, teacher = x['teacher'] == true, l = _maps(x['items']), g = _groups, grey = TextStyle(fontSize: 13, height: 1.4, color: Theme.of(context).colorScheme.onSurfaceVariant);
+    return Scaffold(
+      backgroundColor: pageGrey(context),
+      appBar: AppBar(title: Text(teacher ? 'Message enrollees' : 'Messages from the teacher')),
+      body: j == null ? wait() : RefreshIndicator(onRefresh: load, child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.only(bottom: 24), children: [
+        _box(context, [Text('${x['title']}', style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w800))]),
+        if (teacher && g.isNotEmpty) _box(context, [
+          Text('Send to', style: grey),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, children: [for (final o in g) ChoiceChip(label: Text('${o[1]} (${o[2]})'), selected: '${o[0]}' == '${_on[0]}', onSelected: _busy ? null : (_) => setState(() => _to = '${o[0]}'))]),
+          const SizedBox(height: 10),
+          TextField(controller: _text, enabled: !_busy, minLines: 3, maxLines: 8, maxLength: 1000, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Message', alignLabelWithHint: true)),
+          Wrap(spacing: 8, children: [for (final o in _opts(x['quick'])) ActionChip(label: Text('${o[0]}'), onPressed: _busy ? null : () => _quick('${o[1]}'))]),
+          const SizedBox(height: 8),
+          Text('Each one gets a notification. They do not see who else received it.', style: grey),
+          const SizedBox(height: 10),
+          SizedBox(width: double.infinity, height: 48, child: FilledButton(onPressed: _busy ? null : _go, child: _busy ? _busyRing(20) : const Text('Send'))),
+        ]),
+        if (l.isEmpty && (!teacher || g.isEmpty)) Nothing(icon: Icons.campaign_outlined, title: teacher ? 'No enrollees yet' : 'No messages yet', text: teacher ? 'You can send a message when somebody has enrolled.' : ''),
+        for (final m in l) _box(context, [
+          SelectableText('${m['text']}', style: const TextStyle(fontSize: 15.5, height: 1.5)),
+          for (final u in {for (final k in RegExp(r'https?://[^\s<]+').allMatches('${m['text']}')) k[0]!.replaceAll(RegExp(r'[.,;:!?)]+$'), '')}) _info(context, Icons.link, u, onTap: () => Native.open(u)),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(child: Text([ago(m['ago']), if ('${m['to']}'.isNotEmpty) '${m['to']}'].join(' · '), style: grey)),
+            if (teacher) IconButton(tooltip: 'Delete message', icon: const Icon(Icons.delete_outline, size: 20), onPressed: _busy ? null : () => _delete(_n(m['id']))),
+          ]),
+        ]),
+      ])),
+    );
+  }
 }

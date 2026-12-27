@@ -24,7 +24,8 @@ class CourseSample {
     {'no': 2, 'q': say('Ano ang gamit?'), 'a': [say('Martilyo'), say('Screwdriver'), say('Lagare')], 'ok': teacher ? 1 : null},
   ]};
   Json _lesson(int no, String title, String kind, [Json more = const {}]) => {'id': no, 'no': no, 'title': say(title), 'kind': kind, 'minutes': 0, 'about': '', 'free': false, 'draft': false, 'locked': false, 'done': false, ...more};
-  Json _app(String s, [String note = '']) => {'done': 1, 'lessons': say('1 of 3 lessons finished'), 'cert': s == 'finished' ? {'key': 'given', 'label': 'Certificate given', 'code': '7KQ2MXW9PA'} : null, 'id': s == 'confirmed' ? 1 : 3, 'pay': _pay(s == 'confirmed' ? 'due' : s == 'finished' ? 'paid' : 'wait'), 'status': s, 'label': _labels[s], 'note': say(note), 'ago': 7200};
+  late final List<Json> _notices = [{'id': 1, 'text': say('Bukas 10am na tayo. Link: https://meet.example.com/abc.'), 'to': '', 'ago': 60}];
+  Json _app(String s, [String note = '']) => {'done': 1, 'notices': s == 'new' ? 0 : 1, 'notice': say('Bukas 10am na tayo.'), 'lessons': say('1 of 3 lessons finished'), 'cert': s == 'finished' ? {'key': 'given', 'label': 'Certificate given', 'code': '7KQ2MXW9PA'} : null, 'id': s == 'confirmed' ? 1 : 3, 'pay': _pay(s == 'confirmed' ? 'due' : s == 'finished' ? 'paid' : 'wait'), 'status': s, 'label': _labels[s], 'note': say(note), 'ago': 7200};
   Json _course(int id, String title, String fee, [Json more = const {}]) => {'id': id, 'title': say(title), 'by': say('Sample Training Center'), 'center_id': 1, 'logo': '', 'stars': id == 800 ? 4.5 : 0, 'reviews': id == 800 ? 2 : 0, 'can_review': false, 'reviewed': false, 'image': '', 'fee': fee, 'free': fee == 'Free', 'date': 'Jan 16 - Feb 13, 2027', 'schedule': say('Saturdays, 9am to 4pm'), 'mode': 'Face-to-face', 'place': say('Tagaytay City, Cavite'), 'level': 'Beginner', 'certificate': true, 'sample': false, 'state': '', 'left': 10, 'days': 20, 'ago': 9000, 'mine': false, 'app': null, 'people': 0, 'fresh': 0, 'saved': false, 'url': 'https://gokonek.com/posts/$id', ...more};
   late final List<Json> _all = [
     _course(800, 'Laptop Repair', '₱3,500'),
@@ -61,6 +62,9 @@ class CourseSample {
       case 'form' when q['copy'] != null:
         return {...?answer('courses', {'t': 'form', 'id': q['copy']!}), 'cost': '₱100.00', 'copy': 803, 'lessons': 3, 'place': const ['page', 5]};
       case 'form': return {'ok': true, 'web': false, 'now': {'mode': 'inperson', 'fees_currency': '15', if (x != null) ...{'title': x['title'], 'category': '40', 'location': 'Silang', 'fees': '500', 'description': 'Isang araw na klase para sa mga baguhan.'}}, 'cover': '', 'opts': _opts, 'cats': const [['40', 'Information Technology'], ['29', 'Cooking & Baking']], 'centers': [['1', say('Sample Training Center')]], 'currencies': const [['15', '₱ (PHP)']], 'today': '2026-12-26', 'cost': x == null ? '₱100.00' : '', 'balance': short ? '₱20.00' : '₱500.00', 'short': short};
+      case 'notices':
+        final t = q['id'] == '803';
+        return {'ok': true, 'title': x!['title'], 'teacher': t, 'groups': [if (t) ...[['confirmed', say('Confirmed'), 0], ['new', say('Waiting for confirmation'), 2], ['all', say('Everyone, except declined'), 3]]], 'quick': [if (t) ['No class', 'There is no class on ']], 'items': q['id'] == '801' ? const [] : [for (final e in _notices) {...e, if (t) 'to': say('Sent to 2 enrollees (Confirmed)')}]};
       case 'lessons':
         final t = q['id'] == '803', shut = q['id'] == '800', l = [for (final e in _less) if (t || e['draft'] != true) {...e, if (shut) ...{'locked': e['free'] != true, 'done': false}}];
         return {'ok': true, 'title': x!['title'], 'teacher': t, 'member': !t && !shut, 'open': !shut, 'key': shut ? 'enroll' : '', 'why': shut ? say('Enroll in this course to open the lessons.') : '', 'app': 1, 'can_enroll': shut, 'done': l.where((e) => e['done'] == true).length, 'of': l.length, 'rule': t ? _rule : '', 'rules': [['paid', say('After the course fee is fully paid')], ['confirmed', say('As soon as I confirm the enrollee')]], 'items': q['id'] == '801' ? const [] : l, 'people': [if (t) {'name': say('Paolo Reyes'), 'done': 1, 'of': 3, 'percent': 33, 'quiz': say('Quizzes passed: 1 of 2, average 80%'), 'last': 'Dec 26, 2026'}], 'export': 'https://gokonek.com/e='};
@@ -94,6 +98,8 @@ class CourseSample {
       case 'center_save': return {'go': 'https://gokonek.com/courses?center=1'};
       case 'alert_save': if ((q['query'] ?? '') == 'baking') return {'message': 'You already have this alert'}; _alerts.insert(0, {'id': 2, 'text': q['query']}); return {'template': ''};
       case 'alert_delete': _alerts.removeWhere((x) => '${x['id']}' == q['id']); return {'template': ''};
+      case 'notice_send': _notices.insert(0, {'id': 2, 'text': q['text'], 'to': '', 'ago': 0}); return {'ok': true, 'n': 2};
+      case 'notice_delete': _notices.removeWhere((e) => '${e['id']}' == q['id']); return {'ok': true};
       case 'lesson_mark': final l = _less.firstWhere((e) => '${e['id']}' == q['id']); if (q['done'] != null) l['done'] = q['done'] == '1'; return {'ok': true, 'done': _less.where((e) => e['done'] == true).length, 'of': 2};
       case 'quiz_ai': return {'ok': true, 'left': 29, 'quiz': [{'q': say('Ano ang papatayin muna?'), 'a': [say('Ang ilaw'), say('Ang laptop')], 'ok': 1}]};
       case 'quiz_send':

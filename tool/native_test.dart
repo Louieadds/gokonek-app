@@ -223,7 +223,7 @@ void main() {
     expect(find.text('Message seller'), findsOneWidget);
     // what stays on the website, and what opens in the app
     for (final u in ['/signout', '/admincp', '/chat?create=group', '/courses?verify=', '/?x=1', '/goproperty/admin', '/market/cart']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
-    for (final u in ['/goproperty', '/goproperty/search?obj%5B0%5D=for-sale', '/goproperty/find?gps=1', '/goproperty/dashboard', '/goproperty/dashboard/listings', '/messages?view=new&uid=9', '/wallet/send', '/wallet/add', '/settings/storage?free=1', '/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?view=centers', '/courses?center=1', '/courses?payments=803', '/courses?lessons=803', '/courses?lessons=803&lesson=2', '/courses?verify=7KQ2MXW9PA', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
+    for (final u in ['/goproperty', '/goproperty/search?obj%5B0%5D=for-sale', '/goproperty/find?gps=1', '/goproperty/dashboard', '/goproperty/dashboard/listings', '/messages?view=new&uid=9', '/wallet/send', '/wallet/add', '/settings/storage?free=1', '/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?view=centers', '/courses?center=1', '/courses?payments=803', '/courses?lessons=803', '/courses?lessons=803&lesson=2', '/courses?verify=7KQ2MXW9PA', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot', '/courses?notices=803']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
@@ -1895,6 +1895,29 @@ void main() {
     expect(sent.single['id'], '5');
     expect(sent.single['title'], 'My Class');
 
+    // one message to all enrollees: it asks first, and goes to the first group that has people
+    sent.clear();
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(page(const NoticesPage(803)));
+    await settle(t);
+    await tap(find.text('No class'));
+    await type('Message', 'There is no class on Monday.');
+    await tap(find.text('Send'));
+    expect(sent, isEmpty);
+    await tap(find.text('Send').last);
+    expect(sent.single['audience'], 'new');
+    expect(sent.single['text'], 'There is no class on Monday.');
+    expect(find.text('There is no class on Monday.'), findsOneWidget);
+    sent.clear();
+    await tap(find.byTooltip('Delete message').first);
+    await tap(find.text('Delete').last);
+    expect(sent.single['id'], '2');
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(page(const NoticesPage(802)));
+    await settle(t);
+    expect(find.text('Send'), findsNothing); // enrollees only read
+    expect(find.text('https://meet.example.com/abc'), findsOneWidget);
+
     // online lessons: the teacher adds and arranges, the member finishes
     sent.clear();
     await t.pumpWidget(const SizedBox());
@@ -2334,7 +2357,7 @@ void main() {
     'sign in': SignPage(send: (_, __) async => '{}', ask: () async => extra.wallet.signUp, social: (_) {}, web: () {}, done: () {}),
     'ads': const AdsPage(), 'new ad': const AdFormPage(), 'edit an ad': const AdFormPage(id: 1), 'ad for a post': const AdFormPage(post: '101'), 'ad forms': const LeadsPage(2),
     'ai image': const AiImagePage(), 'my tickets': const TicketsPage(), 'entry pass': const PassPage('r1'), 'order': const OrderPage('K7M2'), 'check-in': const CheckInPage(1), 'live': const LivePage(5), 'live ended': const LivePage(9), 'go live': const GoLivePage(),
-    'courses': const CoursesPage(), 'training centers': const CoursesPage(at: 1), 'my enrollments': const CoursesPage(at: 2), 'my courses': const CoursesPage(at: 3), 'course, finished': const CoursePage(804), 'reviews': const ReviewsPage(800), 'leave a review': const ReviewsPage(804), 'training center': const CenterPage(1), 'training center form': const CenterFormPage(id: 1), 'course alerts': const CourseAlertsPage(), 'pay a course': const CoursePayPage(1), 'check a payment': const CoursePayPage(2), 'course payments': const CoursePaymentsPage(803), 'certificate': const CertificatePage('7KQ2MXW9PA'), 'cancelled certificate': const CertificatePage('OLD'), 'give a certificate': const CertFormPage(2), 'lessons': const LessonsPage(802), 'lessons, teacher': const LessonsPage(803), 'lessons, locked': const LessonsPage(800), 'no lessons': const LessonsPage(801), 'lesson, video': const LessonPage(1), 'lesson': const LessonPage(2), 'lesson, being prepared': const LessonPage(3), 'add a lesson': const LessonFormPage(post: 803), 'quiz': QuizPage(2, long, lessons.quiz()), 'quiz, teacher': QuizPage(3, long, lessons.quiz(teacher: true)), 'quiz question': const QuestionPage({'q': 'Ano?', 'a': ['Oo', 'Hindi'], 'ok': 1}), 'edit a lesson': const LessonFormPage(id: 1), 'courses near me': const CoursesPage(filters: {'tab': 'nearby'}), 'course': const CoursePage(800), 'course, enrolled': const CoursePage(802), 'course, mine': const CoursePage(803), 'enroll': const EnrollPage(800), 'post a course': const CourseFormPage(), 'edit a course': const CourseFormPage(id: 803), 'copy a course': const CourseFormPage(copy: 803), 'enrollees': const EnrolleesPage(803),
+    'courses': const CoursesPage(), 'training centers': const CoursesPage(at: 1), 'my enrollments': const CoursesPage(at: 2), 'my courses': const CoursesPage(at: 3), 'course, finished': const CoursePage(804), 'reviews': const ReviewsPage(800), 'leave a review': const ReviewsPage(804), 'training center': const CenterPage(1), 'training center form': const CenterFormPage(id: 1), 'course alerts': const CourseAlertsPage(), 'pay a course': const CoursePayPage(1), 'check a payment': const CoursePayPage(2), 'course payments': const CoursePaymentsPage(803), 'certificate': const CertificatePage('7KQ2MXW9PA'), 'cancelled certificate': const CertificatePage('OLD'), 'give a certificate': const CertFormPage(2), 'lessons': const LessonsPage(802), 'lessons, teacher': const LessonsPage(803), 'lessons, locked': const LessonsPage(800), 'no lessons': const LessonsPage(801), 'lesson, video': const LessonPage(1), 'lesson': const LessonPage(2), 'lesson, being prepared': const LessonPage(3), 'add a lesson': const LessonFormPage(post: 803), 'quiz': QuizPage(2, long, lessons.quiz()), 'quiz, teacher': QuizPage(3, long, lessons.quiz(teacher: true)), 'quiz question': const QuestionPage({'q': 'Ano?', 'a': ['Oo', 'Hindi'], 'ok': 1}), 'edit a lesson': const LessonFormPage(id: 1), 'courses near me': const CoursesPage(filters: {'tab': 'nearby'}), 'course': const CoursePage(800), 'course, enrolled': const CoursePage(802), 'course, mine': const CoursePage(803), 'enroll': const EnrollPage(800), 'post a course': const CourseFormPage(), 'edit a course': const CourseFormPage(id: 803), 'copy a course': const CourseFormPage(copy: 803), 'message enrollees': const NoticesPage(803), 'messages from the teacher': const NoticesPage(802), 'no messages': const NoticesPage(801), 'enrollees': const EnrolleesPage(803),
     'gomatch': const MatchPage(), 'gomatch likes': const MatchPage(at: 1), 'gomatch matches': const MatchPage(at: 2), 'gomatch messages': const MatchPage(at: 3), 'gomatch chat': const MatchChatPage(7), 'gomatch profile': const MatchProfilePage(), 'gomatch safety': const MatchSafetyPage(), 'gomatch person': PersonPage(RoomSample((_) => '', (_) => long).people.first, reasons: const {'x': 'y'}),
     'calendar plan': const CalendarPage(), 'budget': const BudgetPage(), 'resume': const ResumePage(), 'portfolio': const ResumePage(at: 1),
     'rooms': const RoomsPage(), 'room': const RoomPage(61), 'channel': const RoomPage(63), 'room info': RoomInfoPage(61, RoomSample((_) => '', (_) => long).room({'do': 'get_chat'})), 'live map': const LiveMapPage(),
