@@ -542,6 +542,12 @@ void main() {
     shop = PagesSample((_) => '', (s) => s);
     await t.pumpWidget(MaterialApp(navigatorKey: Native.nav, theme: gkTheme(false), home: const WithdrawPage('wallet')));
     await settle(t);
+    for (final p in const ['/wallet/payments', '/settings/funding', '/settings/monetization/payments']) {
+      expect(NativeLayerState.show(Uri.parse('https://gokonek.com$p')), true); await settle(t);
+      expect(find.byType(WithdrawPage), findsOneWidget, reason: p);
+      expect(find.byType(SitePage), findsNothing, reason: p);
+      Native.nav.currentState!.pop(); await settle(t);
+    }
     final go = find.widgetWithText(FilledButton, 'Withdraw');
     await t.enterText(find.byType(TextField).first, '50'); await t.pump();
     expect(find.text('The least you can withdraw is ₱100.00'), findsOneWidget);

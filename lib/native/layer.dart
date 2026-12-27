@@ -295,7 +295,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
       if (one && int.tryParse(q['leads'] ?? '') != null && !q.containsKey('export')) w = LeadsPage(int.parse(q['leads']!));
       if (one && !q.containsKey('report') && !q.containsKey('leads')) w = AdsPage(at: q['status'] ?? '');
     }
-    if (a == 'wallet' && s.length == 2) w = s[1] == 'send' ? const SendMoneyPage() : s[1] == 'add' ? const AddFundsPage() : null;
+    if (a == 'wallet' && s.length == 2) w = s[1] == 'send' ? const SendMoneyPage() : s[1] == 'add' ? const AddFundsPage() : w;
     if (a == 'groups' && s.length == 3 && s[2] == 'settings') w = GroupEditPage(s[1]);
     if (a == 'groups' && s.length == 2 && q.containsKey('pending')) w = GroupPendingPage(s[1]);
     if (a == 'groups' && s.length == 1 && q['appeal'] == '1') w = const GroupAppealsPage();

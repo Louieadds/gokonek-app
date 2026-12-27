@@ -110,7 +110,7 @@ class Hero2 extends StatelessWidget {
             if (photo.startsWith('http')) ...[
               Positioned.fill(child: pic(photo, BoxFit.cover, key: const ValueKey('head photo'))),
               // dark enough that white words stay readable on any picture
-              Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [dark.withValues(alpha: .88), dark.withValues(alpha: .55)])))),
+              Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [dark.withValues(alpha: .8), dark.withValues(alpha: .32)])))),
             ],
             Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (art.startsWith('http')) Row(children: [Expanded(flex: 6, child: words), const SizedBox(width: 8), Expanded(flex: 4, child: pic(art, BoxFit.contain, key: const ValueKey('head art'), height: 108))]) else words,
