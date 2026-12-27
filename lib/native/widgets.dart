@@ -5,6 +5,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../config.dart';
 import 'api.dart';
+import 'compose.dart';
 import 'courses.dart';
 import 'extras.dart';
 import 'form.dart';
@@ -353,6 +354,7 @@ class _PostCardState extends State<PostCard> {
             row(saved ? Icons.bookmark : Icons.bookmark_border, saved ? 'Remove from Saved' : 'Save post', 'save'),
             row(Icons.link, 'Copy link', 'link'),
             if (own && plain) row(Icons.edit_outlined, 'Edit text', 'edit'),
+            if (own && p['type'] == 'video') row(Icons.title, 'Video title and category', 'video'),
             if (own && '${p['group']}'.isEmpty) row(Icons.lock_outline, 'Who can see this', 'privacy'),
             if (own) row(Icons.comments_disabled_outlined, p['comments_off'] == true ? 'Turn comments on' : 'Turn comments off', 'comments'),
             if (own) row(Icons.delete_outline, 'Delete post', 'delete'),
@@ -396,6 +398,17 @@ class _PostCardState extends State<PostCard> {
           await GkApi.post('/includes/ajax/posts/edit.php', {'handle': 'post', 'id': '$id', 'message': t});
           p['text'] = t;
           _changed();
+        case 'video':
+          final cats = [for (final x in ((await Setup.load())['video_cats'] as List? ?? [])) if (x is Map) ['${x['id']}', '${x['name']}']], v = {...(p['video'] as Map? ?? {})};
+          if (!mounted) return;
+          final t = await askText(context, 'Title of the video', text: '${v['title'] ?? ''}', lines: 1, max: 120, button: cats.isEmpty ? 'Save' : 'Next');
+          if (t == null || !mounted) return;
+          final k = cats.isEmpty ? '${v['cat_id'] ?? 1}' : await chooseOne(context, 'Category', cats, '${v['cat_id'] ?? ''}');
+          if (k == null) return;
+          await GkApi.post('/includes/ajax/gk-watch.php', {'id': '$id', 'title': t.trim(), 'category': k});
+          p['video'] = {...v, 'title': t.trim(), 'cat_id': int.tryParse(k) ?? 0, 'cat': cats.where((x) => x[0] == k).firstOrNull?[1] ?? ''};
+          _changed();
+          if (mounted) Native.say(context, 'Saved');
         case 'delete':
           final yes = await showDialog<bool>(context: context, builder: (d) => AlertDialog(title: const Text('Delete this post?'), content: const Text('This cannot be undone.'), actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Delete'))]));
           if (yes != true) return;

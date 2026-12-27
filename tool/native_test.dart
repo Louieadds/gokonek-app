@@ -541,6 +541,47 @@ void main() {
     await t.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('Own video: title and category', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    GkApi.sample = (a, q) async {
+      if (a == 'setup') return {'ok': true, 'video_cats': [{'id': 1, 'name': 'General'}, {'id': 3, 'name': 'Education'}]};
+      if (a == 'post' && q['path'] == '/includes/ajax/gk-watch.php') { sent.add(q); return {'ok': true}; }
+      return sample(a, q);
+    };
+    Setup.now = {'ok': true, 'video_cats': [{'id': 1, 'name': 'General'}, {'id': 3, 'name': 'Education'}]};
+    final p = <String, dynamic>{'id': 77, 'type': 'video', 'own': true, 'name': 'Lou', 'avatar': '', 'text': 'Hello', 'url': 'https://gokonek.com/posts/77', 'group': '', 'ago': 5, 'video': {'thumb': '', 'src': '', 'kind': 'video', 'title': 'Old', 'cat': 'General', 'cat_id': 1}};
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Scaffold(body: SingleChildScrollView(child: PostCard(p, changed: () {})))));
+    await settle(t);
+    await t.tap(find.byIcon(Icons.more_horiz).first); await settle(t);
+    await t.tap(find.text('Video title and category')); await settle(t);
+    await t.enterText(find.byType(TextField).last, 'Paano mag-ayos ng laptop');
+    await t.tap(find.text('Next')); await settle(t);
+    await t.tap(find.text('Education')); await settle(t);
+    expect([sent.single['id'], sent.single['title'], sent.single['category']], ['77', 'Paano mag-ayos ng laptop', '3']);
+    expect((p['video'] as Map)['cat'], 'Education');
+    Setup.now = {};
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Invite: text one friend picked from the contacts of the phone', (t) async {
+    small(t);
+    final went = <String>[], old = Native.launch;
+    Native.launch = (u) async { went.add(u); return true; };
+    Native.pickContact = () async => {'number': '0917 000-0000', 'name': 'Sample Friend'};
+    GkApi.sample = (a, q) async => a == 'people' ? {...await sample(a, q), 'link': 'https://gokonek.com/you?ref=you'} : sample(a, q);
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const PeoplePage())); await settle(t);
+    await t.tap(find.text('Invite Friends')); await settle(t);
+    await t.ensureVisible(find.text('Text a friend from my contacts')); await settle(t);
+    await t.tap(find.text('Text a friend from my contacts')); await settle(t);
+    expect(went.single, startsWith('sms:09170000000?body=Join%20me%20on%20GoKonek'));
+    Native.launch = old;
+    Native.pickContact = null;
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('Funding: the box of a request, and a donation that asks first', (t) async {
     small(t);
     shop = PagesSample((_) => '', (s) => s);

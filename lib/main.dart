@@ -156,6 +156,7 @@ class _ShellState extends State<Shell> {
     Native.openWeb = (u) => _openFromNative(u, web: true);
     Native.launch = (u) async { try { return await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication); } catch (_) { return false; } };
     Native.shareText = (t) async { try { return await ShareIn.channel.invokeMethod<bool>('send', {'text': t}) == true; } catch (_) { return false; } }; // Android; elsewhere the link is copied
+    if (Platform.isAndroid) Native.pickContact = () async { try { return await ShareIn.channel.invokeMapMethod<String, dynamic>('contact'); } catch (_) { return null; } };
     Native.keepPhoto = (p) async { if (!await Gal.hasAccess(toAlbum: true)) await Gal.requestAccess(toAlbum: true); await Gal.putImage(p, album: 'GoKonek'); };
     Native.outside = (u) { final p = Uri.tryParse(u); if (p != null && p.scheme == 'https') _external(p); };
     // PayPal has to come back to the same sign-in, or the wallet is not credited: it stays inside the app

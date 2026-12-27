@@ -55,6 +55,8 @@ class _ComposePageState extends State<ComposePage> {
   double _done = 0;
   Json _s = Setup.now;
   List<String>? _feel; // [action, value]
+  final _title = TextEditingController(); // of a video, for Watch
+  int _videoCat = 1;
   Map? _colour;
   DateTime? _at;
   bool _hide = false;
@@ -82,6 +84,7 @@ class _ComposePageState extends State<ComposePage> {
   @override
   void dispose() {
     _text.dispose();
+    _title.dispose();
     _place.dispose();
     for (final t in _poll ?? <TextEditingController>[]) { t.dispose(); }
     super.dispose();
@@ -154,7 +157,7 @@ class _ComposePageState extends State<ComposePage> {
         if (photos.isNotEmpty) 'photos': jsonEncode(photos),
         if (video != null) (_reel ? 'reel' : 'video'): jsonEncode({'source': video}),
         if (video != null) (_reel ? 'reel_thumbnail' : 'video_thumbnail'): '',
-        if (video != null && !_reel) 'video_category': '1',
+        if (video != null && !_reel) ...{'video_category': '$_videoCat', 'video_title': _title.text.trim()},
         if (poll.isNotEmpty) 'poll_options': jsonEncode(poll),
         'is_anonymous': _hide ? 'true' : no, 'is_schedule': _at == null ? no : 'true', 'schedule_date': _at == null ? '' : _at!.toUtc().toIso8601String().substring(0, 19).replaceFirst('T', ' '), 'for_adult': no, 'tips_enabled': no, 'for_subscriptions': no, 'subscriptions_image': '',
         'is_paid': no, 'is_paid_locked': no, 'post_price': '', 'paid_text': '', 'paid_image': '', 'is_collaborative': no, 'collaborative_users': '', 'collaborative_percent': '',
@@ -221,6 +224,13 @@ class _ComposePageState extends State<ComposePage> {
                       ]),
                   ]),
                 if (_video != null) ListTile(shape: RoundedRectangleBorder(side: BorderSide(color: c.outlineVariant), borderRadius: BorderRadius.circular(12)), leading: Icon(_reel ? Icons.slow_motion_video : Icons.videocam), title: Text(_reel ? 'Reel ready' : 'Video ready'), trailing: IconButton(tooltip: 'Remove video', icon: const Icon(Icons.close), onPressed: () => setState(() => _video = null))),
+                if (_video != null && !_reel) ...[
+                  Padding(padding: const EdgeInsets.only(top: 10), child: TextField(controller: _title, maxLength: 120, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'Title of the video (optional)', counterText: ''))),
+                  if (_pairsOf(_s['video_cats']).isNotEmpty) ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.category_outlined), title: const Text('Category'), subtitle: Text('${_pairsOf(_s['video_cats']).where((x) => x['id'] == _videoCat).firstOrNull?['name'] ?? 'General'}'), trailing: const Icon(Icons.expand_more), onTap: () async {
+                    final v = await chooseOne(context, 'Category', [for (final x in _pairsOf(_s['video_cats'])) ['${x['id']}', '${x['name']}']], '$_videoCat');
+                    if (v != null && mounted) setState(() => _videoCat = int.tryParse(v) ?? 1);
+                  }),
+                ],
                 if (_poll != null) ...[
                   for (final (i, t) in _poll!.indexed) Padding(padding: const EdgeInsets.only(bottom: 8), child: TextField(controller: t, maxLength: 200, decoration: InputDecoration(counterText: '', border: const OutlineInputBorder(), labelText: 'Answer ${i + 1}'))),
                   Row(children: [if (_poll!.length < 10) TextButton.icon(onPressed: () => setState(() => _poll!.add(TextEditingController())), icon: const Icon(Icons.add), label: const Text('Add an answer')), TextButton(onPressed: () => setState(() => _poll = null), child: const Text('Remove poll'))]),

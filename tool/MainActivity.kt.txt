@@ -6,6 +6,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.ContactsContract
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -25,6 +26,27 @@ class MainActivity : FlutterActivity() {
     override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
         opened = true
         super.startActivityForResult(intent, requestCode, options)
+    }
+
+    private var contact: MethodChannel.Result? = null
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != CONTACT) return
+        var found: Map<String, String>? = null
+        try {
+            val uri = data?.data
+            if (resultCode == RESULT_OK && uri != null) {
+                contentResolver.query(uri, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME), null, null, null)?.use {
+                    if (it.moveToFirst()) found = mapOf("number" to (it.getString(0) ?: ""), "name" to (it.getString(1) ?: ""))
+                }
+            }
+        } catch (e: Exception) {
+            found = null
+        }
+        contact?.success(found)
+        contact = null
     }
 
     override fun onResume() {
@@ -71,6 +93,16 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 } catch (e: Exception) {
                     result.success(false)
+                }
+            } else if (call.method == "contact") {
+                // the phone's own contact list; the app only gets the one number that is picked, so no permission is needed
+                contact?.success(null)
+                contact = result
+                try {
+                    startActivityForResult(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), CONTACT)
+                } catch (e: Exception) {
+                    contact = null
+                    result.success(null)
                 }
             } else if (call.method == "opened") {
                 result.success(opened)
@@ -179,6 +211,7 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        private const val CONTACT = 7341
         private const val MAX_FILES = 10
         private const val MAX_TEXT = 12000
         private const val MAX_BYTES = 30L * 1024 * 1024

@@ -286,6 +286,13 @@ class _PeoplePageState extends State<PeoplePage> {
         ]),
       ]))));
 
+  /// The member picks one friend, then sends the text from the phone's own messages app.
+  Future<void> _text(String link) async {
+    final x = await Native.pickContact!(), number = '${x?['number'] ?? ''}'.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (number.isEmpty) return;
+    if (!await Native.launch('sms:$number?body=${Uri.encodeComponent('Join me on GoKonek: $link')}') && mounted) Native.say(context, 'No messages app on this phone. Copy the link instead.');
+  }
+
   Widget _invite(BuildContext context) {
     final c = Theme.of(context).colorScheme, link = '${_info['link'] ?? ''}', v = _info['invite'] as Map?, next = v?['next'] as Map?;
     if (link.isEmpty) return const SizedBox();
@@ -316,6 +323,7 @@ class _PeoplePageState extends State<PeoplePage> {
               Expanded(child: FilledButton.tonalIcon(onPressed: () => shareLink(context, link, title: 'Join me on GoKonek'), icon: const Icon(Icons.ios_share, size: 18), label: const Text('Share'))),
               if ('${v?['qr'] ?? ''}'.isNotEmpty) ...[const SizedBox(width: 8), Expanded(child: OutlinedButton.icon(onPressed: () => _qr('${v!['qr']}'), icon: const Icon(Icons.qr_code_2, size: 20), label: const Text('QR code')))],
             ]),
+            if (Native.pickContact != null) SizedBox(width: double.infinity, child: TextButton.icon(onPressed: () => _text(link), icon: const Icon(Icons.contacts_outlined, size: 19), label: const Text('Text a friend from my contacts'))),
           ],
         ),
       ),

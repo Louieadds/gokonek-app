@@ -557,6 +557,8 @@ class Native {
   static Future<bool> Function(String url) launch = (_) async => true;
   /// The phone's own Share list. False where there is none.
   static Future<bool> Function(String text) shareText = (_) async => true;
+  /// One phone number that the member picks from the phone's own contact list (Android). The app never reads the list itself.
+  static Future<Map?> Function()? pickContact;
   /// Puts a picture file into the phone's gallery (the app fills it).
   static Future<void> Function(String path) keepPhoto = (_) async {};
   /// Opens a file in the phone's browser, which downloads it.
