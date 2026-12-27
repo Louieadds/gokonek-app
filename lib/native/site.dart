@@ -411,7 +411,7 @@ class _PhotosState extends State<_Photos> {
         Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(height: 58, child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: widget.all.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
           itemBuilder: (_, i) => GestureDetector(
             onTap: () => _pages.animateToPage(i, duration: const Duration(milliseconds: 220), curve: Curves.easeOut),
             child: Container(
