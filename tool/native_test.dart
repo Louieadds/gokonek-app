@@ -467,7 +467,8 @@ void main() {
     Future<void> open(Widget w) async { await t.pumpWidget(const SizedBox()); await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(false), home: w)); await settle(t); }
     await open(const PageManagePage('sample11'));
     await t.tap(find.text('Show')); await settle(t);
-    expect([shop.sent.last['comment'], shop.sent.last['hide']], ['1031', '']);
+    final shown = shop.sent.lastWhere((q) => q['path']!.contains('do=comment'));
+    expect([shown['comment'], shown['hide']], ['1031', '']);
     expect(find.text('No hidden comments'), findsOneWidget);
     await open(const PageManagePage('sample11', show: 'people'));
     await t.tap(find.text('Unblock')); await settle(t);
@@ -585,8 +586,10 @@ void main() {
     expect(FundingSend.now.value, isNull);
     await open(const FundingFormPage()); // the ready cover follows what the request is for
     await t.scrollUntilVisible(find.text('What is it for? *'), 100, scrollable: find.byType(Scrollable).first); await settle(t);
-    await t.tap(find.text('What is it for? *')); await settle(t);
+    await t.drag(find.byType(ListView).first, const Offset(0, -120)); await settle(t);
+    await t.tap(find.text('What is it for? *'), warnIfMissed: false); await settle(t);
     await t.tap(find.text('Calamity').last); await settle(t);
+    expect(find.descendant(of: find.byType(InputDecorator), matching: find.text('Calamity')), findsOneWidget);
     await t.scrollUntilVisible(find.text('Change photo'), 200, scrollable: find.byType(Scrollable).first);
     shop.verified = false;
     await open(const FundingFormPage());
