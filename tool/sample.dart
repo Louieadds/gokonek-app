@@ -89,8 +89,12 @@ Json _page(String path) {
   if (m != null) {
     final x = _listing(m[1]!)[int.parse(m[2]!) - 1];
     return {'ok': true, 'title': x['title'], 'blocks': [
-      {'t': 'photos', 'v': [x['image'], for (final y in _listing(m[1]!).skip(1).take(2)) y['image']]}, {'t': 'h', 'v': x['title'], 'l': 1}, {'t': 'h', 'v': x['price'], 'l': 2}, {'t': 'tags', 'v': [if ('${x['badge']}'.isNotEmpty) x['badge'], x['sub']]},
-      {'t': 'btn', 'v': 'Message', 'main': true, 'url': '$_site/messages/202'}, {'t': 'kv', 'v': [['Location', x['sub']], ['Posted', '2 days ago'], ['Views', '148']]}, {'t': 'h', 'v': 'Description', 'l': 2}, {'t': 'p', 'v': 'Sample listing for the mobile view. Malinis at kumpleto ang papeles. Message para sa schedule ng pagtingin.'},
+      {'t': 'photos', 'v': [x['image'], for (final y in _listing(m[1]!).skip(1).take(2)) y['image']]}, {'t': 'card', 'v': [
+        {'t': 'h', 'v': x['title'], 'l': 1}, {'t': 'h', 'v': x['price'], 'l': 1}, {'t': 'tags', 'v': [if ('${x['badge']}'.isNotEmpty) x['badge'], x['sub']]},
+        {'t': 'btn', 'v': 'Message', 'main': true, 'url': '$_site/messages/202'}, {'t': 'btn', 'v': 'Request a schedule', 'url': '$_site/goservices/booking'}, {'t': 'btn', 'v': 'Ask for a quote', 'url': '$_site/goservices/post-request'}]},
+      {'t': 'card', 'v': [{'t': 'h', 'v': 'At a glance', 'l': 2}, {'t': 'rows', 'v': [
+        {'title': 'Sample Shop', 'sub': 'New, no reviews yet', 'image': pic('f_you'), 'round': true, 'url': '$_site/goservices/provider/1'}, {'title': 'At the provider', 'sub': 'Where the work is done', 'icon': 'home', 'color': '#2563EB'}, {'title': '19 years', 'sub': 'Experience', 'icon': 'award', 'color': '#B45309'}]}]},
+      {'t': 'card', 'v': [{'t': 'h', 'v': 'Description', 'l': 2}, {'t': 'p', 'v': 'Sample listing for the mobile view. Malinis at kumpleto ang papeles. Message para sa schedule ng pagtingin.'}, {'t': 'more', 'title': 'Read more', 'v': [{'t': 'p', 'v': 'The rest of a long text.'}]}]},
       {'t': 'h', 'v': 'Similar', 'l': 2}, {'t': 'list', 'v': [for (final y in _listing(m[1]!).skip(2)) {'title': y['title'], 'sub': '${y['price']} · ${y['sub']}', 'image': y['image'], 'badge': y['badge'], 'url': y['url']}]},
     ]};
   }

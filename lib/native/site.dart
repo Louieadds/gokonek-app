@@ -125,6 +125,8 @@ class Blocks {
   final bool inside; // inside a card
   Blocks(this.l, {required this.reload, required this.web, required this.onPage, this.inside = false});
 
+  static final _price = RegExp(r'^(From |Starting at )?₱\s?\d');
+
   static Json _m(dynamic x) => Map<String, dynamic>.from(x as Map);
 
   Future<void> _copy(BuildContext c, String t) async { await Clipboard.setData(ClipboardData(text: t)); if (c.mounted) Native.say(c, 'Copied'); }
@@ -206,6 +208,21 @@ class Blocks {
     if (g.length > 5) {
       return _gap(SizedBox(height: 40, child: ListView(scrollDirection: Axis.horizontal, children: [for (final b in g) Padding(padding: const EdgeInsets.only(right: 8), child: ActionChip(label: Text('${b['v']}'), onPressed: () => _tap(context, b)))])));
     }
+    if (inside && g.length > 1 && g.first['main'] == true && !g.any((b) => b['link'] == true || '${b['v']}'.length > 20)) {
+      const pad = EdgeInsets.symmetric(vertical: 13, horizontal: 8);
+      Widget text(Json b) => Text('${b['v']}', maxLines: 1, overflow: TextOverflow.ellipsis);
+      final more = g.skip(1).toList();
+      return _gap(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        FilledButton(style: FilledButton.styleFrom(padding: pad), onPressed: () => _tap(context, g.first), child: text(g.first)),
+        for (var i = 0; i < more.length; i += 2)
+          Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
+            for (final (n, b) in more.skip(i).take(2).indexed) ...[
+              if (n > 0) const SizedBox(width: 8),
+              Expanded(child: OutlinedButton(style: OutlinedButton.styleFrom(padding: pad), onPressed: () => _tap(context, b), child: text(b))),
+            ],
+          ])),
+      ]));
+    }
     return _gap(Wrap(spacing: 8, runSpacing: 6, children: [
       for (final b in g)
         b['main'] == true
@@ -223,7 +240,7 @@ class Blocks {
     switch (b['t']) {
       case 'h':
         final n = b['l'] as int? ?? 2;
-        return link(Padding(padding: EdgeInsets.only(top: inside ? 0 : 6, bottom: 8), child: Text('$v', style: TextStyle(fontSize: n == 1 ? 22 : n == 2 ? 18 : 16, fontWeight: FontWeight.w800, height: 1.25))));
+        return link(Padding(padding: EdgeInsets.only(top: inside ? 0 : 6, bottom: 8), child: Text('$v', style: TextStyle(fontSize: n == 1 ? 22 : n == 2 ? 18 : 16, fontWeight: FontWeight.w800, height: 1.25, color: n == 1 && _price.hasMatch('$v') ? Look.priceOn(context) : null))));
       case 'p':
         return link(_gap(url.isEmpty ? SelectableText('$v', style: TextStyle(fontSize: b['soft'] == true ? 13.5 : 15, height: 1.45, color: b['soft'] == true ? c.onSurfaceVariant : null)) : Text('$v', style: TextStyle(fontSize: 15, height: 1.45, color: c.primary, fontWeight: FontWeight.w600)), 10));
       case 'tags':
@@ -368,13 +385,20 @@ class _Photos extends StatefulWidget {
 
 class _PhotosState extends State<_Photos> {
   int _at = 0;
+  final _pages = PageController();
+
   @override
-  Widget build(BuildContext context) => ClipRRect(
+  void dispose() { _pages.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: SizedBox(
           height: 260,
           child: Stack(children: [
             PageView.builder(
+              controller: _pages,
               itemCount: widget.all.length,
               onPageChanged: (i) => setState(() => _at = i),
               itemBuilder: (_, i) => GestureDetector(onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PhotoList(widget.all, i))), child: HoldSave(widget.all[i], child: Pic(widget.all[i], height: 260))),
@@ -382,5 +406,20 @@ class _PhotosState extends State<_Photos> {
             if (widget.all.length > 1) Positioned(right: 10, bottom: 10, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)), child: Text('${_at + 1} / ${widget.all.length}', style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)))),
           ]),
         ),
-      );
+      ),
+      if (widget.all.length > 1)
+        Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(height: 58, child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: widget.all.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (_, i) => GestureDetector(
+            onTap: () => _pages.animateToPage(i, duration: const Duration(milliseconds: 220), curve: Curves.easeOut),
+            child: Container(
+              width: 74,
+              foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(width: 2, color: i == _at ? Theme.of(context).colorScheme.primary : Colors.transparent)),
+              child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Pic(widget.all[i], height: 58, parts: 4)),
+            ),
+          ),
+        ))),
+    ]);
 }

@@ -1,5 +1,5 @@
 Settings and seller tools are easier.
 New: Seller Dashboard and Badges pages. Block someone by name. Choose who sees each part of your profile: Public, Friends or Only me.
-Upload videos from Watch. Hold a picture for 2 seconds to download it. Listings link to the seller's store and profile.
+Upload videos from Watch. Hold a picture for 2 seconds to download it. Listings link to the seller's store and profile, with small pictures to pick from.
 Chat: react, unsend, report, share location. My Day: 1 hour to 7 days.
 Updates download in the background. Share a screenshot to GoKonek to sell or post it.
