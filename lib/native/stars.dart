@@ -62,14 +62,14 @@ void celebrate(BuildContext context, String reaction) {
 bool _showing = false;
 DateTime _lastSky = DateTime(2000);
 
-/// Japanese fireworks over Manila Bay, over the whole screen: the night first (moon, stars, the city), then the show and the greeting. One show at a time; false when there is one already.
+/// Japanese fireworks over Manila on the lower half of the screen: the night first (the city at the bottom, moon, stars), then the show and the greeting. One show at a time; false when there is one already.
 bool fireworks(BuildContext context) {
   final over = Overlay.maybeOf(context, rootOverlay: true), m = MediaQuery.maybeOf(context);
   if (_showing || over == null || m == null || m.disableAnimations) return false;
   _showing = true;
   _lastSky = DateTime.now();
   late final OverlayEntry e;
-  e = OverlayEntry(builder: (_) => Positioned.fill(child: IgnorePointer(child: ExcludeSemantics(child: _Hanabi(() { _showing = false; e.remove(); })))));
+  e = OverlayEntry(builder: (_) => Positioned(left: 0, right: 0, bottom: 0, height: m.size.height * .55, child: IgnorePointer(child: ExcludeSemantics(child: _Hanabi(() { _showing = false; e.remove(); })))));
   over.insert(e);
   return true;
 }
@@ -230,7 +230,7 @@ class _HanabiState extends State<_Hanabi> with SingleTickerProviderStateMixin {
   late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 8000));
   final _sparks = <_Spark>[], _glows = <_Glow>[], _dots = <_Dot>[], _r = math.Random();
   final _sky = <(double, double, double, double, double)>[]; // stars: where, how big, how bright, when they twinkle
-  double _dot = 2.4, _sea = 0, _scale = 1;
+  double _dot = 2.4, _scale = 1;
   ui.Image? _city, _moon;
   bool _made = false, _over = false;
 
@@ -246,27 +246,26 @@ class _HanabiState extends State<_Hanabi> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_made) { _made = true; _make(MediaQuery.sizeOf(context)); }
+    if (!_made) { _made = true; final z = MediaQuery.sizeOf(context); _make(Size(z.width, z.height * .55)); }
   }
 
   @override
   void dispose() { if (!_over) { _over = true; _showing = false; } _city?.dispose(); _moon?.dispose(); _c.dispose(); super.dispose(); }
 
   void _make(Size z) {
-    final w = z.width, h = z.height, s = math.min(w, h * .7);
-    _scale = math.max(w / 2400, h * .46 / 760);
-    _sea = h - 210 * _scale; // where the bay begins
-    final x0 = w / 2, y0 = _sea + (h - _sea) * .42;
+    final w = z.width, h = z.height, s = math.min(w, h * .6);
+    _scale = h * .47 / 552; // the bay in the picture stays below the screen
+    final x0 = w / 2, y0 = h + 4, roof = h - 190 * _scale;
     double r() => _r.nextDouble();
-    for (var i = 0; i < w * h / 2600; i++) {
-      final y = math.pow(r(), 1.25) * h * .66, b = r();
+    for (var i = 0; i < w * h / 2100; i++) {
+      final y = h * .1 + math.pow(r(), 1.25) * h * .6, b = r();
       _sky.add((r() * w, y, b > .965 ? 1.5 : b > .8 ? .95 : .55, (.35 + r() * .65) * (1 - y / h * .8), r() * 6.28));
     }
     _pictures().ignore();
-    // the fountain
-    for (var i = 0; i < 165; i++) {
-      final a = -math.pi / 2 + (r() - .5) * .62, v = (.75 + r() * .75) * h * .5;
-      _sparks.add(_Spark(.9 + r() * 1.6, .7 + r() * .5, x0, y0, math.cos(a) * v, math.sin(a) * v, 1.1, h * .95, 1.5, .1, r() < .3 ? 0xFFFFF6D6 : 0xFFFFC34D, 0xFFFF7A1A));
+    // two fountains, on the roofs
+    for (var i = 0; i < 340; i++) {
+      final a = -math.pi / 2 + (r() - .5) * .62, v = (.75 + r() * .75) * h * .62;
+      _sparks.add(_Spark(.9 + r() * 1.7, .7 + r() * .5, w * (i.isEven ? .26 : .74), roof, math.cos(a) * v, math.sin(a) * v, 1.1, h * .95, 1.5, .1, r() < .3 ? 0xFFFFF6D6 : 0xFFFFC34D, 0xFFFF7A1A));
     }
     // a shell going up leaves a tail; it opens at the top
     void rise(double when, double x1, double y1, double secs, [double side = 0]) {
@@ -297,20 +296,20 @@ class _HanabiState extends State<_Hanabi> with SingleTickerProviderStateMixin {
         _sparks.add(_Spark(at, 2.2 + r() * .9, x, y, math.cos(a) * v, math.sin(a) * v - size * .35, 2.1, s * .34, 1.5, .42, 0xFFFFE2A0, 0xFFE08A1E));
       }
     }
-    rise(.15, w / 2, h * .27, .95);
-    kiku(1.1, w / 2, h * .27, s * .46, const [(110, 0xFFFFD46B, 0xFFFF5A3C, 1), (64, 0xFFFF4F7B, 0xFFFFB3C7, .62), (30, 0xFFFFFFFF, 0xFF9FD8FF, .3)]);
-    rise(.75, w * .2, h * .33, .9, -26);
-    kiku(1.65, w * .2, h * .33, s * .27, const [(72, 0xFF6FC3FF, 0xFFE9F6FF, 1), (28, 0xFFFFFFFF, 0xFFFFE08A, .45)]);
-    rise(1, w * .81, h * .22, .95, 26);
-    kiku(1.95, w * .81, h * .22, s * .29, const [(76, 0xFFC78BFF, 0xFFFF8AD8, 1), (30, 0xFFA8FFCE, 0xFFFFFFFF, .48)]);
-    rise(1.75, w / 2, h * .3, .8);
-    _glows.add(_Glow(_boom, Offset(w / 2, h * .3), s * .95, const Color(0xFFFFE9B8)));
-    rise(2.9, w * .16, h * .13, .75, -26);
-    yanagi(3.65, w * .16, h * .13, s * .3);
-    rise(3.15, w * .85, h * .11, .75, 26);
-    yanagi(3.9, w * .85, h * .11, s * .32);
-    rise(3.6, w / 2, h * .1, .75);
-    kiku(4.35, w / 2, h * .1, s * .24, const [(60, 0xFF7DFFB2, 0xFFFFD46B, 1), (24, 0xFFFF6B81, 0xFFFFFFFF, .45)]);
+    rise(.15, w / 2, h * .33, .95);
+    kiku(1.1, w / 2, h * .33, s * .46, const [(110, 0xFFFFD46B, 0xFFFF5A3C, 1), (64, 0xFFFF4F7B, 0xFFFFB3C7, .62), (30, 0xFFFFFFFF, 0xFF9FD8FF, .3)]);
+    rise(.75, w * .2, h * .4, .9, -60);
+    kiku(1.65, w * .2, h * .4, s * .27, const [(72, 0xFF6FC3FF, 0xFFE9F6FF, 1), (28, 0xFFFFFFFF, 0xFFFFE08A, .45)]);
+    rise(1, w * .81, h * .3, .95, 60);
+    kiku(1.95, w * .81, h * .3, s * .29, const [(76, 0xFFC78BFF, 0xFFFF8AD8, 1), (30, 0xFFA8FFCE, 0xFFFFFFFF, .48)]);
+    rise(1.75, w / 2, h * .34, .8);
+    _glows.add(_Glow(_boom, Offset(w / 2, h * .34), s * .95, const Color(0xFFFFE9B8)));
+    rise(2.9, w * .16, h * .22, .75, -60);
+    yanagi(3.65, w * .16, h * .22, s * .3);
+    rise(3.15, w * .85, h * .2, .75, 60);
+    yanagi(3.9, w * .85, h * .2, s * .32);
+    rise(3.6, w / 2, h * .19, .75);
+    kiku(4.35, w / 2, h * .19, s * .24, const [(60, 0xFF7DFFB2, 0xFFFFD46B, 1), (24, 0xFFFF6B81, 0xFFFFFFFF, .45)]);
     _letters(w, h, s).ignore();
   }
 
@@ -346,7 +345,7 @@ class _HanabiState extends State<_Hanabi> with SingleTickerProviderStateMixin {
       for (var x = 0.0; x < wide; x += _dot) {
         if (b.getUint8((y.floor() * iw + x.floor()) * 4 + 3) < 110) continue;
         final a = r() * math.pi * 2, far = s * (.22 + r() * .3);
-        _dots.add(_Dot(w / 2 + math.cos(a) * far, h * .3 + math.sin(a) * far * .9, w / 2 + x - wide / 2, h * .3 + y - tall / 2, r() * .28, r() * math.pi * 2, (r() - .5) * 40, r() * 20, r() * .7, y >= top));
+        _dots.add(_Dot(w / 2 + math.cos(a) * far, h * .34 + math.sin(a) * far * .9, w / 2 + x - wide / 2, h * .34 + y - tall / 2, r() * .28, r() * math.pi * 2, (r() - .5) * 40, r() * 20, r() * .7, y >= top));
       }
     }
   }
@@ -371,20 +370,21 @@ class _HanabiPaint extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
     final now = t.value * _HanabiState.long, show = (now / .4).clamp(0.0, 1.0) * ((_HanabiState.long - now) / .5).clamp(0.0, 1.0);
-    final all = Offset.zero & s, w = s.width, h = s.height, sea = o._sea;
-    c.drawRect(all, Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(0, h), [for (final x in const [0xFF02040F, 0xFF070C26, 0xFF141537, 0xFF33274A]) Color(x).withValues(alpha: show)], const [0, .38, .62, .8]));
+    final all = Offset.zero & s, w = s.width, h = s.height;
+    c.saveLayer(all, Paint()); // the top edge fades into the page
+    c.clipRect(all);
+    c.drawRect(all, Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(0, h), [for (final x in const [0xFF02040F, 0xFF070C26, 0xFF141537, 0xFF33274A]) Color(x).withValues(alpha: show)], const [0, .45, .68, .88]));
     for (final (x, y, z, b, k) in o._sky) {
       final a = b * show * (.7 + .3 * math.sin(now * 2.4 + k));
       if (z > 1.2) c.drawCircle(Offset(x, y), z * 3, Paint()..color = Colors.white.withValues(alpha: a * .2));
       c.drawCircle(Offset(x, y), z, Paint()..color = Colors.white.withValues(alpha: a));
     }
-    final m = Offset(w * .2, h * .115), mr = math.max(26.0, math.min(w, h * .7) * .085);
+    final m = Offset(w * .2, h * .2), mr = math.max(22.0, math.min(w, h * .6) * .085);
     c.drawCircle(m, mr * 4.6, Paint()..shader = ui.Gradient.radial(m, mr * 4.6, [const Color(0xFFFFF3D6).withValues(alpha: .33 * show), const Color(0xFFCFD8FF).withValues(alpha: .12 * show), const Color(0x00CFD8FF)], const [0, .35, 1]));
     void picture(ui.Image? i, Rect to) {
       if (i != null) c.drawImageRect(i, Offset.zero & Size(i.width.toDouble(), i.height.toDouble()), to, Paint()..filterQuality = FilterQuality.medium..color = Colors.white.withValues(alpha: show));
     }
     picture(o._moon, Rect.fromCircle(center: m, radius: mr));
-    picture(o._city, Rect.fromLTWH(w / 2 - 1200 * o._scale, h - 760 * o._scale, 2400 * o._scale, 760 * o._scale));
     for (final (n, g) in o._glows.indexed) {
       final a = now - g.born, v = a / .5;
       if (a < 0 || a > 3) continue;
@@ -397,18 +397,12 @@ class _HanabiPaint extends CustomPainter {
         c.drawCircle(at, r, Paint()..blendMode = BlendMode.plus..shader = ui.Gradient.radial(at, r, [g.c.withValues(alpha: .085 * math.min(1, a / .4) * math.pow(1 - a / 3, 1.4) * show), g.c.withValues(alpha: 0)]));
       }
     }
-    final thin = <int, List<double>>{}, fat = <int, List<double>>{}, bay = <int, List<double>>{}, deep = h - sea;
+    final thin = <int, List<double>>{}, fat = <int, List<double>>{};
     for (final p in o._sparks) {
       final a = now - p.born;
       if (a <= 0 || a > p.life + p.tail) continue;
       final head = math.min(a, p.life), l = head / p.life, see = (l < .6 ? 1.0 : (1 - l) / .4 + .15) * show;
       var x = p.px(head), y = p.py(head);
-      if (y > sea + deep * .44 && a > .1 && p.fall > h * .5) continue; // out, in the water
-      if (y < sea) { // the bay gives the light back, broken by small waves
-        final f = 1 - y / sea, wy = sea + deep * f.clamp(0.0, 1.0), wx = x + math.sin(wy * .55 + now * 3.1) * (2 + 9 * f);
-        final light = (see * 3.4).round().clamp(0, 8);
-        if (light > 0) _put(bay, l < .45 ? p.c : p.c2, light, [wx - 5, wy, wx + 5, wy]);
-      }
       for (var k = 1; k <= 4; k++) {
         final b = a - p.tail * k / 4;
         if (b < 0 && k > 1 && a - p.tail * (k - 1) / 4 < 0) break;
@@ -417,19 +411,21 @@ class _HanabiPaint extends CustomPainter {
         x = nx; y = ny;
       }
     }
-    _flush(c, bay, ui.PointMode.lines, 1.6, BlendMode.plus, .7);
-    _flush(c, thin, ui.PointMode.lines, 6, BlendMode.plus, .1); // the light around them
-    _flush(c, fat, ui.PointMode.lines, 8, BlendMode.plus, .1);
     _flush(c, thin, ui.PointMode.lines, 1.4, BlendMode.plus);
     _flush(c, fat, ui.PointMode.lines, 2, BlendMode.plus);
-    final bx = w / 2, by = sea + deep * .42;
-    c.drawPath(Path()..moveTo(bx - 30, by - 2)..lineTo(bx + 30, by - 2)..lineTo(bx + 25, by + 4)..lineTo(bx - 25, by + 4)..close(), Paint()..color = const Color(0xFF05060D).withValues(alpha: show)); // the barge
+    // the city stands in front of them; a wide screen gets it more than once
+    final wide = 2400 * o._scale;
+    for (var x = w / 2 - wide / 2 - ((w - wide) / 2 / wide).ceil().clamp(0, 9) * wide; x < w; x += wide) { picture(o._city, Rect.fromLTWH(x, h - 552 * o._scale, wide, 760 * o._scale)); }
+    _flush(c, thin, ui.PointMode.lines, 6, BlendMode.plus, .1); // the light around them
+    _flush(c, fat, ui.PointMode.lines, 8, BlendMode.plus, .1);
     _greeting(c, s, now - _HanabiState._boom, now, show);
+    c.drawRect(all, Paint()..blendMode = BlendMode.dstIn..shader = ui.Gradient.linear(Offset.zero, Offset(0, h * .16), const [Color(0x00000000), Color(0x33000000), Color(0xBB000000), Color(0xFF000000)], const [0, .25, .62, 1]));
+    c.restore();
   }
 
   void _greeting(Canvas c, Size s, double a, double now, double show) {
     if (a <= 0) return;
-    final still = <int, List<double>>{}, small = math.min(s.width, s.height * .7), cx = s.width / 2, cy = s.height * .3;
+    final still = <int, List<double>>{}, small = math.min(s.width, s.height * .6), cx = s.width / 2, cy = s.height * .34;
     final out = 1 - math.pow(1 - math.min(1.0, a / .5), 3).toDouble();
     for (final (i, p) in o._dots.indexed) {
       final u = ((a - .42 - p.late) / .75).clamp(0.0, 1.0), inn = u * u * (3 - 2 * u), end = a - 3.1 - p.fall;
