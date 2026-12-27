@@ -226,7 +226,8 @@ class _WithdrawPageState extends State<WithdrawPage> with Asks, Loads {
   }
 
   Widget _row(BuildContext context, Json x) {
-    final c = Theme.of(context).colorScheme, (name, color) = _states['${x['state']}'] ?? _states['pending']!;
+    final c = Theme.of(context).colorScheme;
+    final (name, color) = _states['${x['state']}'] ?? _states['pending']!;
     final proof = '${AppConfig.site}/includes/ajax/users/withdraw-proof.php?type=${widget.type}&id=${x['id']}', small = TextStyle(fontSize: 13, height: 1.45, color: c.onSurfaceVariant);
     return Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [Expanded(child: Text(_m(x['amount'] as num), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))), Badge2(name, color)]),
