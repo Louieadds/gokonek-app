@@ -545,8 +545,10 @@ class _PostCardState extends State<PostCard> {
           openVideo(context, '${v['src']}');
         }),
       if (p['product'] is Map && !nested) _product(p, c)
-      else if (card != null) _cardBox(c, card, () {
+      else if (p['funding'] is Map && widget.alone && !nested) const SizedBox() // its own box stands above the post
+      else if (card != null) _cardBox(c, p['funding'] is Map ? {...card, 'sub': 'Funding · ${(p['funding'] as Map)['raised']} of ${(p['funding'] as Map)['goal']}'} : card, () {
         widget.onOpened?.call();
+        if (p['funding'] is Map) { Native.push(PostPage(id: p['id'] as int)); return; }
         if (p['type'] == 'course') { Native.push(CoursePage(p['id'] as int)); return; }
         final u = '${card['url']}';
         if (p['live'] is Map) { Native.push(LivePage(p['id'] as int)); return; }

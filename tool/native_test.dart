@@ -36,6 +36,8 @@ import 'package:gokonek_app/native/day.dart';
 import 'package:gokonek_app/native/explore.dart';
 import 'package:gokonek_app/native/extras.dart';
 import 'package:gokonek_app/native/form.dart';
+import 'package:gokonek_app/native/funding.dart';
+import 'package:gokonek_app/native/pages.dart';
 import 'package:gokonek_app/native/import.dart';
 import 'package:gokonek_app/native/many.dart';
 import 'package:gokonek_app/native/share_in.dart';
@@ -59,6 +61,7 @@ import 'package:gokonek_app/native/rooms.dart';
 
 import 'sample_account.dart';
 import 'sample_courses.dart';
+import 'sample_pages.dart';
 import 'sample_rooms.dart';
 import 'sample_wallet.dart';
 
@@ -82,9 +85,10 @@ const faces = [['like', '👍', 'Like'], ['love', '❤️', 'Love'], ['super', '
 
 var extra = RoomSample((_) => '', (_) => long);
 var lessons = CourseSample((_) => long);
+var shop = PagesSample((_) => '', (_) => long);
 
 Future<Json> sample(String a, Map<String, String> q) async {
-  final more = lessons.answer(a, q) ?? extra.answer(a, q);
+  final more = lessons.answer(a, q) ?? shop.answer(a, q) ?? extra.answer(a, q);
   if (more != null) return more;
   final page = int.parse(q['page'] ?? '0');
   switch (a) {
@@ -192,6 +196,9 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     extra = RoomSample((_) => '', (_) => long);
+    shop = PagesSample((_) => '', (_) => long);
+    Native.as.value = {};
+    FundingSend.forget();
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
     GkApi.sample = sample;
   });
@@ -365,6 +372,170 @@ void main() {
     await t.ensureVisible(find.text('Block')); await t.tap(find.text('Block')); await settle(t);
     await t.tap(find.text('Block').last); await settle(t);
     expect(GkApi.submitted['do'], ['block']);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Pages: find, near me, get a quote and message', (t) async {
+    small(t);
+    shop = PagesSample((_) => '', (s) => s);
+    final asked = <Map<String, String>>[];
+    GkApi.sample = (a, q) async { if (a == 'pages') asked.add(q); return sample(a, q); };
+    await t.pumpWidget(MaterialApp(navigatorKey: Native.nav, theme: gkTheme(false), home: const PagesPage()));
+    await settle(t);
+    await t.scrollUntilVisible(find.text('Cavite Car Owners'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Closed, opens tomorrow 7:00 AM'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Nearby'), -200, scrollable: find.byType(Scrollable).first);
+    await settle(t);
+    expect(asked.any((q) => q.containsKey('lat')), false); // the place is asked only when Nearby is tapped
+    await t.tap(find.text('Nearby')); await settle(t);
+    expect(asked.last['tab'], 'near');
+    expect(asked.last['lat'], '14.1');
+    expect(find.text('Near you'), findsOneWidget);
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(false), home: const SpacePage('page', 'sample12')));
+    await settle(t);
+    await t.scrollUntilVisible(find.text('Get a quote'), 200, scrollable: find.byType(Scrollable).first);
+    await settle(t);
+    expect(find.text('Quote requests'), findsNothing); // only for the team
+    await t.tap(find.text('Get a quote')); await settle(t);
+    await t.tap(find.text('Send request')); await settle(t);
+    expect(shop.sent.where((q) => q['path']!.contains('do=quote&')), isEmpty);
+    await t.enterText(find.byType(TextField).first, 'Bagong gulong po, apat'); await t.pump();
+    await t.tap(find.text('Send request')); await settle(t);
+    expect(shop.sent.last['path'], contains('do=quote&id=12'));
+    expect(shop.sent.last['details'], 'Bagong gulong po, apat');
+    await t.tap(find.text('Message').first); await settle(t);
+    expect(find.byType(ChatPage), findsOneWidget);
+    expect(shop.sent.any((q) => q['path']!.contains('do=chat&id=12')), true);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Pages: requests, details and team of my page', (t) async {
+    small(t);
+    shop = PagesSample((_) => '', (s) => s);
+    Future<void> open(Widget w) async { await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(false), home: w)); await settle(t); }
+    await open(const PageRequestsPage('sample11'));
+    await t.tap(find.byTooltip('Change status')); await settle(t);
+    await t.tap(find.text('Done').last); await settle(t);
+    expect(shop.sent.last['state'], 'done');
+    expect(find.text('Done (1)'), findsOneWidget);
+    await open(const PageDetailsPage('sample11'));
+    await t.tap(find.text('Save Changes')); await settle(t);
+    final d = shop.sent.last; // everything goes along, because the website clears what is missing
+    expect([d['phone'], d['location'], d['whatsapp'], d['quote'], d['mode'], d['lat'], d['open[1]'], d['from[1]'], d['to[5]'], d['open[7]'], d['s_name[0]'], d['q[0]'], d['a[0]']], ['0917 000 0000', 'Tagaytay City', '639170000000', '1', 'days', '14.1', '1', '07:00', '20:00', null, 'Kapeng barako', 'May delivery ba?', 'Opo.']);
+    await open(const PageTeamPage('sample11'));
+    await t.scrollUntilVisible(find.widgetWithText(FilledButton, 'Add'), 150, scrollable: find.byType(Scrollable).first); await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Add')); await settle(t);
+    await t.tap(find.text('Moderator').last); await settle(t);
+    expect(shop.sent.lastWhere((q) => q['path']!.contains('do=team&'))['role'], 'moderator');
+    await t.scrollUntilVisible(find.text('On the team (3)'), -150, scrollable: find.byType(Scrollable).first);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Use GoKonek as a page, and switch back', (t) async {
+    small(t);
+    shop = PagesSample((_) => '', (s) => s);
+    final posts = <Map<String, String>>[];
+    GkApi.sample = (a, q) async { if (a == 'post' && q['path']!.endsWith('/posts/post.php')) posts.add(q); return sample(a, q); };
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Scaffold(body: NativeLayer(visible: true, tab: 0, onAvailable: (_) {}))));
+    await settle(t);
+    chooseAs(Native.nav.currentContext!); await settle(t);
+    await t.tap(find.text('Kape at Tinapay')); await settle(t);
+    expect(find.text('You are using GoKonek as Kape at Tinapay'), findsOneWidget);
+    Native.push(const ComposePage(text: 'Bukas na kami')); await settle(t);
+    expect(find.text('Post as Kape at Tinapay'), findsOneWidget);
+    await t.tap(find.text('Post').last); await settle(t);
+    expect([posts.last['handle'], posts.last['id'], posts.last['privacy']], ['page', '11', 'public']);
+    await t.tap(find.text('Switch back')); await settle(t);
+    expect(find.textContaining('You are using GoKonek as'), findsNothing);
+    Native.push(const ComposePage(text: 'Ako ulit')); await settle(t);
+    await t.tap(find.text('Post').last); await settle(t);
+    expect([posts.last['handle'], posts.last['id']], ['me', null]);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Funding: the box of a request, and a donation that asks first', (t) async {
+    small(t);
+    shop = PagesSample((_) => '', (s) => s);
+    await t.pumpWidget(MaterialApp(navigatorKey: Native.nav, theme: gkTheme(false), home: const PostPage(id: 951)));
+    await settle(t);
+    expect(find.text('For Lola Sample'), findsOneWidget);
+    expect(find.text('Report this request'), findsOneWidget);
+    await t.tap(find.text('Donate')); await settle(t);
+    final go = find.widgetWithText(FilledButton, 'Donate');
+    await t.enterText(find.byType(TextField), '5000'); await t.pump();
+    expect(find.text('You only have ₱1,250.50 in your wallet'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '200'); await t.pump();
+    expect(find.text('₱180.00 goes to the request, ₱20.00 to GoKonek.'), findsOneWidget);
+    await t.scrollUntilVisible(go, 100, scrollable: find.byType(Scrollable).first); await settle(t);
+    await t.tap(go); await settle(t);
+    expect(find.text('Donate ₱200.00 to Lola Sample?'), findsOneWidget);
+    await t.tap(find.text('Cancel')); await settle(t);
+    expect(shop.sent, isEmpty);
+    await t.tap(go); await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Donate').last); await settle(t);
+    expect([shop.sent.single['post_id'], shop.sent.single['amount']], ['951', '200.00']);
+    // paused: nobody can donate
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(false), home: const PostPage(id: 952)));
+    await settle(t);
+    expect(find.text('Donate'), findsNothing);
+    expect(find.textContaining('Donations are paused'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Funding: a request is checked first, then sent with its files', (t) async {
+    small(t);
+    shop = PagesSample((_) => '', (s) => s);
+    Future<void> open(Widget w) async { await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(false), home: w)); await settle(t); }
+    await open(const FundingFormPage());
+    await t.tap(find.text('Send for checking')); await settle(t);
+    expect(shop.sent, isEmpty);
+    await open(const FundingFormPage(id: 954)); // an edit keeps the papers and the video that were sent before
+    await t.scrollUntilVisible(find.byType(SwitchListTile), 300, scrollable: find.byType(Scrollable).first); await settle(t);
+    await t.tap(find.byType(Switch)); await settle(t);
+    await t.tap(find.text('Send again for checking')); await settle(t);
+    expect([for (final q in shop.sent) q['dry']], ['1', null]);
+    expect([shop.sent.last['handle'], shop.sent.last['id'], shop.sent.last['amount'], shop.sent.last['agree'], shop.sent.last['place']], ['funding', '954', '8000', '1', 'hospital']);
+    expect(FundingSend.now.value, isNull);
+    shop.verified = false;
+    await open(const FundingFormPage());
+    expect(find.text('Get Verified first'), findsOneWidget);
+    await open(const FundingPage(mine: true));
+    await t.scrollUntilVisible(find.textContaining('The bill is not readable'), 200, scrollable: find.byType(Scrollable).first);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Withdraw: GCash is checked, and the amount is asked first', (t) async {
+    small(t);
+    shop = PagesSample((_) => '', (s) => s);
+    await t.pumpWidget(MaterialApp(navigatorKey: Native.nav, theme: gkTheme(false), home: const WithdrawPage('wallet')));
+    await settle(t);
+    final go = find.widgetWithText(FilledButton, 'Withdraw');
+    await t.enterText(find.byType(TextField).first, '50'); await t.pump();
+    expect(find.text('The least you can withdraw is ₱100.00'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, '250'); await t.pump();
+    await t.scrollUntilVisible(find.widgetWithText(TextField, 'GCash account name *'), 100, scrollable: find.byType(Scrollable).first); await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'GCash number *'), '12345');
+    await t.enterText(find.widgetWithText(TextField, 'GCash account name *'), 'Sample Member'); await t.pump();
+    await t.tap(go); await settle(t);
+    expect(shop.sent, isEmpty);
+    await t.enterText(find.widgetWithText(TextField, 'GCash number *'), '0917 123 4567'); await t.pump();
+    await t.tap(go); await settle(t);
+    expect(find.text('Withdraw ₱250.00?'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'Withdraw').last); await settle(t);
+    expect([shop.sent.single['amount'], shop.sent.single['method'], shop.sent.single['gcash_number'], shop.sent.single['gcash_name']], ['250.00', 'custom', '0917 123 4567', 'Sample Member']);
+    await t.scrollUntilVisible(find.textContaining('Wrong number'), 200, scrollable: find.byType(Scrollable).first);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 6));
@@ -1358,7 +1529,7 @@ void main() {
   });
 
   test('Addresses of live, tickets and check-in open native screens', () {
-    for (final p in const ['/blogs/new', '/agarwood/create', '/goservices/calendar', '/goservices/near', '/goauto/compare', '/gobusiness/mine', '/settings/addresses', '/live', '/live?group_id=4', '/goevents/my/tickets', '/goevents/ticket/r12', '/goevents/order/K7M2', '/goevents/checkin/5?code=AB12', '/settings/security/sessions', '/goproperty/broker', '/goservices/billing', '/goservices/sponsor?listing=4', '/goauto/create-ad', '/goauto/checkout?item=pro', '/gobusiness/create', '/groups/x/settings/members', '/groups/x/settings', '/pages/x/settings/info', '/pages/category/4/food', '/market/new', '/games/genre/3/puzzle', '/some.member/photos', '/ads', '/ads/new?post=7', '/ads/edit/1', '/ads?leads=2', '/ads?report=2']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$p')), isTrue, reason: p); }
+    for (final p in const ['/blogs/new', '/agarwood/create', '/goservices/calendar', '/goservices/near', '/goauto/compare', '/gobusiness/mine', '/settings/addresses', '/live', '/live?group_id=4', '/goevents/my/tickets', '/goevents/ticket/r12', '/goevents/order/K7M2', '/goevents/checkin/5?code=AB12', '/settings/security/sessions', '/goproperty/broker', '/goservices/billing', '/goservices/sponsor?listing=4', '/goauto/create-ad', '/goauto/checkout?item=pro', '/gobusiness/create', '/groups/x/settings/members', '/groups/x/settings', '/pages/x/settings/info', '/pages/x/settings/business', '/pages/x/settings/admins', '/pages/x/requests?state=new', '/pages/x/invites', '/pages/x/reviews', '/funding', '/funding?view=mine', '/wallet/payments', '/settings/funding', '/settings/monetization/payments', '/pages/category/4/food', '/market/new', '/games/genre/3/puzzle', '/some.member/photos', '/ads', '/ads/new?post=7', '/ads/edit/1', '/ads?leads=2', '/ads?report=2']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$p')), isTrue, reason: p); }
   });
 
   testWidgets('GK AI pictures: no credits for sale in the app', (t) async {
@@ -2412,7 +2583,7 @@ void main() {
     'rooms': const RoomsPage(), 'room': const RoomPage(61), 'channel': const RoomPage(63), 'room info': RoomInfoPage(61, RoomSample((_) => '', (_) => long).room({'do': 'get_chat'})), 'live map': const LiveMapPage(),
     'post': const PostPage(id: 1), 'product': const PostPage(id: 7), 'profile': const ProfilePage(id: 9), 'chat': const ChatPage(chat: 1, to: 9, name: 'Ana'),
     'settings': const SettingsPage(), 'site page': const SitePage('/goauto/listing/1'), 'pop-up form': const FormPage(modal: 'modules/add.php?type=group'), 'write a post': const ComposePage(), 'my day': const StoryCompose(), 'sell': const SellPage(), 'import many': const ManyPage(), 'import a listing': const ImportPage(left: 5), 'no imports left': const ImportPage(left: 0),
-    'saved': postsPage('saved'), 'people': const PeoplePage(), 'requests': const PeoplePage(at: 1), 'pages': const SpacesPage('pages'), 'joined': const SpacesPage('groups', at: 1), 'events': const EventsPage(), 'calendar': const EventsPage(at: 1), 'my events': const EventsPage(at: 2), 'event': const EventPage(1), 'going': const EventPage(2), 'tickets': const EventPage(3), 'watch': const BrowsePage('watch'), 'jobs': const JobsPage(), 'companies': const JobsPage(at: 1), 'my applications': const JobsPage(at: 2), 'my job posts': const JobsPage(at: 3), 'job': const JobPage(700), 'job, applied': const JobPage(702), 'job, mine': const JobPage(703), 'apply': const ApplyPage(700), 'post a job': const JobFormPage(), 'edit a job': const JobFormPage(id: 703), 'applicants': const ApplicantsPage(703), 'company': const CompanyPage(1), 'company form': const CompanyFormPage(id: 1), 'job alerts': const JobAlertsPage(), 'blogs': const BrowsePage('blogs'), 'games': const GamesPage(), 'ai': const AiPage(), 'notes': const NotesPage(), 'tasks': const NotesPage(at: 1), 'reminders': const NotesPage(at: 2), 'note': const NotePage(1), 'rich note': const NotePage(2), 'my day hub': MyDayPage(Paged('home')..start()), 'friends': friendsPage(9, long), 'groups': const SpacesPage('groups'), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'group requests': const GroupRequestsPage('x'), 'group rules': const GroupRulesPage('x'), 'group members': const GroupMembersPage('x'), 'group blocked': const GroupBlockedPage('x'), 'appeals': const GroupAppealsPage(), 'appeal form': const AppealPage({'id': 7, 'title': long}), 'group history': const GroupHistoryPage('x'), 'decline': const Scaffold(body: DeclineSheet(long, [long, long])), 'photos': const PhotosPage(9),
+    'saved': postsPage('saved'), 'people': const PeoplePage(), 'requests': const PeoplePage(at: 1), 'pages': const PagesPage(), 'pages near me': const PagesPage(tab: 'near'), 'my pages': const PagesPage(at: 2), 'page': const SpacePage('page', 'sample12'), 'my page': const SpacePage('page', 'sample11'), 'quote': const QuotePage(12, long, [long]), 'quote requests': const PageRequestsPage('sample11'), 'business details': const PageDetailsPage('sample11'), 'page team': const PageTeamPage('sample11'), 'page posts': PageShowPage(11, [{'key': 'market', 'name': long, 'n': 3, 'on': true}]), 'page invites': const PageInvitePage('sample11'), 'funding': const FundingPage(), 'my funding': const FundingPage(mine: true), 'funding post': const PostPage(id: 951), 'my funding post': const PostPage(id: 954), 'donate': DonatePage(951, const {'title': long, 'for': long, 'pct': 20, 'raised': '₱100', 'goal': '₱500', 'donations': 2, 'fee': 10}), 'ask for help': const FundingFormPage(), 'edit a request': const FundingFormPage(id: 954), 'withdraw': const WithdrawPage('wallet'), 'withdraw donations': const WithdrawPage('funding'), 'joined': const SpacesPage(at: 1), 'events': const EventsPage(), 'calendar': const EventsPage(at: 1), 'my events': const EventsPage(at: 2), 'event': const EventPage(1), 'going': const EventPage(2), 'tickets': const EventPage(3), 'watch': const BrowsePage('watch'), 'jobs': const JobsPage(), 'companies': const JobsPage(at: 1), 'my applications': const JobsPage(at: 2), 'my job posts': const JobsPage(at: 3), 'job': const JobPage(700), 'job, applied': const JobPage(702), 'job, mine': const JobPage(703), 'apply': const ApplyPage(700), 'post a job': const JobFormPage(), 'edit a job': const JobFormPage(id: 703), 'applicants': const ApplicantsPage(703), 'company': const CompanyPage(1), 'company form': const CompanyFormPage(id: 1), 'job alerts': const JobAlertsPage(), 'blogs': const BrowsePage('blogs'), 'games': const GamesPage(), 'ai': const AiPage(), 'notes': const NotesPage(), 'tasks': const NotesPage(at: 1), 'reminders': const NotesPage(at: 2), 'note': const NotePage(1), 'rich note': const NotePage(2), 'my day hub': MyDayPage(Paged('home')..start()), 'friends': friendsPage(9, long), 'groups': const SpacesPage(), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'group requests': const GroupRequestsPage('x'), 'group rules': const GroupRulesPage('x'), 'group members': const GroupMembersPage('x'), 'group blocked': const GroupBlockedPage('x'), 'appeals': const GroupAppealsPage(), 'appeal form': const AppealPage({'id': 7, 'title': long}), 'group history': const GroupHistoryPage('x'), 'decline': const Scaffold(body: DeclineSheet(long, [long, long])), 'photos': const PhotosPage(9),
     'my day viewer': StoryPage(days(), 0, plus: plus), 'music': const MusicPage(), 'close friends': const CloseFriendsPage(), 'scheduled': const ScheduledDayPage(), 'archive': const ArchivePage(), 'who': const WhoPage('post', 1), 'pick people': const PickPeople(title: long, button: 'Next'),
     'notifications': const NotifsPage(), 'market': const MarketPage(), 'explore': const ExplorePage(), 'hearts': HeartsPage(Kept.hearts, long), 'module': ModulePage('goauto', modules.first),
   };

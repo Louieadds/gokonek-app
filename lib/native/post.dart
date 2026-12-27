@@ -5,6 +5,7 @@ import 'api.dart';
 import 'chat.dart';
 import 'courses.dart';
 import 'extras.dart';
+import 'funding.dart';
 import 'jobs.dart';
 import 'profile.dart';
 import 'video.dart';
@@ -114,7 +115,7 @@ class _PostPageState extends State<PostPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: pageGrey(context),
-        appBar: AppBar(title: ListenableBuilder(listenable: _data, builder: (_, __) => Text(_post?['product'] != null ? 'Marketplace' : 'Post')), actions: [
+        appBar: AppBar(title: ListenableBuilder(listenable: _data, builder: (_, __) => Text(_post?['product'] != null ? 'Marketplace' : _post?['funding'] is Map ? 'Funding' : 'Post')), actions: [
           IconButton(tooltip: 'Share', icon: const Icon(Icons.ios_share), onPressed: () { final p = _post; if (p != null) sharePost(context, p, () { if (mounted) setState(() {}); }); }),
           IconButton(tooltip: 'Open full page', icon: const Icon(Icons.open_in_new), onPressed: () => Native.openWeb('${_post?['url'] ?? ''}')),
         ]),
@@ -123,7 +124,7 @@ class _PostPageState extends State<PostPage> {
             child: PagedList(
               _data,
               empty: 'No comments yet. Be the first.',
-              header: ListenableBuilder(listenable: _data, builder: (_, __) => _post == null ? const SizedBox() : Column(children: [if (_post!['product'] != null) _product(context, _post!), Padding(padding: const EdgeInsets.only(top: 10), child: PostCard(_post!, alone: true, changed: () {}))])),
+              header: ListenableBuilder(listenable: _data, builder: (_, __) => _post == null ? const SizedBox() : Column(children: [if (_post!['product'] != null) _product(context, _post!), if (_post!['funding'] is Map) FundingBox(widget.id, Map<String, dynamic>.from(_post!['funding'] as Map), reload: _data.refresh), Padding(padding: const EdgeInsets.only(top: 10), child: PostCard(_post!, alone: true, changed: () {}))])),
               item: (_, x, __) => _comment(context, x),
             ),
           ),

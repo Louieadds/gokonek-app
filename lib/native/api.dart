@@ -39,6 +39,7 @@ class GkApi {
     r.headers['User-Agent'] = AppConfig.userAgentTag;
     if (ajax) r.headers['X-Requested-With'] = 'XMLHttpRequest';
     r.headers['Referer'] = '${AppConfig.site}/';
+    r.headers['X-GK-Page'] = '${Native.as.value['id'] ?? 0}'; // 0 = the member; the website checks the right to a page every time
     r.followRedirects = false; // the cookies never travel to another address
     Future<http.Response> go() async => http.Response.fromStream(await _client.send(r).timeout(Duration(seconds: seconds)));
     return r is http.MultipartRequest ? _hold(go) : go();
@@ -364,6 +365,16 @@ class GkApi {
     return _answer(await _send(r, seconds: 600));
   }
 
+  /// Answers and several files for a page of the site that takes them together. Each file: its field, where it is on the phone, its name.
+  static Future<Json> postFiles(String path, Map<String, String> body, List<(String, String, String)> files, {ValueChanged<double>? onProgress}) async {
+    if (sample != null) { onProgress?.call(1); return sample!('post', {'path': path, ...body, 'files': [for (final f in files) '${f.$1}=${f.$3}'].join(',')}); }
+    final sizes = [for (final f in files) await File(f.$2).length()], all = max(1, sizes.fold<int>(0, (a, b) => a + b));
+    var sent = 0;
+    final r = http.MultipartRequest('POST', Uri.parse('${AppConfig.site}$path'))..fields.addAll(body);
+    for (final (i, f) in files.indexed) { r.files.add(http.MultipartFile(f.$1, File(f.$2).openRead().map((b) { sent += b.length; onProgress?.call(sent / all); return b; }), sizes[i], filename: f.$3)); }
+    return _answer(await _send(r, seconds: 1800));
+  }
+
   /// One photo for a posting form of a module, sent the moment it is chosen. Answers {id: ...}.
   static Future<Json> sendPhoto(String url, String path, Map<String, String> fields) async {
     if (sample != null) return {'id': '${DateTime.now().microsecondsSinceEpoch}'};
@@ -569,6 +580,8 @@ class Native {
 
   static final counts = ValueNotifier<Json>({'messages': 0, 'notifs': 0});
   static final me = ValueNotifier<Json>({});
+  /// The page the member uses GoKonek as: {id, name, picture}. Empty: as themself. Forgotten when the app closes.
+  static final as = ValueNotifier<Json>({});
   /// The native tab on screen (0 Home, 1 Reels, 2 Messages) or -1 when the website or another screen covers it.
   static final front = ValueNotifier<int>(0);
 

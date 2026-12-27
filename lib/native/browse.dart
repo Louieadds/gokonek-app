@@ -6,6 +6,7 @@ import 'compose.dart';
 import 'form.dart';
 import 'look.dart';
 import 'people.dart';
+import 'post.dart';
 import 'widgets.dart';
 
 /// What each page says on top: title, line, colour, icon, words when empty, the site's form to add one.
@@ -14,10 +15,9 @@ const _kinds = <String, (String, String, Color, IconData, String, String, String
   'blogs': ('Blogs', 'Explore the latest blogs', Color(0xFF6B4F2A), Icons.article_outlined, 'No blogs yet', 'Write a blog', 'web:/blogs/new'),
   'courses': ('Courses', 'Discover new courses', Color(0xFF7C3AED), Icons.school_outlined, 'No courses yet', 'Post a course', 'posts/course.php?do=create'),
   'offers': ('Offers', 'Discover new offers', Color(0xFFB45309), Icons.local_offer_outlined, 'No offers yet', 'Post an offer', 'posts/offer.php?do=create'),
-  'funding': ('Funding', 'Discover new funding requests', Color(0xFF15803D), Icons.volunteer_activism_outlined, 'No funding requests yet', 'Raise funding', 'posts/funding.php?do=create'),
 };
 
-/// Watch, Blogs, Courses, Offers and Funding.
+/// Watch, Blogs, Courses and Offers.
 class BrowsePage extends StatefulWidget {
   final String kind;
   const BrowsePage(this.kind, {super.key});
@@ -30,11 +30,13 @@ class _BrowsePageState extends State<BrowsePage> {
   int _cat = 0;
   List<Map> _cats = [];
   bool get _video => widget.kind == 'watch';
+  /// Watch and Blogs also have: from people I follow, saved, mine; and the order.
+  bool get _more => _video || widget.kind == 'blogs';
+  String _show = '', _sort = '';
   late Paged _data = _make();
   Paged _make() => Paged('browse',
-      listKey: _video ? 'posts' : 'items',
-      query: {'t': widget.kind, if (_cat > 0) 'cat': '$_cat', if (_q.text.trim().isNotEmpty) 'q': _q.text.trim()},
-      saveAs: _cat == 0 && _q.text.trim().isEmpty ? 'b_${widget.kind}' : null,
+      query: {'t': widget.kind, if (_more) 'cards': '1', if (_show.isNotEmpty) 'tab': _show, if (_sort.isNotEmpty) 'sort': _sort, if (_cat > 0) 'cat': '$_cat', if (_q.text.trim().isNotEmpty) 'q': _q.text.trim()},
+      saveAs: _cat == 0 && _q.text.trim().isEmpty && _show.isEmpty && _sort.isEmpty ? 'b2_${widget.kind}' : null,
       onFirst: (j) { final l = (j['cats'] as List? ?? []).whereType<Map>().toList(); if (l.isNotEmpty) _cats = l; })
     ..start();
 
@@ -57,11 +59,41 @@ class _BrowsePageState extends State<BrowsePage> {
     if (await Native.push<bool>(FormPage(modal: to)) == true) _again();
   }
 
+  /// A video or a blog, with its numbers.
+  Widget _card(BuildContext context, Json x) {
+    final c = Theme.of(context).colorScheme, small = TextStyle(fontSize: 12.5, color: c.onSurfaceVariant), image = '${x[_video ? 'thumb' : 'cover'] ?? ''}', views = x['views'] as int? ?? 0, says = x['comments'] as int? ?? 0, cat = '${x[_video ? 'category' : 'category_name'] ?? ''}';
+    return Container(
+      key: ObjectKey(x),
+      decoration: Look.card(context),
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+      child: Material(type: MaterialType.transparency, child: InkWell(
+        onTap: () => _video ? Native.push(PostPage(id: x['id'] as int)) : Native.open('${x['url']}'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (_video || image.isNotEmpty) Stack(alignment: Alignment.center, children: [
+            Pic(image, height: 190),
+            if (_video) const CircleAvatar(radius: 26, backgroundColor: Colors.black54, child: Icon(Icons.play_arrow, color: Colors.white, size: 34)),
+            if ('${x['length'] ?? ''}'.isNotEmpty) Positioned(right: 8, bottom: 8, child: Badge2('${x['length']}', Colors.black87)),
+          ]),
+          Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (x['pending'] == true) const Padding(padding: EdgeInsets.only(bottom: 6), child: Badge2('Waiting for approval', Color(0xFF92400E))),
+            Text('${x['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w700)),
+            if (!_video && '${x['text'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${x['text']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, height: 1.4, color: c.onSurfaceVariant))),
+            const SizedBox(height: 6),
+            Text([if (cat.isNotEmpty) cat, if ((x['minutes'] as int? ?? 0) > 0) '${x['minutes']} min read', '${count(views)} view${views == 1 ? '' : 's'}', if (says > 0) '${count(says)} comment${says == 1 ? '' : 's'}'].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+            const SizedBox(height: 6),
+            Row(children: [Avatar('${x['picture'] ?? ''}', 10), const SizedBox(width: 6), Expanded(child: Text('${x['name']} · ${ago(x['ago'])}', maxLines: 1, overflow: TextOverflow.ellipsis, style: small))]),
+          ])),
+        ]),
+      )),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final (title, text, color, icon, none, add, to) = _kinds[widget.kind]!;
     final c = Theme.of(context).colorScheme;
-    final find = _cat > 0 || _q.text.trim().isNotEmpty;
+    final find = _cat > 0 || _q.text.trim().isNotEmpty || _show.isNotEmpty;
     return Scaffold(
       backgroundColor: pageGrey(context),
       appBar: AppBar(title: Text(title)),
@@ -73,13 +105,17 @@ class _BrowsePageState extends State<BrowsePage> {
         header: ListenableBuilder(
           listenable: _data,
           builder: (context, _) => Column(children: [
-            if (_video) Hero2(title: title, text: text, color: color) else Hero2(title: title, text: text, color: color, hint: 'Search $title', search: _q, go: _again),
+            Hero2(title: title, text: text, color: color, hint: 'Search $title', search: _q, go: _again),
+            if (_more) Pills([
+              for (final (k, l) in const [('', 'All'), ('following', 'Following'), ('saved', 'Saved'), ('mine', 'Mine')]) (l, _show == k, () { _show = k; _again(); }),
+              for (final (k, l) in [(_video ? 'watched' : 'read', _video ? 'Most watched' : 'Most read'), ('talked', 'Most talked about')]) (l, _sort == k, () { _sort = _sort == k ? '' : k; _again(); }),
+            ]),
             if (_cats.isNotEmpty) Pills([('All', _cat == 0, () { _cat = 0; _again(); }), for (final x in _cats) ('${x['name']}', _cat == x['id'], () { _cat = x['id'] as int; _again(); })]),
-            if (_data.loaded && _data.items.isEmpty && !_data.busy) Nothing(icon: icon, title: find ? 'Nothing found' : none, text: find ? 'Try another word or category.' : '', button: find ? 'Show all' : add.isEmpty ? null : add, onTap: find ? () { _cat = 0; _q.clear(); _again(); } : () => _add(to)) else const SizedBox(height: 6),
+            if (_data.loaded && _data.items.isEmpty && !_data.busy) Nothing(icon: icon, title: find ? 'Nothing found' : none, text: find ? 'Try another word or category.' : '', button: find ? 'Show all' : add.isEmpty ? null : add, onTap: find ? () { _cat = 0; _show = ''; _q.clear(); _again(); } : () => _add(to)) else const SizedBox(height: 6),
           ]),
         ),
-        item: (_, x, __) => _video
-            ? FeedItem(x, key: ObjectKey(x), changed: () {})
+        item: (_, x, __) => _more
+            ? _card(context, x)
             : Container(
                 decoration: Look.card(context),
                 clipBehavior: Clip.antiAlias,

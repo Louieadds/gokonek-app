@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:gokonek_app/native/api.dart';
 
 import 'sample_account.dart';
+import 'sample_pages.dart';
 import 'sample_rooms.dart';
 
 String pic(String n) => Uri.base.resolve('img/$n.jpg').toString();
@@ -138,13 +139,14 @@ final List<Json> _notes = [
 Json _group(int i, String t, String img, String cat, String members, String st, [Json more = const {}]) => {..._space(i, 'group', t, img, '$members members · Public', st), 'cover': pic(img), 'cat': cat, 'friends': i % 3, 'asks': 0, 'admin': false, 'new': i == 3, ...more};
 
 final _extra = RoomSample(pic, (s) => s);
+final _shop = PagesSample(pic, (s) => s);
 Future<Json> sample(String a, Map<String, String> q) async {
-  final extra = _extra.answer(a, q);
+  final extra = _shop.answer(a, q) ?? _extra.answer(a, q);
   if (extra != null) return extra;
   await Future.delayed(const Duration(milliseconds: 180));
   final page = int.tryParse(q['page'] ?? '') ?? 0, id = int.tryParse(q['id'] ?? '') ?? 0;
   switch (a) {
-    case 'home': return {'ok': true, 'uid': 1, 'me': {'avatar': pic('f_you'), 'name': 'You'}, 'counts': {'messages': 2, 'notifs': 4}, 'more': false, 'story': {'key': 'k', 'can': _can, 'faces': _faces, 'quick': ['Ang ganda! 😍', 'Happy for you! 🎉', 'Haha! 😂']}, 'stories': _days, 'posts': _posts};
+    case 'home': return {'ok': true, 'uid': 1, 'me': {'avatar': pic('f_you'), 'name': 'You', 'pages': [{'id': 11, 'name': 'Kape at Tinapay', 'picture': pic('food')}]}, 'counts': {'messages': 2, 'notifs': 4}, 'more': false, 'story': {'key': 'k', 'can': _can, 'faces': _faces, 'quick': ['Ang ganda! 😍', 'Happy for you! 🎉', 'Haha! 😂']}, 'stories': _days, 'posts': _posts};
     case 'reels': return {'ok': true, 'more': false, 'items': [_post(120, 7, 9000, 'Road trip sa Tagaytay! 🚗', {'video': {'thumb': pic('car1'), 'src': clip('reel1.mp4'), 'kind': 'reel', 'vid': 0}}), _post(121, 6, 20000, 'Noche Buena prep, isang minuto lang.', {'video': {'thumb': pic('food'), 'src': clip('reel2.mp4'), 'kind': 'reel', 'vid': 0}})]};
     case 'comments':
       final p = _posts.firstWhere((x) => x['id'] == id, orElse: () => _post(id, 2, 5000, 'Sample post', {'photos': [pic('party')]}));
@@ -182,9 +184,8 @@ Future<Json> sample(String a, Map<String, String> q) async {
     case 'group_settings': return {'ok': true, 'id': 4, 'title': 'Laptop Repair PH', 'privacy': 'closed', 'rules': ['Stay on the topic of the group.'], 'questions': ['Bakit gusto mong sumali?'], 'site': ['No politics.', 'Be respectful.'], 'sets': [{'name': 'Community', 'rules': ['Keep posts useful for people in the area.']}]};
     case 'group_rules': return {'ok': true, 'title': 'Laptop Repair PH', 'privacy': 'closed', 'join': true, 'rules': ['Be kind and respectful to everyone', 'No politics', 'No scams or fake offers'], 'questions': ['Bakit gusto mong sumali?', 'Taga saan ka?']};
     case 'space': return {'ok': true, 'more': false, 'space': {'id': 1, 'kind': q['t'] ?? 'group', 'title': 'Tagaytay Buy and Sell', 'about': 'Bili at benta sa Tagaytay at kalapit bayan.', 'cover': pic('home3'), 'avatar': pic('party'), 'count': 4210, 'state': 'in', 'privacy': 'public', 'admin': false, 'open': true, 'paid': false, 'verified': false, 'post': true, 'url': '$_site/groups/sample1'}, 'posts': [_posts[5], _posts[0]]};
-    case 'people': return {'ok': true, 'more': false, 'requests': 1, 'sent': 2, 'city': 'Tagaytay City', 'no_place': false, 'hide': true, 'link': '$_site/you?ref=you', 'genders': [['1', 'Male'], ['2', 'Female']], 'invite': {'joined': 4, 'verified': 2, 'earned': '', 'next': {'pct': 40, 'left': 3, 'name': 'Connector', 'icon': '🌟'}}, 'items': [for (final (i, p) in _people.indexed) if (q['tab'] != 'verified' || p.ok) if (!'${q['q'] ?? ''}'.isNotEmpty || p.name.toLowerCase().contains('${q['q']}'.toLowerCase())) if (q['t'] != 'requests' || i == 1) if (q['t'] != 'sent' || i > 3) {..._row(p, switch (q['t']) { 'requests' => 'asked_me', 'sent' => 'asked', 'suggest' || 'find' => 'none', _ => 'friends' }), 'cover': pic(const ['party', 'home2', 'plant', 'car1', 'food', 'music'][i]), 'city': const ['Tagaytay City', 'Silang', 'Dasmariñas', 'Makati City', 'Alfonso', ''][i], 'work': const ['Shop owner', '', 'Teacher', 'Driver', '', 'Nurse'][i], 'mutual': i * 2}]};
+    case 'people': return {'ok': true, 'more': false, 'requests': 1, 'sent': 2, 'city': 'Tagaytay City', 'no_place': false, 'hide': true, 'link': '$_site/you?ref=you', 'genders': [['1', 'Male'], ['2', 'Female']], 'invite': {'joined': 4, 'verified': 2, 'earned': '₱2.00', 'amount': '₱1.00', 'qr': 'sample', 'next': {'pct': 40, 'left': 3, 'name': 'Connector', 'icon': '🌟'}}, 'items': [for (final (i, p) in _people.indexed) if (q['tab'] != 'verified' || p.ok) if (!'${q['q'] ?? ''}'.isNotEmpty || p.name.toLowerCase().contains('${q['q']}'.toLowerCase())) if (q['t'] != 'requests' || i == 1) if (q['t'] != 'sent' || i > 3) {..._row(p, switch (q['t']) { 'requests' => 'asked_me', 'sent' => 'asked', 'suggest' || 'find' => 'none', _ => 'friends' }), 'cover': pic(const ['party', 'home2', 'plant', 'car1', 'food', 'music'][i]), 'city': const ['Tagaytay City', 'Silang', 'Dasmariñas', 'Makati City', 'Alfonso', ''][i], 'work': const ['Shop owner', '', 'Teacher', 'Driver', '', 'Nurse'][i], 'mutual': i * 2}]};
     case 'groups': return {'ok': true, 'more': false, 'counts': {'pending': 0, 'invites': 1, 'requests': 0}, 'cats': [for (final (id, n, ic) in const [(19, 'Buy and Sell / Marketplace', 'store'), (20, 'Local Community', 'map-marker-alt'), (22, 'Investing', 'chart-line'), (23, 'Home and Garden', 'home')]) {'id': id, 'name': n, 'icon': ic, 'count': 1}], 'items': q['t'] == 'managed' ? [] : [_group(1, 'Tagaytay Buy and Sell', 'party', 'Buy and Sell', '4.2K', q['t'] == 'mine' ? 'in' : ''), _group(2, 'Cavite Plant Lovers', 'plant', 'Home and Garden', '980', q['t'] == 'mine' ? 'in' : ''), if (q['t'] != 'mine') _group(3, 'Laptop Repair PH', 'laptopfix', 'Technology', '310', ''), if (q['t'] != 'mine') _group(4, 'Car Owners ng Cavite', 'car2', 'Automotive', '1.6K', '')]};
-    case 'pages': return {'ok': true, 'more': false, 'cats': [{'id': 1, 'name': 'Food'}, {'id': 2, 'name': 'Automotive'}], 'items': q['t'] == 'managed' ? [] : [{..._space(3, 'page', 'Kusina ni Tess', 'food', '1.1K likes', q['t'] == 'mine' ? 'in' : ''), 'cover': pic('food'), 'cat': 'Food'}, {..._space(4, 'page', 'Cavite Car Owners', 'car2', '640 likes', q['t'] == 'mine' ? 'in' : ''), 'cover': pic('car1'), 'cat': 'Automotive'}]};
     case 'browse':
       if (q['t'] == 'watch') return {'ok': true, 'more': false, 'posts': [for (final x in _posts) if (x['type'] != 'ad' && x['video'] != null) x, _post(130, 6, 9000, 'Noche Buena prep', {'video': {'thumb': pic('food'), 'src': clip('reel1.mp4'), 'kind': 'video', 'vid': 0}})]};
       final rows = {'jobs': [('Computer Technician', '₱18,000 to ₱25,000 / Month · Full Time · Tagaytay City', 'laptopfix'), ('Nursery Helper', '₱550 / Day · Part Time · Silang, Cavite', 'plant')], 'blogs': [('5 tips para bumilis ang laptop mo', 'Marites Santos · Technology', 'laptop'), ('Saan masarap kumain sa Tagaytay', 'Aira Lim · Food', 'food')]}[q['t']] ?? const <(String, String, String)>[];

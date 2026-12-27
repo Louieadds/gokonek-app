@@ -6,6 +6,7 @@ import '../store_rules.dart';
 import 'api.dart';
 import 'explore.dart';
 import 'look.dart';
+import 'pages.dart' show chooseAs, useAs;
 import 'widgets.dart';
 
 /// One line of "My account": the website's own menu link, tidied. [value] is what stands behind the colon (Wallet : ₱100).
@@ -87,6 +88,9 @@ Future<void> showAppMenu(BuildContext context, {required List<MenuLink> links, r
             subtitle: const Text('See your profile'), trailing: const Icon(Icons.chevron_right),
             onTap: () => go(me.profile.isNotEmpty ? me.profile : '${AppConfig.site}/settings/profile'),
           ),
+          // the pages this member may post for
+          if (Native.as.value.isNotEmpty) row(Icons.switch_account_outlined, 'Switch back to $name', () { Navigator.pop(ctx); useAs({}); }, color: AppConfig.brand)
+          else if ((who['pages'] as List? ?? const []).isNotEmpty) row(Icons.switch_account_outlined, 'Use GoKonek as a page', () { Navigator.pop(ctx); chooseAs(context); }, color: AppConfig.brand),
         ], pad: const EdgeInsets.symmetric(vertical: 4)),
         for (final k in [...first, ...g.keys.where((k) => !first.contains(k))]) if (g[k] != null) card([head(k), TileGrid([for (final m in g[k]!) (m.icon, m.label, m.color, () => go(m.url))])]),
         card([

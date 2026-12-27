@@ -59,6 +59,11 @@ class _ComposePageState extends State<ComposePage> {
   DateTime? _at;
   bool _hide = false;
 
+  /// Using GoKonek as a page: a post of your own is then from the page.
+  late final Json _as = widget.handle == 'me' ? Native.as.value : const {};
+  String get _handle => _as.isEmpty ? widget.handle : 'page';
+  int get _where => _as.isEmpty ? widget.id : _as['id'] as int;
+
   static const _names = {'public': 'Everyone', 'friends': 'Friends', 'me': 'Only me'};
   static const _icons = {'public': Icons.public, 'friends': Icons.group, 'me': Icons.lock};
 
@@ -144,8 +149,8 @@ class _ComposePageState extends State<ComposePage> {
       if (mounted) setState(() { _doing = 'Publishing…'; _done = 0; });
       const no = 'false';
       final a = await GkApi.post('/includes/ajax/posts/post.php', {
-        'handle': widget.handle, if (widget.id > 0) 'id': '${widget.id}',
-        'message': _text.text.trim(), 'privacy': _privacy, 'album': '', 'feeling_action': _feel?[0] ?? '', 'feeling_value': _feel?[1] ?? '', if (_colour != null && photos.isEmpty && video == null && poll.isEmpty) 'colored_pattern': '${_colour!['id']}', 'location': _withPlace ? _place.text.trim() : '',
+        'handle': _handle, if (_where > 0) 'id': '$_where',
+        'message': _text.text.trim(), 'privacy': _handle == 'page' ? 'public' : _privacy, 'album': '', 'feeling_action': _feel?[0] ?? '', 'feeling_value': _feel?[1] ?? '', if (_colour != null && photos.isEmpty && video == null && poll.isEmpty) 'colored_pattern': '${_colour!['id']}', 'location': _withPlace ? _place.text.trim() : '',
         if (photos.isNotEmpty) 'photos': jsonEncode(photos),
         if (video != null) (_reel ? 'reel' : 'video'): jsonEncode({'source': video}),
         if (video != null) (_reel ? 'reel_thumbnail' : 'video_thumbnail'): '',
@@ -178,7 +183,7 @@ class _ComposePageState extends State<ComposePage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.where.isEmpty ? 'New post' : widget.where, maxLines: 1, overflow: TextOverflow.ellipsis),
+          title: Text(widget.where.isNotEmpty ? widget.where : _as.isNotEmpty ? 'Post as ${_as['name']}' : 'New post', maxLines: 1, overflow: TextOverflow.ellipsis),
           actions: [Padding(padding: const EdgeInsets.only(right: 10), child: ListenableBuilder(listenable: _text, builder: (_, __) => FilledButton(onPressed: _busy || (_empty && _poll == null) ? null : _publish, child: Text(_at == null ? 'Post' : 'Schedule'))))],
         ),
         body: Column(children: [
@@ -192,7 +197,7 @@ class _ComposePageState extends State<ComposePage> {
                   const SizedBox(width: 10),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${_s['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
-                    if (widget.handle == 'me')
+                    if (_handle == 'me')
                       InkWell(
                         onTap: allowed.length < 2 ? null : () async { final v = await chooseOne(context, 'Who can see this?', [for (final p in allowed) [p, _names[p] ?? p]], _privacy); if (v != null) setState(() => _privacy = v); },
                         child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(_icons[_privacy] ?? Icons.public, size: 15), const SizedBox(width: 4), Text(_names[_privacy] ?? _privacy), if (allowed.length > 1) const Icon(Icons.arrow_drop_down, size: 18)])),
@@ -231,7 +236,7 @@ class _ComposePageState extends State<ComposePage> {
                 if (_pairs(_s['feelings']).isNotEmpty) tool(Icons.mood, 'Feeling or activity', _feeling),
                 tool(Icons.person_add_alt, 'Tag people', _tag),
                 if (_s['schedule'] == true) tool(Icons.schedule, _at == null ? 'Post it later' : 'Scheduled: ${dayTime(_at!)} (tap to post now)', () async { if (_at != null) return setState(() => _at = null); final t = await pickTime(context, days: 60); if (t != null && mounted) setState(() => _at = t); }),
-                if (_s['anonymous'] == true && widget.handle == 'me') SwitchListTile(dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 16), secondary: Icon(Icons.visibility_off_outlined, color: c.primary), title: const Text('Hide my name', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), value: _hide, onChanged: (v) => setState(() => _hide = v)),
+                if (_s['anonymous'] == true && _handle == 'me') SwitchListTile(dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 16), secondary: Icon(Icons.visibility_off_outlined, color: c.primary), title: const Text('Hide my name', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), value: _hide, onChanged: (v) => setState(() => _hide = v)),
                 if (_s['place'] == true && !_withPlace) tool(Icons.place_outlined, 'Place', () => setState(() => _withPlace = true)),
               ]),
             ),

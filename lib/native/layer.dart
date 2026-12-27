@@ -14,6 +14,7 @@ import 'chat.dart';
 import 'compose.dart';
 import 'courses.dart';
 import 'events.dart';
+import 'funding.dart';
 import 'groupadmin.dart';
 import 'home.dart';
 import 'jobs.dart';
@@ -25,6 +26,7 @@ import 'livemap.dart';
 import 'match.dart';
 import 'more.dart';
 import 'notes.dart';
+import 'pages.dart';
 import 'people.dart';
 import 'plan.dart';
 import 'post.dart';
@@ -65,6 +67,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     Native.off = _forget;
+    Native.as.addListener(_switched);
     _make();
     _feed.start();
     _tick = Timer.periodic(const Duration(seconds: 45), (_) => _counts());
@@ -72,9 +75,21 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
   }
 
   void _make() {
-    _feed = Paged('home', listKey: 'posts', saveAs: 'home', onFirst: _first);
+    final own = Native.as.value.isEmpty; // what a page sees is not kept as the member's own
+    _feed = Paged('home', listKey: 'posts', saveAs: own ? 'home' : null, onFirst: _first);
     _reels = Paged('reels', saveAs: 'reels');
-    _chats = Paged('chats', saveAs: 'chats');
+    _chats = Paged('chats', saveAs: own ? 'chats' : null);
+  }
+
+  /// The member uses GoKonek as a page now, or as themself again: every screen starts over.
+  void _switched() {
+    if (!_on || !mounted) return;
+    Native.nav.currentState?.popUntil((r) => r.isFirst);
+    _ahead = false;
+    _make();
+    _member++;
+    _rev.value++;
+    _feed.start();
   }
 
   void _first(Json j) {
@@ -142,6 +157,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    Native.as.removeListener(_switched);
     _tick?.cancel(); _ringer?.cancel();
     super.dispose();
   }
@@ -169,6 +185,8 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     _uid = null;
     Talk.now.end();
     Native.me.value = {};
+    Native.as.value = {};
+    FundingSend.forget();
     Setup.now = {};
     GkApi.forgetKeys();
     Kept.forget();
@@ -225,10 +243,11 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
           case 'notifications': w = const NotifsPage();
           case 'market': w = const MarketPage();
           case 'saved' || 'memories' || 'popular' || 'discover': w = postsPage(a);
-          case 'groups' || 'pages': w = SpacesPage(a);
+          case 'groups': w = const SpacesPage();
+          case 'pages': w = const PagesPage();
           case 'people': w = const PeoplePage();
           case 'goevents' || 'events': w = const EventsPage();
-          case 'watch' || 'blogs' || 'courses' || 'offers' || 'funding': w = BrowsePage(a);
+          case 'watch' || 'blogs' || 'courses' || 'offers': w = BrowsePage(a);
           case 'games': w = const GamesPage();
           case 'settings': w = const SettingsPage();
           case 'ai-chat': w = const AiPage();
@@ -248,7 +267,20 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
       }
       if (a == 'people' && s.length == 2) w = PeoplePage(at: s[1] == 'sent_requests' ? 2 : 1);
       if (a == 'groups' && s.length == 4 && s[2] == 'settings') w = switch (s[3]) { 'requests' => GroupRequestsPage(s[1]), 'rules' => GroupRulesPage(s[1]), 'members' => GroupMembersPage(s[1]), 'blocked' => GroupBlockedPage(s[1]), 'history' => GroupHistoryPage(s[1]), _ => null };
-      if ((a == 'groups' || a == 'pages') && s.length == 2) w = s[1] == 'joined' || s[1] == 'liked' || s[1] == 'manage' ? SpacesPage(a, at: s[1] == 'manage' ? 2 : 1) : s[1] == 'category' ? null : SpacePage(a == 'groups' ? 'group' : 'page', s[1]);
+      if ((a == 'groups' || a == 'pages') && s.length == 2) {
+        final at = const {'joined': 1, 'liked': 1, 'manage': 2}[s[1]];
+        w = s[1] == 'category' ? null : a == 'groups' ? (at != null ? SpacesPage(at: at) : SpacePage('group', s[1])) : at != null ? PagesPage(at: at) : SpacePage('page', s[1]);
+      }
+      if (a == 'pages' && s.length == 4 && s[2] == 'settings') w = switch (s[3]) { 'business' => PageDetailsPage(s[1]), 'admins' => PageTeamPage(s[1]), _ => null };
+      if (a == 'pages' && s.length == 3 && s[2] == 'invites') w = PageInvitePage(s[1]);
+    }
+    if (a == 'pages' && s.length == 3 && s[2] == 'requests') w = PageRequestsPage(s[1], state: q['state'] ?? '');
+    if (a == 'pages' && s.length == 2 && q['tab'] == 'invites') w = const PagesPage(at: 1, tab: 'invites');
+    if (a == 'funding' && one) w = FundingPage(mine: q['view'] == 'mine', kind: q['kind'] ?? '', near: q['sort'] == 'near', find: q['query'] ?? '');
+    if (q.isEmpty) {
+      if (u.path == '/wallet/payments') w = const WithdrawPage('wallet');
+      if (u.path == '/settings/funding') w = const WithdrawPage('funding');
+      if (u.path == '/settings/monetization/payments') w = const WithdrawPage('monetization');
     }
     if (a == 'jobs' && !q.containsKey('page')) {
       final co = int.tryParse(q['company'] ?? ''), cat = s.length > 2 && s[1] == 'category' ? int.tryParse(s[2]) : null, at = const {'companies': 1, 'applied': 2, 'manage': 3}[q['view']] ?? 0;
@@ -317,7 +349,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     if (a == 'search') w = SearchPage(q: q['query'] ?? (s.length > 2 ? s[2] : ''));
     if (w == null) {
       // settings and categories of groups and pages are read from the website and drawn here
-      if ((a == 'groups' || a == 'pages') && s.length > 2 && (s[2] == 'settings' || s[1] == 'category')) { Native.push(SitePage(q.isEmpty ? u.path : '${u.path}?${u.query}')); return true; }
+      if ((a == 'groups' || a == 'pages') && s.length > 2 && (s[2] == 'settings' || s[1] == 'category' || s[2] == 'reviews')) { Native.push(SitePage(q.isEmpty ? u.path : '${u.path}?${u.query}')); return true; }
       if (a == 'messages' && s.length == 2 && s[1] == 'new') { Native.goTab(2); return true; }
       if (a == 'messages' || a == 'posts' || a == 'groups' || a == 'pages') return false;
       final path = q.isEmpty ? u.path : '${u.path}?${u.query}';
@@ -333,16 +365,19 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
   Widget build(BuildContext context) => Material(
         color: Theme.of(context).colorScheme.surface,
         child: HeroControllerScope.none(
-          child: Navigator(
-            key: Native.nav,
-            observers: [_watch],
-            onGenerateRoute: (_) => MaterialPageRoute(
-              builder: (_) => ValueListenableBuilder<int>(
-                valueListenable: _tab,
-                builder: (_, t, __) => _Tabs(this, t),
+          child: Column(children: [
+            Expanded(child: Navigator(
+              key: Native.nav,
+              observers: [_watch],
+              onGenerateRoute: (_) => MaterialPageRoute(
+                builder: (_) => ValueListenableBuilder<int>(
+                  valueListenable: _tab,
+                  builder: (_, t, __) => _Tabs(this, t),
+                ),
               ),
-            ),
-          ),
+            )),
+            const AsBar(),
+          ]),
         ),
       );
 }

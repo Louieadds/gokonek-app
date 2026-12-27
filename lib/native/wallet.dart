@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../config.dart';
 import 'ads.dart' show adMoney;
 import 'api.dart';
+import 'ask.dart';
 import 'extras.dart';
 import 'look.dart';
 import 'widgets.dart';
@@ -26,7 +28,8 @@ Widget _title(String t) => Padding(padding: const EdgeInsets.only(bottom: 10), c
 
 class _Balance extends StatelessWidget {
   final Json w;
-  const _Balance(this.w);
+  final String name;
+  const _Balance(this.w, {this.name = 'Your wallet'});
   @override
   Widget build(BuildContext context) => Container(
         width: double.infinity,
@@ -34,7 +37,7 @@ class _Balance extends StatelessWidget {
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), gradient: const LinearGradient(colors: [Color(0xFF0B3A5B), Color(0xFF1F6FA8)])),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Your wallet', style: TextStyle(color: Colors.white, fontSize: 13.5)),
+          Text(name, style: const TextStyle(color: Colors.white, fontSize: 13.5)),
           const SizedBox(height: 4),
           Text(adMoney('${w['symbol']}', w['balance'] as num), maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
         ]),
@@ -42,13 +45,13 @@ class _Balance extends StatelessWidget {
 }
 
 /// The amount, big, with a few common ones to tap.
-class _Amount extends StatelessWidget {
+class AmountBox extends StatelessWidget {
   final TextEditingController t;
   final String symbol;
   final String? bad;
   final List<int> quick;
   final VoidCallback changed;
-  const _Amount({required this.t, required this.symbol, required this.quick, required this.changed, this.bad});
+  const AmountBox({super.key, required this.t, required this.symbol, required this.quick, required this.changed, this.bad});
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         TextField(
@@ -148,7 +151,7 @@ class _SendMoneyPageState extends _WalletState<SendMoneyPage> {
         ]),
         _box(context, [
           _title('How much'),
-          _Amount(t: _t, symbol: '${w!['symbol']}', bad: _wrong, quick: [for (final n in const [50, 100, 500, 1000]) if (n <= (w!['balance'] as num)) n], changed: () => setState(() {})),
+          AmountBox(t: _t, symbol: '${w!['symbol']}', bad: _wrong, quick: [for (final n in const [50, 100, 500, 1000]) if (n <= (w!['balance'] as num)) n], changed: () => setState(() {})),
         ]),
         Padding(padding: const EdgeInsets.fromLTRB(10, 14, 10, 0), child: FilledButton(
           onPressed: _busy || _to == null || readAmount(_t.text) <= 0 || _wrong != null ? null : _send,
@@ -157,6 +160,117 @@ class _SendMoneyPageState extends _WalletState<SendMoneyPage> {
         )),
         Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 0), child: Text('Only send money to people you know. GoKonek never asks you to send money to get a prize, a job or a refund.', style: TextStyle(fontSize: 13, height: 1.4, color: c.onSurfaceVariant))),
       ]),
+    );
+  }
+}
+
+/// Withdraw money: from the wallet, from donations or from earnings. The team sends it by hand, so the history says how each request stands.
+class WithdrawPage extends StatefulWidget {
+  final String type; // wallet, funding, monetization
+  const WithdrawPage(this.type, {super.key});
+  @override
+  State<WithdrawPage> createState() => _WithdrawPageState();
+}
+
+class _WithdrawPageState extends State<WithdrawPage> with Asks, Loads {
+  final _t = TextEditingController();
+  String _way = '';
+  static const _states = {'pending': ('Pending', Color(0xFFB45309)), 'paid': ('Paid', Color(0xFF15803D)), 'declined': ('Declined', Color(0xFFB91C1C))};
+  @override
+  Future<Json> read() => GkApi.get('wallet', {'t': 'withdraw', 'type': widget.type});
+  @override
+  void got() {
+    final ways = pairs(j!['ways']);
+    if (!ways.any((w) => '${w[0]}' == _way)) _way = ways.isEmpty ? '' : '${ways.first[0]}';
+    ask('gcash_number', 'tel', 'GCash number', req: true, max: 20, hint: '0917 123 4567');
+    ask('gcash_name', 'text', 'GCash account name', req: true, max: 80, help: 'Use the full name on the GCash account. The money goes to this number, so check it carefully.');
+    ask('method_value', 'text', 'Send to', req: true, max: 200);
+  }
+  @override
+  void dispose() { _t.dispose(); super.dispose(); }
+
+  num get _have => j!['balance'] as num;
+  bool get _gcash => _way == 'custom' && j!['gcash'] == true;
+  String _m(num n) => adMoney('${j!['symbol']}', n);
+  String? get _wrong {
+    final a = readAmount(_t.text);
+    if (_t.text.trim().isEmpty) return null;
+    if (a <= 0) return 'Enter an amount, for example 250 or 250.50';
+    if (a < (j!['min'] as num)) return 'The least you can withdraw is ${_m(j!['min'] as num)}';
+    return a > _have ? 'You only have ${_m(_have)}' : null;
+  }
+
+  void _go() {
+    final a = readAmount(_t.text), mail = _way == 'paypal' || _way == 'skrill';
+    if (!check(_gcash ? {
+      'gcash_number': RegExp(r'^(0063|63|0)?9\d{9}$').hasMatch(val('gcash_number').replaceAll(RegExp(r'\D'), '')) ? null : 'Enter a valid GCash number, for example 0917 123 4567',
+      'gcash_name': val('gcash_name').length < 4 ? 'Enter the full name on the GCash account' : null,
+    } : {'method_value': mail && !RegExp(r'^\S+@\S+\.\S+$').hasMatch(val('method_value')) ? 'Enter a valid email address' : val('method_value').isEmpty ? 'Enter where to send the money' : null})) return;
+    submit(() async {
+      final to = _gcash ? '${val('gcash_number')}\n${val('gcash_name')}' : val('method_value');
+      if (!await sure(context, 'Withdraw ${_m(a)}?', 'Withdraw', text: '${pairs(j!['ways']).firstWhere((w) => '${w[0]}' == _way)[1]}\n$to\n\nThe amount is taken from your balance now. An admin checks the request and sends the money.')) return;
+      try {
+        final r = await GkApi.post('/includes/ajax/users/withdraw.php?type=${widget.type}', {'amount': a.toStringAsFixed(2), 'method': _way, if (_gcash) ...{'gcash_number': val('gcash_number'), 'gcash_name': val('gcash_name')} else 'method_value': val('method_value')});
+        if (!mounted) return;
+        _t.clear();
+        Native.say(context, '${r['message'] ?? 'Your withdrawal request has been sent'}');
+      } on GkError {
+        rethrow;
+      } catch (_) {
+        // no answer came back: it may have been sent, so never invite a second try blindly
+        if (mounted) await showDialog<void>(context: context, builder: (d) => AlertDialog(title: const Text('No answer from GoKonek'), content: const Text('Your request may already be sent. Check the history below before you try again.'), actions: [FilledButton(onPressed: () => Navigator.pop(d), child: const Text('OK'))]));
+      }
+      Native.money.value++;
+      if (mounted) await load();
+    });
+  }
+
+  Widget _row(BuildContext context, Json x) {
+    final c = Theme.of(context).colorScheme, (name, color) = _states['${x['state']}'] ?? _states['pending']!;
+    final proof = '${AppConfig.site}/includes/ajax/users/withdraw-proof.php?type=${widget.type}&id=${x['id']}', small = TextStyle(fontSize: 13, height: 1.45, color: c.onSurfaceVariant);
+    return Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [Expanded(child: Text(_m(x['amount'] as num), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))), Badge2(name, color)]),
+      Text('${x['way']} · ${x['to']}', style: small),
+      Text('${x['no']} · ${ago(x['ago'])}', style: small),
+      if ('${x['ref']}'.isNotEmpty) SelectableText('Ref. No. ${x['ref']}', style: small.copyWith(fontWeight: FontWeight.w700)),
+      if (x['state'] == 'declined') Text('${'${x['note']}'.isEmpty ? '' : '${x['note']}. '}The money is back in your balance.', style: small),
+      if (x['state'] == 'paid') Row(children: [
+        if (x['receipt'] == true) TextButton.icon(onPressed: () => Native.openWeb(proof), icon: const Icon(Icons.image_outlined, size: 18), label: const Text('Receipt')),
+        TextButton.icon(onPressed: () => Native.openWeb('$proof&voucher=1'), icon: const Icon(Icons.receipt_long_outlined, size: 18), label: const Text('Voucher')),
+      ]),
+    ]));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = maps(j?['history']), hold = '${j?['hold'] ?? ''}', can = j != null && j!['on'] == true && hold.isEmpty;
+    return Scaffold(
+      backgroundColor: pageGrey(context),
+      appBar: AppBar(title: Text(const {'funding': 'Withdraw donations', 'monetization': 'Withdraw earnings'}[widget.type] ?? 'Withdraw')),
+      bottomNavigationBar: !can ? null : save('Withdraw', readAmount(_t.text) <= 0 || _wrong != null || _way.isEmpty ? null : _go),
+      body: j == null ? wait() : RefreshIndicator(onRefresh: load, child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.only(bottom: 30), children: [
+        _Balance(j!, name: const {'funding': 'Donations you received', 'monetization': 'Your earnings'}[widget.type] ?? 'Your wallet'),
+        if (hold.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 0), child: SayLine(Icons.pause_circle_outline, hold, const Color(0xFFB91C1C))),
+        if (j!['on'] != true) boxed(context, const [Text('Withdrawals are not open for your account right now.')]),
+        if (can) ...[
+          boxed(context, [
+            boxTitle('How much'),
+            AmountBox(t: _t, symbol: '${j!['symbol']}', bad: _wrong, quick: [for (final n in const [100, 500, 1000, 5000]) if (n <= _have && n >= (j!['min'] as num)) n], changed: () => setState(() {})),
+            Padding(padding: const EdgeInsets.only(top: 8), child: Text('The least you can withdraw is ${_m(j!['min'] as num)}.', style: const TextStyle(fontSize: 13))),
+          ]),
+          boxed(context, [
+            boxTitle('Send it to'),
+            Wrap(spacing: 8, children: [for (final w in pairs(j!['ways'])) ChoiceChip(label: Text('${w[1]}'), selected: _way == '${w[0]}', onSelected: (_) => setState(() => _way = '${w[0]}'))]),
+            const SizedBox(height: 14),
+            if (_gcash) ...[q('gcash_number'), q('gcash_name')] else q('method_value'),
+          ]),
+        ],
+        boxed(context, [
+          boxTitle('Withdrawal history'),
+          if (l.isEmpty) const Text('Nothing here yet.'),
+          for (final (i, x) in l.indexed) ...[if (i > 0) const Divider(height: 1), _row(context, x)],
+        ]),
+      ])),
     );
   }
 }
@@ -281,7 +395,7 @@ class _AddFundsPageState extends _WalletState<AddFundsPage> {
       appBar: AppBar(title: const Text('Add Funds')),
       body: w == null ? waiting() : _list.isEmpty ? const Center(child: Padding(padding: EdgeInsets.all(28), child: Text('Adding funds is not open right now.', textAlign: TextAlign.center))) : ListView(padding: const EdgeInsets.only(bottom: 30), children: [
         _Balance(w!),
-        _box(context, [_title('How much'), _Amount(t: _t, symbol: '${w!['symbol']}', bad: _wrong, quick: const [100, 200, 500, 1000, 2000], changed: _count)]),
+        _box(context, [_title('How much'), AmountBox(t: _t, symbol: '${w!['symbol']}', bad: _wrong, quick: const [100, 200, 500, 1000, 2000], changed: _count)]),
         _box(context, [
           _title('Pay with'),
           for (final k in _list) ListTile(

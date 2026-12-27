@@ -7,6 +7,8 @@ import 'form.dart';
 import 'join.dart';
 import 'look.dart';
 import 'more.dart';
+import 'save.dart';
+import 'share_out.dart';
 import 'place.dart';
 import 'widgets.dart';
 
@@ -270,6 +272,19 @@ class _PeoplePageState extends State<PeoplePage> {
     return Nothing(icon: Icons.people_outline, title: 'No one here yet', text: 'Invite your friends to join you here.', button: _chip.isEmpty ? null : 'See everyone', onTap: () { _chip = ''; _again(); });
   }
 
+  /// The code of the invite link, to scan from this phone, and as a poster to print.
+  Future<void> _qr(String url) => showModalBottomSheet<void>(context: context, useRootNavigator: true, showDragHandle: true, isScrollControlled: true, builder: (c) => SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 18), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Scan to join GoKonek', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        Container(color: Colors.white, padding: const EdgeInsets.all(10), child: SizedBox(width: 230, height: 230, child: Pic(url, height: 230, fit: BoxFit.contain))),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: FilledButton(onPressed: () { Navigator.pop(c); savePhoto(context, url); }, child: const Text('Save the code'))),
+          const SizedBox(width: 8),
+          Expanded(child: OutlinedButton(onPressed: () { Navigator.pop(c); savePhoto(context, '$url&poster=1'); }, child: const Text('Save a poster'))),
+        ]),
+      ]))));
+
   Widget _invite(BuildContext context) {
     final c = Theme.of(context).colorScheme, link = '${_info['link'] ?? ''}', v = _info['invite'] as Map?, next = v?['next'] as Map?;
     if (link.isEmpty) return const SizedBox();
@@ -286,12 +301,19 @@ class _PeoplePageState extends State<PeoplePage> {
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (next != null) ...[ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(minHeight: 8, value: ((next['pct'] as num?) ?? 0) / 100)), const SizedBox(height: 6), Text('${next['icon']} ${next['left']} more verified for the badge ${next['name']}'), const SizedBox(height: 8)],
+            if ('${v?['amount'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('You get ${v!['amount']} for each verified friend.', style: const TextStyle(fontWeight: FontWeight.w700))),
+            if ('${v?['earned'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Earned so far: ${v!['earned']}')),
             const Text('It counts when a real friend signs up from your link and gets verified. Fake or duplicate accounts do not count.', style: TextStyle(fontSize: 13)),
             const SizedBox(height: 10),
             Row(children: [
               Expanded(child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), color: c.surfaceContainerHighest), child: Text(link, maxLines: 1, overflow: TextOverflow.ellipsis))),
               const SizedBox(width: 8),
               FilledButton.icon(onPressed: () async { await Clipboard.setData(ClipboardData(text: link)); if (context.mounted) Native.say(context, 'Link copied'); }, icon: const Icon(Icons.copy, size: 18), label: const Text('Copy')),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: FilledButton.tonalIcon(onPressed: () => shareLink(context, link, title: 'Join me on GoKonek'), icon: const Icon(Icons.ios_share, size: 18), label: const Text('Share'))),
+              if ('${v?['qr'] ?? ''}'.isNotEmpty) ...[const SizedBox(width: 8), Expanded(child: OutlinedButton.icon(onPressed: () => _qr('${v!['qr']}'), icon: const Icon(Icons.qr_code_2, size: 20), label: const Text('QR code')))],
             ]),
           ],
         ),
@@ -329,17 +351,15 @@ class _PeoplePageState extends State<PeoplePage> {
       );
 }
 
-/// Groups or pages: discover with quick tabs and categories, the ones I joined, and mine.
+/// Groups: discover with quick tabs and categories, the ones I joined, and mine.
 class SpacesPage extends StatefulWidget {
-  final String kind; // groups, pages
   final int at;
-  const SpacesPage(this.kind, {super.key, this.at = 0});
+  const SpacesPage({super.key, this.at = 0});
   @override
   State<SpacesPage> createState() => _SpacesPageState();
 }
 
 class _SpacesPageState extends State<SpacesPage> {
-  bool get _g => widget.kind == 'groups';
   final _q = TextEditingController();
   late int _tab = widget.at;
   String _chip = '', _privacy = '';
@@ -349,9 +369,9 @@ class _SpacesPageState extends State<SpacesPage> {
   late Paged _data = _make();
   static const _t = ['discover', 'mine', 'managed'];
 
-  Paged _make() => Paged(widget.kind,
+  Paged _make() => Paged('groups',
       query: {'t': _t[_tab], if (_chip.isNotEmpty) 'tab': _chip, if (_cat > 0) 'cat': '$_cat', if (_privacy.isNotEmpty) 'privacy': _privacy, if (_q.text.trim().isNotEmpty) 'q': _q.text.trim()},
-      saveAs: _chip.isEmpty && _cat == 0 && _privacy.isEmpty && _q.text.trim().isEmpty ? '${widget.kind}_${_t[_tab]}' : null,
+      saveAs: _chip.isEmpty && _cat == 0 && _privacy.isEmpty && _q.text.trim().isEmpty ? 'groups_${_t[_tab]}' : null,
       onFirst: (j) { final l = (j['cats'] as List? ?? []).whereType<Map>().toList(); if (l.isNotEmpty) _cats = l; if (j['counts'] is Map) _n = j['counts'] as Map; })
     ..start();
 
@@ -369,7 +389,7 @@ class _SpacesPageState extends State<SpacesPage> {
   }
 
   Future<void> _create([int cat = 0]) async {
-    final ok = await Native.push<bool>(FormPage(modal: 'modules/add.php?type=${_g ? 'group' : 'page'}', fill: {if (cat > 0) 'category': '$cat'}));
+    final ok = await Native.push<bool>(FormPage(modal: 'modules/add.php?type=group', fill: {if (cat > 0) 'category': '$cat'}));
     if (ok == true) { _tab = 2; _chip = ''; _again(); }
   }
 
@@ -388,8 +408,8 @@ class _SpacesPageState extends State<SpacesPage> {
     final name = _cats.where((c) => c['id'] == _cat).firstOrNull?['name'];
     return Scaffold(
       backgroundColor: pageGrey(context),
-      appBar: AppBar(title: Text(_g ? 'Groups' : 'Pages')),
-      floatingActionButton: FloatingActionButton.extended(onPressed: _create, icon: const Icon(Icons.add), label: Text(_g ? 'Create Group' : 'Create Page')),
+      appBar: AppBar(title: const Text('Groups')),
+      floatingActionButton: FloatingActionButton.extended(onPressed: _create, icon: const Icon(Icons.add), label: const Text('Create Group')),
       body: PagedList(
         _data,
         key: ObjectKey(_data),
@@ -398,25 +418,24 @@ class _SpacesPageState extends State<SpacesPage> {
         header: ListenableBuilder(
           listenable: _data,
           builder: (context, _) => Column(children: [
-            TopTabs([('Discover', 0), (_g ? 'Joined Groups' : 'Liked Pages', _n['invites'] as int? ?? 0), (_g ? 'My Groups' : 'My Pages', _n['requests'] as int? ?? 0)], _tab, (i) { _tab = i; _chip = ''; _cat = 0; _privacy = ''; _q.clear(); _again(); }),
-            if (_tab == 0 || _g) Hero2(title: _g ? 'Groups' : 'Pages', text: _g ? 'Discover groups' : 'Discover pages', color: Look.blue, hint: _g ? 'Search for groups' : 'Search for pages', search: _q, go: _again),
+            TopTabs([('Discover', 0), ('Joined Groups', _n['invites'] as int? ?? 0), ('My Groups', _n['requests'] as int? ?? 0)], _tab, (i) { _tab = i; _chip = ''; _cat = 0; _privacy = ''; _q.clear(); _again(); }),
+            Hero2(title: 'Groups', text: 'Discover groups', color: Look.blue, hint: 'Search for groups', search: _q, go: _again),
             if (_tab == 0)
               Pills([
                 (_cat > 0 ? '$name' : 'Categories', _cat > 0, _category),
-                if (_g) for (final (k, l) in const [('', 'All'), ('popular', 'Popular'), ('active', 'Most Active'), ('new', 'New Groups'), ('friends', "Friends' Groups")]) (l, _chip == k, () { _chip = k; _again(); })
-                else for (final (k, l) in const [('', 'Popular'), ('new', 'New Pages')]) (l, _chip == k, () { _chip = k; _again(); }),
-                if (_g) ('Public only', _privacy == 'public', () { _privacy = _privacy == 'public' ? '' : 'public'; _again(); }),
+                for (final (k, l) in const [('', 'All'), ('popular', 'Popular'), ('active', 'Most Active'), ('new', 'New Groups'), ('friends', "Friends' Groups")]) (l, _chip == k, () { _chip = k; _again(); }),
+                ('Public only', _privacy == 'public', () { _privacy = _privacy == 'public' ? '' : 'public'; _again(); }),
               ]),
-            if (_tab == 1 && _g)
+            if (_tab == 1)
               Pills([for (final (k, l, n) in [('', 'Joined', 0), ('invites', 'Invitations', _n['invites'] as int? ?? 0), ('pending', 'Pending', _n['pending'] as int? ?? 0)]) (n > 0 ? '$l ($n)' : l, _chip == k, () { _chip = k; _again(); })]),
-            headline(searching ? 'Search Results' : _tab == 0 ? 'Discover' : _tab == 1 ? (_g ? 'Joined Groups' : 'Liked Pages') : (_g ? 'My Groups' : 'My Pages'), all: searching ? 'Clear' : null, onAll: () { _q.clear(); _cat = 0; _privacy = ''; _again(); }),
+            headline(searching ? 'Search Results' : _tab == 0 ? 'Discover' : _tab == 1 ? 'Joined Groups' : 'My Groups', all: searching ? 'Clear' : null, onAll: () { _q.clear(); _cat = 0; _privacy = ''; _again(); }),
             if (_data.loaded && _data.items.isEmpty && !_data.busy) ...[
-              if (searching) Nothing(icon: Icons.search_off, title: _g ? 'No groups found' : 'No pages found', text: 'Try another word or fewer filters.')
+              if (searching) Nothing(icon: Icons.search_off, title: 'No groups found', text: 'Try another word or fewer filters.')
               else if (_chip == 'invites') const Nothing(icon: Icons.mail_outline, title: 'No invitations', text: 'Groups your friends invite you to will show here.')
               else if (_chip == 'pending') const Nothing(icon: Icons.schedule, title: 'No pending requests', text: 'Closed groups you asked to join will show here.')
-              else if (_tab == 1) Nothing(icon: Icons.groups_outlined, title: _g ? 'You have not joined a group yet' : 'You have not liked a page yet', button: _g ? 'Discover groups' : 'Discover pages', onTap: () { _tab = 0; _again(); })
-              else Nothing(icon: _g ? Icons.groups_outlined : Icons.flag_outlined, title: _tab == 2 ? (_g ? 'You have no group yet' : 'You have no page yet') : (_g ? 'No groups here yet' : 'No pages here yet'), text: _tab == 2 ? 'Create one and invite your friends.' : 'Be the first to start one and invite your friends.', button: _g ? 'Create Group' : 'Create Page', onTap: _create),
-              if (_g && !searching && _tab != 1 && _cats.isNotEmpty) ...[
+              else if (_tab == 1) Nothing(icon: Icons.groups_outlined, title: 'You have not joined a group yet', button: 'Discover groups', onTap: () { _tab = 0; _again(); })
+              else Nothing(icon: Icons.groups_outlined, title: _tab == 2 ? 'You have no group yet' : 'No groups here yet', text: _tab == 2 ? 'Create one and invite your friends.' : 'Be the first to start one and invite your friends.', button: 'Create Group', onTap: _create),
+              if (!searching && _tab != 1 && _cats.isNotEmpty) ...[
                 headline('Ideas for your first group'),
                 for (final c in _cats.where((c) => const [19, 20, 22, 23, 34, 37].contains(c['id'])))
                   Container(
