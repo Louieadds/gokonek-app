@@ -4,3 +4,4 @@ Withdraw to GCash with a clear history. Invite friends with a QR code.
 Watch and Blogs: Following, Saved and Most read lists.
 GoBusiness: search by type, price and place. Seller Dashboard and Badges pages.
 Covers and headers of every module, the same as on the website.
+Groups: create one in a short form. All page settings are in the app.
