@@ -328,10 +328,11 @@ class PropRow extends StatelessWidget {
   final VoidCallback onTap;
   final Widget? tag, below;
   final bool heart;
-  const PropRow(this.x, {super.key, required this.onTap, this.tag, this.below, this.heart = true});
+  final Color color;
+  const PropRow(this.x, {super.key, required this.onTap, this.tag, this.below, this.heart = true, this.color = propGreen});
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme, badge = '${x['badge'] ?? ''}', item = {...x, 'color': propGreen.toARGB32()};
+    final c = Theme.of(context).colorScheme, badge = '${x['badge'] ?? ''}', item = {...x, 'color': color.toARGB32()};
     return Container(
       margin: const EdgeInsets.fromLTRB(10, 4, 10, 6),
       decoration: Look.card(context),
@@ -353,7 +354,7 @@ class PropRow extends StatelessWidget {
               const SizedBox(height: 6),
               Wrap(spacing: 6, runSpacing: 4, children: [
                 if (tag != null) tag!,
-                if (badge.isNotEmpty) Badge2(badge, propGreen),
+                if (badge.isNotEmpty) Badge2(badge, color),
                 if (x['featured'] == true) const Badge2('Featured', Color(0xFF9A5B00)),
               ]),
             ])),

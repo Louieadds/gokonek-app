@@ -22,6 +22,7 @@ import 'package:gokonek_app/native/tickets.dart';
 import 'package:gokonek_app/native/api.dart';
 import 'package:gokonek_app/native/ai.dart';
 import 'package:gokonek_app/native/browse.dart';
+import 'package:gokonek_app/native/business.dart';
 import 'package:gokonek_app/native/chat.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -223,7 +224,7 @@ void main() {
     expect(find.text('Message seller'), findsOneWidget);
     // what stays on the website, and what opens in the app
     for (final u in ['/signout', '/admincp', '/chat?create=group', '/courses?verify=', '/?x=1', '/goproperty/admin', '/market/cart']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
-    for (final u in ['/goproperty', '/goproperty/search?obj%5B0%5D=for-sale', '/goproperty/find?gps=1', '/goproperty/dashboard', '/goproperty/dashboard/listings', '/messages?view=new&uid=9', '/wallet/send', '/wallet/add', '/settings/storage?free=1', '/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?view=centers', '/courses?center=1', '/courses?payments=803', '/courses?lessons=803', '/courses?lessons=803&lesson=2', '/courses?verify=7KQ2MXW9PA', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
+    for (final u in ['/gobusiness', '/gobusiness?type=franchise&price_max=1000000', '/goproperty', '/goproperty/search?obj%5B0%5D=for-sale', '/goproperty/find?gps=1', '/goproperty/dashboard', '/goproperty/dashboard/listings', '/messages?view=new&uid=9', '/wallet/send', '/wallet/add', '/settings/storage?free=1', '/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?view=centers', '/courses?center=1', '/courses?payments=803', '/courses?lessons=803', '/courses?lessons=803&lesson=2', '/courses?verify=7KQ2MXW9PA', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
@@ -1979,6 +1980,53 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
+  test('addresses of GoBusiness', () {
+    BizFilter? of(String s) => BizFilter.of(Uri.parse('https://gokonek.com/gobusiness$s'));
+    final f = of('?type=franchise&location=Metro+Manila&price_max=1,000,000&sort=price-low&page=2&q=')!;
+    expect((f.type, f.place, f.max, f.sort, f.count), ('franchise', 'Metro Manila', 1000000, 'price-low', 2));
+    expect(f.query(), {'m': 'gobusiness', 'v': '2', 'type': 'franchise', 'location': 'Metro Manila', 'price_max': '1000000', 'sort': 'price-low'});
+    expect(of('?legal_structure=x') == null && of('?type=nothing') == null, true);
+  });
+
+  testWidgets('GoBusiness: kind, filter, results', (t) async {
+    small(t);
+    extra = RoomSample((_) => '', (s) => s);
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const BusinessPage()));
+    await settle(t);
+    Map<String, String> last() => extra.business.asked.last;
+    expect(find.text('4 opportunities'), findsOneWidget);
+    await t.tap(find.text('For sale (1)'));
+    await settle(t);
+    expect((last()['type'], last()['v']), ('business-for-sale', '2'));
+    expect(find.text('1 opportunity'), findsOneWidget);
+    await t.tap(find.byTooltip('Filter'));
+    await settle(t);
+    await t.tap(find.widgetWithText(ChoiceChip, 'Franchise').last);
+    await settle(t);
+    await t.tap(find.text('Anywhere'));
+    await settle(t);
+    await t.tap(find.text('Cavite').last);
+    await settle(t);
+    await t.tap(find.text('Show'));
+    await settle(t);
+    expect((last()['type'], last()['location']), ('franchise', 'Cavite'));
+    expect(find.text('1 opportunity'), findsOneWidget);
+    expect(find.byTooltip('Filter, 1 on'), findsOneWidget);
+    await t.tap(find.byTooltip('Remove'));
+    await settle(t);
+    expect(last().containsKey('location'), false);
+    await t.ensureVisible(find.byTooltip('List'));
+    await t.tap(find.byTooltip('List'));
+    await settle(t);
+    expect(find.byType(PropRow), findsWidgets);
+    await t.tap(find.byTooltip('Grid'));
+    await settle(t);
+    expect(t.takeException(), isNull);
+    extra = RoomSample((_) => '', (_) => long);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('a listing that is gone leaves the saved ones', (t) async {
     await t.runAsync(() async {
       Kept.hearts.items = [{'url': 'https://gokonek.com/goproperty/listing/5'}, {'url': 'https://gokonek.com/goproperty/listing/55'}];
@@ -2174,6 +2222,7 @@ void main() {
   }
 
   final pages = <String, Widget>{
+    'gobusiness': const BusinessPage(), 'business results': BusinessPage(filter: BizFilter(type: 'franchise', place: long, sector: long, min: 500000, max: 2000000, verified: true)),
     'goproperty': const PropertyPage(home: true), 'property results': PropertyPage(filter: PropFilter(obj: ['for-sale', 'for-rent'], beds: 1, km: 50), place: const Place(14.1, 120.9, long)), 'my properties': const MyPropertiesPage(), 'where': const PlacePage(Place(14.1, 120.9, long)), 'point on the map': const PointPage(null),
     'send money': const SendMoneyPage(), 'add funds': const AddFundsPage(), 'choose a member': const PickMember(), 'free up space': const FreeSpacePage(),
     'sign in': SignPage(send: (_, __) async => '{}', ask: () async => extra.wallet.signUp, social: (_) {}, web: () {}, done: () {}),
