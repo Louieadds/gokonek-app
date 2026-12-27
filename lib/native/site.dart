@@ -248,7 +248,7 @@ class Blocks {
       case 'photos':
         return _gap(_Photos([for (final x in v as List) '$x']));
       case 'cover': // a slim picture on top of a profile
-        final h = (b['h'] as num? ?? 130).toDouble().clamp(80, 260).toDouble();
+        final h = (b['h'] as num? ?? 90).toDouble().clamp(60, 260).toDouble();
         return '$v'.startsWith('http') ? _gap(GestureDetector(onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PhotoList(['$v'], 0))), child: ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox(height: h, width: double.infinity, child: Pic('$v', height: h))))) : null;
       case 'video':
         return _gap(ClipRRect(borderRadius: BorderRadius.circular(14), child: VideoThumb({'thumb': b['thumb']}, onTap: () => openVideo(context, '$v'))));
