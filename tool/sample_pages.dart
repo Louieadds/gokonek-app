@@ -47,7 +47,7 @@ class PagesSample {
 
   Json _fund(int id, String title, String img, String kind, num raised, num goal, {String status = 'approved', bool paused = false, String note = '', bool mine = false}) => {
         'id': id, 'title': say(title), 'text': say('Kailangan po namin ng tulong para sa operasyon.'), 'image': pic(img), 'kind': kind, 'for': say('Lola Sample'), 'raised': '₱$raised', 'goal': '₱$goal', 'pct': raised * 100 ~/ goal, 'donations': 8, 'status': status, 'paused': paused, 'note': say(note), 'by': say('Paolo Sample'), 'avatar': pic('f_paolo'), 'ago': 90000,
-        'checked': status == 'approved' ? 'Dec 27, 2026' : '', 'mine': mine, 'donate': status == 'approved' && !paused && !mine, 'edit': mine && status != 'refunded', 'fee': 10,
+        'checked': status == 'approved' ? 'Dec 27, 2026' : '', 'mine': mine, 'donate': status == 'approved' && !paused && !mine, 'edit': mine && status != 'refunded', 'fee': 10, 'refund_fee': 3,
       };
   late final List<Json> _funds = [_fund(951, 'Tulong para sa operasyon ni Lola', 'home1', 'Medical', 12500, 50000), _fund(952, 'Bagong bubong pagkatapos ng bagyo', 'home2', 'Calamity', 9000, 10000, paused: true)];
   late final List<Json> _mine = [
@@ -75,9 +75,9 @@ class PagesSample {
     }
     if (a == 'funding') {
       if (q['t'] == 'form') {
-        final base = {'ok': true, 'can': true, 'fee': 10, 'kinds': _kinds, 'covers': [for (final k in _kinds) [k[0], 'photos/gk-art/funding-${k[0]}.webp', pic(k[0] == 'medical' ? 'home1' : k[0] == 'calamity' ? 'home2' : 'party')]], 'relations': [['me', 'Me'], ['family', 'My family']], 'places': [['barangay', 'Barangay hall'], ['hospital', 'Hospital']], 'now': null};
+        final base = {'ok': true, 'can': true, 'fee': 10, 'permit': 'group', 'kinds': _kinds, 'covers': [for (final k in _kinds) [k[0], 'photos/gk-art/funding-${k[0]}.webp', pic(k[0] == 'medical' ? 'home1' : k[0] == 'calamity' ? 'home2' : 'party')]], 'relations': [['me', 'Me'], ['family', 'My family'], ['group', 'A group']], 'places': [['barangay', 'Barangay hall'], ['hospital', 'Hospital']], 'now': null};
         if (!verified) return {'ok': false, 'verify': true, 'error': 'Only verified members can ask for donations.'};
-        return q['id'] == null ? base : {...base, 'now': {'title': 'Gamot ng tatay ko', 'amount': '8000', 'description': 'Kailangan po ng tatay ko ng gamot sa puso bawat buwan.', 'cover': 'photos/x.jpg', 'kind': 'medical', 'relation': 'family', 'beneficiary': 'Mario Sample', 'phone': '09170000002', 'place': 'hospital', 'papers': [say('id.webp'), 'bill.pdf'], 'video': true}};
+        return q['id'] == null ? base : {...base, 'permit': 'all', 'now': {'permit_no': 'SB-2026-001', 'permit_sent': true, 'title': 'Gamot ng tatay ko', 'amount': '8000', 'description': 'Kailangan po ng tatay ko ng gamot sa puso bawat buwan.', 'cover': 'photos/x.jpg', 'kind': 'medical', 'relation': 'family', 'beneficiary': 'Mario Sample', 'phone': '09170000002', 'place': 'hospital', 'papers': [say('id.webp'), 'bill.pdf'], 'video': true}};
       }
       return {'ok': true, 'can': true, 'verify': false, 'fee': 10, 'kinds': _kinds, 'more': false, 'items': q['view'] == 'mine' ? _mine : [for (final f in _funds) if ((q['kind'] ?? '').isEmpty || '${f['kind']}'.toLowerCase() == q['kind']) f]};
     }

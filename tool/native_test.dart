@@ -560,8 +560,9 @@ void main() {
     await t.tap(find.text('Cancel')); await settle(t);
     expect(shop.sent, isEmpty);
     await t.tap(go); await settle(t);
+    expect(find.textContaining('97% of your donation comes back'), findsWidgets);
     await t.tap(find.widgetWithText(FilledButton, 'Donate').last); await settle(t);
-    expect([shop.sent.single['post_id'], shop.sent.single['amount']], ['951', '200.00']);
+    expect([shop.sent.single['post_id'], shop.sent.single['amount'], shop.sent.single['refund_fee']], ['951', '200.00', '3']); // the donor was told what a refund costs
     // paused: nobody can donate
     await t.pumpWidget(const SizedBox());
     await t.pumpWidget(MaterialApp(navigatorKey: Native.nav, theme: gkTheme(false), home: const PostPage(id: 952)));
@@ -585,7 +586,7 @@ void main() {
     await t.tap(find.byType(Switch)); await settle(t);
     await t.tap(find.text('Send again for checking')); await settle(t);
     expect([for (final q in shop.sent) q['dry']], ['1', null]);
-    expect([shop.sent.last['handle'], shop.sent.last['id'], shop.sent.last['amount'], shop.sent.last['agree'], shop.sent.last['place']], ['funding', '954', '8000', '1', 'hospital']);
+    expect([shop.sent.last['handle'], shop.sent.last['id'], shop.sent.last['amount'], shop.sent.last['agree'], shop.sent.last['place'], shop.sent.last['permit_no']], ['funding', '954', '8000', '1', 'hospital', 'SB-2026-001']);
     expect(FundingSend.now.value, isNull);
     await open(const FundingFormPage()); // the ready cover follows what the request is for
     await t.scrollUntilVisible(find.text('What is it for? *'), 100, scrollable: find.byType(Scrollable).first); await settle(t);

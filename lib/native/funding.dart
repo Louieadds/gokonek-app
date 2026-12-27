@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart' show XTypeGroup, openFiles;
+import 'package:file_selector/file_selector.dart' show XTypeGroup, openFile, openFiles;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -195,6 +195,8 @@ class _DonatePageState extends State<DonatePage> with Loads {
 
   num get _have => j!['balance'] as num;
   String _m(num n) => adMoney('${j!['symbol']}', n);
+  num get _kept => widget.x['refund_fee'] as num? ?? 0; // % that stays with GoKonek when a donation is refunded
+  String get _back => _kept > 0 ? 'If GoKonek stops this request, ${(100 - _kept).toString().replaceAll(RegExp(r'\.0+$'), '')}% of your donation comes back to your wallet.' : 'If GoKonek stops this request, the whole amount comes back to your wallet.';
   double get _fee => double.parse((readAmount(_t.text) * (widget.x['fee'] as num? ?? 0) / 100).toStringAsFixed(2));
   String? get _wrong {
     final a = readAmount(_t.text);
@@ -207,10 +209,10 @@ class _DonatePageState extends State<DonatePage> with Loads {
   Future<void> _send() async {
     final a = readAmount(_t.text), who = '${widget.x['for']}'.isEmpty ? 'this request' : '${widget.x['for']}';
     FocusScope.of(context).unfocus();
-    if (!await sure(context, 'Donate ${_m(a)} to $who?', 'Donate', text: '${_fee > 0 ? '${_m(a - _fee)} goes to the request and ${_m(_fee)} to GoKonek to run the site. ' : ''}The money leaves your wallet right away.') || !mounted || _busy) return;
+    if (!await sure(context, 'Donate ${_m(a)} to $who?', 'Donate', text: '${_fee > 0 ? '${_m(a - _fee)} goes to the request and ${_m(_fee)} to GoKonek to run the site. ' : ''}The money leaves your wallet right away.${_kept > 0 ? ' $_back' : ''}') || !mounted || _busy) return;
     setState(() => _busy = true);
     try {
-      await GkApi.post('/includes/ajax/payments/wallet.php?do=wallet_donate', {'post_id': '${widget.id}', 'amount': a.toStringAsFixed(2)});
+      await GkApi.post('/includes/ajax/payments/wallet.php?do=wallet_donate', {'post_id': '${widget.id}', 'amount': a.toStringAsFixed(2), 'refund_fee': '$_kept'});
       if (!mounted) return;
       Native.money.value++;
       Native.say(context, 'Thank you. You donated ${_m(a)}.');
@@ -248,7 +250,7 @@ class _DonatePageState extends State<DonatePage> with Loads {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: _green, foregroundColor: Colors.white),
             child: _busy ? ring(22) : const Text('Donate'),
           )),
-          const Padding(padding: EdgeInsets.fromLTRB(18, 12, 18, 0), child: Text('If GoKonek stops this request, the whole amount comes back to your wallet.', style: TextStyle(fontSize: 13, height: 1.4))),
+          Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 0), child: Text(_back, style: const TextStyle(fontSize: 13, height: 1.4))),
         ]),
       );
 }
@@ -311,7 +313,7 @@ class FundingFormPage extends StatefulWidget {
 
 class _FundingFormPageState extends State<FundingFormPage> with Asks, Loads {
   final List<(String, String)> _papers = []; // where it is on the phone, its name
-  (String, String)? _video;
+  (String, String)? _video, _permit;
   bool _verify = false, _looking = false;
   String _kind = '';
   static const _ready = 'photos/gk-art/funding-'; // where the ready covers of the website are
@@ -324,6 +326,9 @@ class _FundingFormPageState extends State<FundingFormPage> with Asks, Loads {
     _verify = x['ok'] != true && x['verify'] == true;
     return x;
   }
+
+  /// Who must add a DSWD permit is a choice of the admin on the website: off, group or all.
+  bool get _needPermit => j?['permit'] == 'all' || (j?['permit'] == 'group' && val('relation') == 'group');
 
   /// The ready cover follows what the request is for, and never replaces the member's own picture.
   void _auto() {
@@ -369,6 +374,7 @@ class _FundingFormPageState extends State<FundingFormPage> with Asks, Loads {
     ask('relation', 'pick', 'Who will receive the help?', v: v('relation'), req: true, opts: pairs(j!['relations']));
     ask('beneficiary', 'text', 'Full name of the person or group', v: v('beneficiary'), req: true, max: 100, help: 'Members will see this name.');
     ask('phone', 'tel', 'Mobile number', v: v('phone'), req: true, max: 20, hint: '0917 123 4567');
+    ask('permit_no', 'text', 'DSWD solicitation permit number', v: v('permit_no'), req: true, max: 40);
     ask('place', 'pick', 'Where was your video taken?', v: v('place'), req: true, opts: pairs(j!['places']));
     ask('agree', 'yes', 'Everything here is true, and I will use the donations only for this. I understand that a fake request can lead to a banned account and a report to the authorities.');
   }
@@ -380,6 +386,21 @@ class _FundingFormPageState extends State<FundingFormPage> with Asks, Loads {
       _papers.add(f);
     }
     if (mounted) setState(() {});
+  }
+
+  Future<void> _permitFile(bool pdf) async {
+    (String, String)? f;
+    try {
+      if (pdf) {
+        final x = await openFile(acceptedTypeGroups: const [XTypeGroup(label: 'PDF', extensions: ['pdf'], mimeTypes: ['application/pdf'], uniformTypeIdentifiers: ['com.adobe.pdf'])]);
+        if (x != null) f = (x.path, x.name.toLowerCase().endsWith('.pdf') ? x.name : '${x.name}.pdf');
+      } else {
+        final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2400, maxHeight: 2400, imageQuality: 88);
+        if (x != null) f = (x.path, x.name);
+      }
+      if (f != null && !kIsWeb && await File(f.$1).length() > 10485760) { if (mounted) Native.say(context, 'The permit file is too big. It can be up to 10 MB.'); return; }
+    } catch (_) { if (mounted) Native.say(context, 'The file could not be opened.'); return; }
+    if (f != null && mounted) setState(() => _permit = f);
   }
 
   Future<void> _photos() async {
@@ -430,10 +451,12 @@ class _FundingFormPageState extends State<FundingFormPage> with Asks, Loads {
       'relation': need('relation', 'Choose who will receive the help'),
       'beneficiary': val('beneficiary').length < 3 ? 'Enter the full name' : null,
       'phone': RegExp(r'^(63|0)9\d{9}$').hasMatch(phone) ? null : 'Enter a mobile number we can call, like 0917 123 4567',
+      if (_needPermit) 'permit_no': val('permit_no').length < 4 ? 'Enter the number of the permit' : null,
       'place': need('place', 'Choose where the video was taken'),
       'agree': asks['agree']!['v'] == true ? null : 'Please confirm that everything is true',
     })) return;
     if (_had == 0 && _papers.length < 2) return Native.say(context, 'Attach at least 2 files: your valid ID and one paper that proves the need.');
+    if (_needPermit && _permit == null && _was['permit_sent'] != true) return Native.say(context, 'Attach the DSWD solicitation permit.');
     if (_video == null && _was['video'] != true) return Native.say(context, 'Add the video taken at the barangay hall or hospital.');
     if (FundingSend.now.value != null) return Native.say(context, 'Your other request is still being sent.');
     submit(() async {
@@ -442,12 +465,14 @@ class _FundingFormPageState extends State<FundingFormPage> with Asks, Loads {
         if (widget.id != null) ...{'handle': 'funding', 'id': '${widget.id}'},
         for (final n in const ['title', 'kind', 'description', 'cover_image', 'relation', 'beneficiary', 'phone', 'place']) n: val(n),
         'amount': amount == amount.roundToDouble() ? '${amount.round()}' : '$amount', 'agree': '1',
+        if (_needPermit) 'permit_no': val('permit_no'),
       };
+      final permit = _needPermit ? _permit : null;
       // the fields first, without the files: a mistake does not cost a long upload
-      final r = await GkApi.post(path, {...body, 'dry': '1', 'n_files': '${_papers.length}', 'n_video': _video == null ? '' : '1'});
+      final r = await GkApi.post(path, {...body, 'dry': '1', 'n_files': '${_papers.length}', 'n_video': _video == null ? '' : '1', 'n_permit': permit == null ? '' : '1'});
       if (r['ok'] != true) throw const GkError('This could not be done. Please try again.');
       if (!mounted) return;
-      FundingSend(path, body, [for (final p in _papers) ('proof[]', p.$1, p.$2), if (_video != null) ('video', _video!.$1, _video!.$2)]).go();
+      FundingSend(path, body, [for (final p in _papers) ('proof[]', p.$1, p.$2), if (permit != null) ('permit', permit.$1, permit.$2), if (_video != null) ('video', _video!.$1, _video!.$2)]).go();
       Native.say(context, 'Sending. See My Requests for the progress.');
       Navigator.of(context).pop(true);
     });
@@ -475,7 +500,7 @@ class _FundingFormPageState extends State<FundingFormPage> with Asks, Loads {
                 q('phone'),
                 const Text('Valid ID and proof of the need', style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
-                Text('Proof can be a medical abstract, hospital bill, barangay or police report, death certificate or school bill. A group must add its DSWD solicitation permit. Pictures or PDF, up to 10 MB each.', style: grey),
+                Text('Proof can be a medical abstract, hospital bill, barangay or police report, death certificate or school bill. Pictures or PDF, up to 10 MB each.', style: grey),
                 const SizedBox(height: 8),
                 for (final p in (_was['papers'] as List? ?? const [])) _file(Icons.check_circle_outline, 'Sent: $p', null),
                 for (final p in [..._papers]) _file(Icons.description_outlined, p.$2, sending ? null : () => setState(() => _papers.remove(p))),
@@ -483,6 +508,19 @@ class _FundingFormPageState extends State<FundingFormPage> with Asks, Loads {
                   Expanded(child: OutlinedButton.icon(onPressed: sending ? null : _photos, icon: const Icon(Icons.photo_outlined, size: 19), label: const Text('Photos'))),
                   const SizedBox(width: 10),
                   Expanded(child: OutlinedButton.icon(onPressed: sending ? null : _pdf, icon: const Icon(Icons.picture_as_pdf_outlined, size: 19), label: const Text('PDF'))),
+                ]),
+              ]),
+              if (_needPermit) boxed(context, [
+                boxTitle('DSWD solicitation permit'),
+                Text('${j!['permit'] == 'group' ? 'Needed when a group or organization will receive the help. ' : ''}Check that the permit is not expired. Only GoKonek admins can see it.', style: grey),
+                const SizedBox(height: 14),
+                q('permit_no'),
+                if (_permit != null) _file(Icons.description_outlined, _permit!.$2, sending ? null : () => setState(() => _permit = null))
+                else if (_was['permit_sent'] == true) _file(Icons.check_circle_outline, 'Your permit was sent. A new one replaces it.', null),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(onPressed: sending ? null : () => _permitFile(false), icon: const Icon(Icons.photo_outlined, size: 19), label: const Text('Photo'))),
+                  const SizedBox(width: 10),
+                  Expanded(child: OutlinedButton.icon(onPressed: sending ? null : () => _permitFile(true), icon: const Icon(Icons.picture_as_pdf_outlined, size: 19), label: const Text('PDF'))),
                 ]),
               ]),
               boxed(context, [
