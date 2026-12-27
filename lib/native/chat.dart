@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart' show XTypeGroup, openFile;
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/gestures.dart' show TapGestureRecognizer, kLongPressTimeout;
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -266,6 +266,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
+  /// Held for 2 seconds: a Superlike, where this chat has it.
+  VoidCallback? _star(Json m) => m['id'] == null || m['locked'] == true || !_faces.whereType<List>().any((f) => f[0] == 'super') ? null : () => m['react'] == 'super' ? starBurst(context) : _react(m, 'super');
+
   /// Shown at once; the website's answer has the full count. The same one again takes it off.
   Future<void> _react(Json m, String k) async {
     final was = m['react'], marks = m['marks'];
@@ -517,7 +520,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       alignment: me ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
-        child: Hold(wait: '${m['image'] ?? ''}'.startsWith('http') ? const Duration(seconds: 2) : kLongPressTimeout, on: () => _hold(m), child: Padding(
+        child: HoldSuper(less: () => _hold(m), more: _star(m), child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Column(crossAxisAlignment: me ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
             if (group && !me) Padding(padding: const EdgeInsets.only(left: 10, bottom: 2), child: Text('${m['name']}', style: TextStyle(fontSize: 12, color: c.onSurfaceVariant))),
@@ -547,7 +550,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             else if (sending && doc != null) card(Icons.insert_drive_file_outlined, doc.name, failed != null ? 'Tap to try again' : 'Sending…', failed != null ? () => _send(again: m) : null),
             if (sending && m['record'] != null) TextButton.icon(onPressed: failed != null ? () => _send(again: m) : null, icon: const Icon(Icons.mic), label: Text(failed != null ? 'Voice message' : 'Sending voice message…')),
             if (sending && m['picture'] != null) GestureDetector(onTap: failed != null ? () => _send(again: m) : null, child: Container(width: 160, height: 90, alignment: Alignment.center, decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(16)), child: failed == null ? const CircularProgressIndicator(strokeWidth: 2.5) : const Icon(Icons.refresh))),
-            if ('${m['image'] ?? ''}'.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: m['day'] == true ? 110 : 230, child: PhotoGrid(['${m['image']}']))), // a My Day someone replied to: small, like a thumbnail
+            if ('${m['image'] ?? ''}'.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: m['day'] == true ? 110 : 230, child: PhotoGrid(['${m['image']}'], less: () => _hold(m), more: _star(m) ?? () => _hold(m)))), // a My Day someone replied to: small, like a thumbnail
             if ('${m['video'] ?? ''}'.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 230, child: VideoThumb(const {}, onTap: () => openVideo(context, '${m['video']}')))),
             if ('${m['voice'] ?? ''}'.isNotEmpty) FilledButton.tonalIcon(onPressed: () => openVideo(context, '${m['voice']}'), icon: const Icon(Icons.play_arrow), label: const Text('Voice message')),
             if (product != null)

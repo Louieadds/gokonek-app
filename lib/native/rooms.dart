@@ -336,6 +336,17 @@ class _RoomPageState extends State<RoomPage> with WidgetsBindingObserver {
     if (mounted) setState(() => _up = null);
   }
 
+  /// Held for 2 seconds: a Superlike, where this group has it.
+  VoidCallback? _star(Json m) {
+    if (!{for (final r in _Set.now['reactions'] as List? ?? reactions.keys) '$r'}.contains('super')) return null;
+    return () async {
+      if (m['i_reaction'] == 'super') return starBurst(context);
+      StarSeen.put('r${m['message_id']}', (int.tryParse('${_map(m['reactions'])['super'] ?? 0}') ?? 0) + 1);
+      starBurst(context);
+      try { _swap((await GkApi.room('react_message', {'message_id': '${m['message_id']}', 'reaction': 'super'}))['message_row']); } catch (e) { if (mounted) Native.say(context, e); }
+    };
+  }
+
   Future<void> _hold(Json m) async {
     HapticFeedback.selectionClick();
     final mine = m['user_id'] == _Set.uid, staff = const ['owner', 'admin', 'moderator'].contains(_chat['my_role']), text = '${m['message'] ?? ''}', allow = {for (final r in _Set.now['reactions'] as List? ?? reactions.keys) '$r'};
@@ -420,11 +431,11 @@ class _RoomPageState extends State<RoomPage> with WidgetsBindingObserver {
       padding: EdgeInsets.only(top: first ? 10 : 3),
       child: Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: me ? MainAxisAlignment.end : MainAxisAlignment.start, children: [
         if (!me) SizedBox(width: 38, child: first ? Align(alignment: Alignment.centerLeft, child: InkWell(onTap: () => Native.push(ProfilePage(id: m['user_id'] as int)), child: Avatar('${u['picture']}', 15))) : null),
-        Flexible(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .76), child: GestureDetector(onLongPress: () => _hold(m), child: Column(crossAxisAlignment: me ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+        Flexible(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .76), child: HoldSuper(less: () => _hold(m), more: _star(m), child: Column(crossAxisAlignment: me ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
           if (!me && first) Padding(padding: const EdgeInsets.only(left: 4, bottom: 2), child: Text('${u['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.primary))),
           if (m['is_forward'] == true) Text('Forwarded', style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.onSurfaceVariant)),
           if (r.isNotEmpty) Container(margin: const EdgeInsets.only(bottom: 2), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(border: Border(left: BorderSide(color: c.primary, width: 3)), color: c.surfaceContainerHighest.withValues(alpha: .6)), child: Text('${r['name'] ?? _map(r['user'])['name'] ?? ''}: ${_said(r)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))),
-          if (type == 'photo') ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 240, child: PhotoGrid([src])))
+          if (type == 'photo') ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 240, child: PhotoGrid([src], less: () => _hold(m), more: _star(m) ?? () => _hold(m))))
           else if (type == 'video') ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 240, child: VideoThumb(const {}, onTap: () => openVideo(context, src))))
           else if (type == 'voice' || type == 'audio') FilledButton.tonalIcon(onPressed: () => openVideo(context, src), icon: const Icon(Icons.play_arrow), label: Text(type == 'voice' ? 'Voice message' : 'Audio'))
           else if (type.isNotEmpty) FilledButton.tonalIcon(onPressed: () => Native.open(type == 'location' && !src.startsWith('http') ? 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(src)}' : src), icon: Icon(type == 'location' ? Icons.place_outlined : Icons.insert_drive_file_outlined), label: Text(type == 'location' ? 'Location' : 'File')),

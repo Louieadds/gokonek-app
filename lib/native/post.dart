@@ -166,6 +166,9 @@ class _PostPageState extends State<PostPage> {
     final c = Theme.of(context).colorScheme, mine = '${x['mine'] ?? ''}', likes = x['likes'] as int? ?? 0;
     final list = [for (final r in (x['list'] as List? ?? [])) if (r is Map<String, dynamic>) r];
     Widget link(String t, VoidCallback f, {Color? color}) => InkWell(onTap: f, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8), child: Text(t, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: color ?? c.onSurfaceVariant))));
+    void changed() { if (mounted) setState(() {}); }
+    void faces() => pickReaction(context, (r) { if (x['mine'] != r) doReact(context, x, r, changed, comment: true); });
+    void star() => superlike(context, x, changed, comment: true);
     return StatefulBuilder(
       key: ObjectKey(x),
       builder: (context, set) => Container(
@@ -176,20 +179,20 @@ class _PostPageState extends State<PostPage> {
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(
+              HoldSuper(less: faces, more: star, child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(color: c.surfaceContainerHighest.withValues(alpha: .6), borderRadius: BorderRadius.circular(16)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   NameLine(x, size: 13.5),
                   if ('${x['text']}'.isNotEmpty) Text('${x['text']}', style: const TextStyle(fontSize: 15, height: 1.3)),
                 ]),
-              ),
-              if ('${x['image'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 200, child: PhotoGrid(['${x['image']}'])))),
+              )),
+              if ('${x['image'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 200, child: PhotoGrid(['${x['image']}'], more: star)))),
               if ('${x['voice'] ?? ''}'.isNotEmpty) TextButton.icon(onPressed: () => openVideo(context, '${x['voice']}'), icon: const Icon(Icons.play_circle_outline), label: const Text('Voice comment')),
               Row(children: [Expanded(child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Text(ago(x['ago']), style: TextStyle(fontSize: 12, color: c.onSurfaceVariant)),
-                GestureDetector(
-                  onLongPress: () => pickReaction(context, (r) { if (x['mine'] != r) doReact(context, x, r, () { if (mounted) setState(() {}); }, comment: true); }),
+                HoldSuper(
+                  less: faces, more: star,
                   child: link(mine.isEmpty ? 'Like' : '${reactions[mine] ?? ''} ${reactionName(mine)}', () => doReact(context, x, mine.isEmpty ? 'like' : mine, () { if (mounted) setState(() {}); }, comment: true), color: mine.isEmpty ? null : c.primary),
                 ),
                 if (!reply && _post?['comments_off'] != true) link('Reply', () { setState(() => _to = x); _focus.requestFocus(); }),

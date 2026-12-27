@@ -161,6 +161,10 @@ Future<void> doReact(BuildContext context, Json p, String reaction, VoidCallback
   changed();
 }
 
+/// Held for 2 seconds: a Superlike with its stars. One that is already there only shows them again.
+void superlike(BuildContext context, Json p, VoidCallback changed, {bool comment = false}) =>
+    p['mine'] == 'super' ? starBurst(context) : doReact(context, p, 'super', changed, comment: comment);
+
 void pickReaction(BuildContext context, ValueChanged<String> onPick) => showModalBottomSheet(
       context: context,
       useRootNavigator: true,
@@ -447,6 +451,7 @@ class _PostCardState extends State<PostCard> {
             mine.isEmpty ? null : c.primary,
             () => doReact(context, p, mine.isEmpty ? 'like' : mine, _changed),
             onLong: () => pickReaction(context, (r) { if (p['mine'] != r) doReact(context, p, r, _changed); }),
+            onSuper: () => superlike(context, p, _changed),
           ),
           if (p['comments_off'] != true && !widget.alone) _action(const Icon(Icons.mode_comment_outlined, size: 20), 'Comment', null, _openPost),
           _action(const Icon(Icons.ios_share, size: 19), 'Share', null, _share),
@@ -460,14 +465,13 @@ class _PostCardState extends State<PostCard> {
     widget.changed();
   }
 
-  Widget _action(Widget icon, String label, Color? color, VoidCallback onTap, {VoidCallback? onLong}) => Expanded(
-        child: TextButton.icon(
+  Widget _action(Widget icon, String label, Color? color, VoidCallback onTap, {VoidCallback? onLong, VoidCallback? onSuper}) => Expanded(
+        child: HoldSuper(less: onLong, more: onSuper, child: TextButton.icon(
           onPressed: onTap,
-          onLongPress: onLong,
           style: TextButton.styleFrom(foregroundColor: color ?? Theme.of(context).colorScheme.onSurfaceVariant, minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 4), textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13, fontWeight: FontWeight.w600)),
           icon: icon,
           label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
+        )),
       );
 
   List<Widget> _content(Json p, ColorScheme c, {bool nested = false}) {
@@ -511,7 +515,7 @@ class _PostCardState extends State<PostCard> {
       if (p['locked'] == true) _cardBox(c, {'title': 'This post has restricted content', 'sub': 'Tap to open', 'image': ''}, () => Native.openWeb('${p['url']}')),
       if (p['poll'] is List) PollBox(p, onChanged: _changed),
       if ('${p['audio'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 10), child: FilledButton.tonalIcon(onPressed: () => openVideo(context, '${p['audio']}'), icon: const Icon(Icons.play_arrow), label: const Text('Play audio'))),
-      if (photos.isNotEmpty) PhotoGrid(photos),
+      if (photos.isNotEmpty) PhotoGrid(photos, more: nested || p['type'] == 'ad' || (p['id'] as int? ?? 0) <= 0 ? null : () => superlike(context, p, _changed)),
       if (video != null)
         VideoThumb(video, onTap: () {
           widget.onOpened?.call();
@@ -687,22 +691,25 @@ class _PollBoxState extends State<PollBox> {
 
 class PhotoGrid extends StatelessWidget {
   final List<String> all;
-  const PhotoGrid(this.all, {super.key});
+  /// A picture that can be given a Superlike: hold it for 2 seconds. A shorter hold is [less], or else "Download picture".
+  final VoidCallback? more, less;
+  const PhotoGrid(this.all, {super.key, this.more, this.less});
   @override
   Widget build(BuildContext context) {
     void view(int at) => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PhotoList(all, at)));
+    Widget held(int i, Widget pic) => more == null ? HoldSave(all[i], child: pic) : HoldSuper(less: less ?? () => askSave(context, all[i]), more: more, child: pic);
     Widget tile(int i, double h) => Expanded(
           child: GestureDetector(
             onTap: () => view(i),
             child: Stack(fit: StackFit.passthrough, children: [
-              HoldSave(all[i], child: Pic(all[i], height: h, parts: 2)),
+              held(i, Pic(all[i], height: h, parts: 2)),
               if (i == 3 && all.length > 4)
                 Positioned.fill(child: Container(color: Colors.black45, alignment: Alignment.center, child: Text('+${all.length - 4}', style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700)))),
             ]),
           ),
         );
     const gap = SizedBox(width: 2, height: 2);
-    if (all.length == 1) return GestureDetector(onTap: () => view(0), child: HoldSave(all[0], child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 520), child: Pic(all[0]))));
+    if (all.length == 1) return GestureDetector(onTap: () => view(0), child: held(0, ConstrainedBox(constraints: const BoxConstraints(maxHeight: 520), child: Pic(all[0]))));
     if (all.length == 2) return Row(children: [tile(0, 240), gap, tile(1, 240)]);
     return Column(children: [
       Row(children: [tile(0, 200), gap, tile(1, 200)]),
@@ -712,7 +719,7 @@ class PhotoGrid extends StatelessWidget {
   }
 }
 
-/// All photos of a post, scrolling down (not left and right). Tap one to zoom.
+/// All photos of a post, scrolling down (not left and right). Tap one to zoom, hold one for 2 seconds to download it.
 class PhotoList extends StatefulWidget {
   final List<String> urls;
   final int at;

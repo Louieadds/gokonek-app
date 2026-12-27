@@ -392,10 +392,8 @@ void main() {
     await t.longPress(find.text('Message 2')); await settle(t);
     expect(find.text('Download picture'), findsNothing);
     await t.tapAt(const Offset(20, 20)); await settle(t);
-    // a short hold does nothing: it takes 2 seconds
+    // a short hold opens the choices; 2 seconds is a Superlike
     await t.longPress(find.text('With a picture')); await settle(t);
-    expect(find.text('Download picture'), findsNothing);
-    final g = await t.startGesture(t.getCenter(find.text('With a picture'))); await t.pump(const Duration(milliseconds: 2100)); await g.up(); await settle(t);
     await t.ensureVisible(find.text('Download picture')); await t.tap(find.text('Download picture')); await settle(t);
     expect(find.text('Saved to your gallery'), findsOneWidget);
     expect(t.takeException(), isNull);
@@ -714,6 +712,64 @@ void main() {
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Hold 2 seconds: a Superlike on a post, its picture, a comment and a message', (t) async {
+    small(t);
+    final sent = <String>[];
+    Future<void> hold(Finder f) async {
+      final g = await t.startGesture(t.getCenter(f));
+      await t.pump(const Duration(milliseconds: 700));
+      expect(find.text('Keep holding'), findsOneWidget);
+      await t.pump(const Duration(milliseconds: 1600));
+      expect(find.text('Keep holding'), findsNothing);
+      await g.up();
+      await settle(t);
+      expect(find.byTooltip('Superlike'), findsNothing); // no sheet of faces
+    }
+    var post = <String, dynamic>{};
+    GkApi.sample = (a, q) async {
+      if (a == 'post' && '${q['path']}'.endsWith('/posts/reaction.php')) sent.add('${q['do']} ${q['reaction']}');
+      if (a == 'post' && q['do'] == 'react') sent.add('chat ${q['reaction']}');
+      final r = await sample(a, q);
+      if (a == 'chat') return {...r, 'messages': [message(1), message(2)]};
+      return r;
+    };
+    Json p() => post = {'id': 71, 'type': 'post', 'name': 'Ana', 'avatar': '', 'text': 'A picture', 'photos': ['https://gokonek.com/x.jpg'], 'likes': 0, 'comments': 0, 'shares': 0, 'mine': '', 'ago': 5};
+    Future<void> card() async { await t.pumpWidget(const SizedBox()); await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Scaffold(body: SingleChildScrollView(child: PostCard(p(), changed: () {}))))); await settle(t); }
+    await card();
+    await t.ensureVisible(find.text('React')); await settle(t);
+    await hold(find.text('React'));
+    expect(sent, ['react_post super']);
+    expect(post['mine'], 'super');
+    // held again: only the stars, it is not taken off
+    await hold(find.text('Superlike'));
+    expect(sent.length, 1);
+    await card();
+    await hold(find.byType(PhotoGrid));
+    expect(sent, ['react_post super', 'react_post super']);
+    // a short hold on the picture still offers the download
+    await t.longPress(find.byType(PhotoGrid)); await settle(t);
+    expect(find.text('Download picture'), findsOneWidget);
+    await t.tapAt(const Offset(20, 20)); await settle(t);
+    await t.pumpWidget(const SizedBox());
+    sent.clear();
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const PostPage(id: 1)));
+    await settle(t);
+    await t.scrollUntilVisible(find.text('Like').first, 200, scrollable: find.byType(Scrollable).first);
+    await settle(t);
+    await hold(find.text('Like').first);
+    expect(sent, ['react_comment super']);
+    await t.pumpWidget(const SizedBox());
+    sent.clear();
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const ChatPage(chat: 1, to: 9, name: 'Ana')));
+    await settle(t);
+    await hold(find.text('Message 1'));
+    expect(sent, ['chat super']);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+    StarSeen.reset();
   });
 
   testWidgets('My Day: seen or new', (t) async {

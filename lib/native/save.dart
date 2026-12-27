@@ -45,22 +45,21 @@ class Hold extends StatelessWidget {
       );
 }
 
+/// "Download picture", in a small sheet from below.
+Future<void> askSave(BuildContext context, String url) async {
+  if (!url.startsWith('http')) return;
+  HapticFeedback.mediumImpact();
+  final ok = await showModalBottomSheet<bool>(context: context, useRootNavigator: true, showDragHandle: true, builder: (c) => SafeArea(child: Padding(padding: const EdgeInsets.only(bottom: 10), child: ListTile(leading: const Icon(Icons.download_outlined), title: const Text('Download picture'), onTap: () => Navigator.pop(c, true)))));
+  if (ok == true && context.mounted) await savePhoto(context, url);
+}
+
 /// A picture with nothing on top of it: hold it for 2 seconds and "Download picture" shows.
 class HoldSave extends StatelessWidget {
   final String url;
   final Widget child;
   const HoldSave(this.url, {super.key, required this.child});
   @override
-  Widget build(BuildContext context) => Hold(
-        on: !url.startsWith('http')
-            ? null
-            : () async {
-                HapticFeedback.mediumImpact();
-                final ok = await showModalBottomSheet<bool>(context: context, useRootNavigator: true, showDragHandle: true, builder: (c) => SafeArea(child: Padding(padding: const EdgeInsets.only(bottom: 10), child: ListTile(leading: const Icon(Icons.download_outlined), title: const Text('Download picture'), onTap: () => Navigator.pop(c, true)))));
-                if (ok == true && context.mounted) await savePhoto(context, url);
-              },
-        child: child,
-      );
+  Widget build(BuildContext context) => Hold(on: url.startsWith('http') ? () => askSave(context, url) : null, child: child);
 }
 
 /// "Heading to Ana's location": asks, then opens the way there in Google Maps.

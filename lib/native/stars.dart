@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'api.dart';
@@ -32,11 +34,14 @@ class StarSeen {
   static void reset() { _l = {}; _read = false; StarPop._now = 0; _showing = false; _lastSky = DateTime(2000); }
 }
 
+/// Where the finger is while [HoldSuper] gives a Superlike: the stars come out of there.
+Offset? _held;
+
 /// Many tiny stars burst out and slowly grow: from [at], or from the middle of what [context] draws.
 void starBurst(BuildContext context, {Offset? at}) {
   final over = Overlay.maybeOf(context, rootOverlay: true), m = MediaQuery.maybeOf(context);
   if (over == null || m == null || m.disableAnimations) return;
-  final p = at ?? _from(context, m.size);
+  final p = at ?? _held ?? _from(context, m.size);
   late final OverlayEntry e;
   e = OverlayEntry(builder: (_) => Positioned.fill(child: IgnorePointer(child: ExcludeSemantics(child: _Burst(p, () => e.remove())))));
   over.insert(e);
@@ -395,4 +400,90 @@ class _HanabiPaint extends CustomPainter {
 
   @override
   bool shouldRepaint(_HanabiPaint old) => false;
+}
+
+/// Hold for 2 seconds: [more], a Superlike. Let go earlier: [less], the faces to choose from. A small sign over the finger says to keep holding.
+class HoldSuper extends StatefulWidget {
+  final VoidCallback? less, more;
+  final Widget child;
+  const HoldSuper({super.key, this.less, required this.more, required this.child});
+  @override
+  State<HoldSuper> createState() => _HoldSuperState();
+}
+
+class _HoldSuperState extends State<HoldSuper> {
+  static const _rest = Duration(milliseconds: 1500); // the phone's own long press is the first half second
+  Timer? _wait;
+  OverlayEntry? _sign;
+  bool _on = false;
+
+  void _stop() {
+    _on = false;
+    _wait?.cancel();
+    _sign?.remove();
+    _sign = null;
+  }
+
+  void _start(LongPressStartDetails d) {
+    _stop();
+    HapticFeedback.selectionClick();
+    if (widget.more == null) { widget.less?.call(); return; }
+    _on = true;
+    final over = Overlay.maybeOf(context, rootOverlay: true), size = MediaQuery.sizeOf(context), p = d.globalPosition;
+    if (over != null) {
+      _sign = OverlayEntry(builder: (_) => Positioned(
+            left: (p.dx - 90).clamp(8, math.max(8, size.width - 188)).toDouble(),
+            top: math.max(40, p.dy - 104),
+            width: 180,
+            child: const IgnorePointer(child: ExcludeSemantics(child: _Keep())),
+          ));
+      over.insert(_sign!);
+    }
+    _wait = Timer(_rest, () {
+      _stop();
+      if (!mounted) return;
+      HapticFeedback.mediumImpact();
+      _held = p;
+      try { widget.more?.call(); } finally { _held = null; }
+    });
+  }
+
+  void _end(LongPressEndDetails d) {
+    if (!_on) return;
+    _stop();
+    widget.less?.call();
+  }
+
+  @override
+  void dispose() { _stop(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => widget.less == null && widget.more == null
+      ? widget.child
+      : GestureDetector(onLongPressStart: _start, onLongPressEnd: _end, onLongPressCancel: _stop, child: widget.child);
+}
+
+/// "Keep holding" with a star that grows until the Superlike is given.
+class _Keep extends StatelessWidget {
+  const _Keep();
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Material(
+          color: const Color(0xE6202124),
+          borderRadius: BorderRadius.circular(24),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 6, 14, 6),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: .45, end: 1),
+                duration: _HoldSuperState._rest,
+                builder: (_, v, child) => Transform.scale(scale: v, child: child),
+                child: const Text('🌟', style: TextStyle(fontSize: 26)),
+              ),
+              const SizedBox(width: 6),
+              const Flexible(child: Text('Keep holding', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600))),
+            ]),
+          ),
+        ),
+      );
 }

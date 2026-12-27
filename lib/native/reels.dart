@@ -116,7 +116,9 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
     final v = _v[x], ad = x['type'] == 'ad', thumb = '${(x['video'] as Map?)?['thumb'] ?? ''}';
     const shade = [Shadow(blurRadius: 8, color: Colors.black)];
     void tapAd() { GkApi.adTap(x); Native.open('${x['url']}'); }
-    return GestureDetector(
+    void changed() { if (mounted) setState(() {}); }
+    void faces() => pickReaction(context, (r) { if (x['mine'] != r) doReact(context, x, r, changed); });
+    return HoldSuper(less: ad ? null : faces, more: ad ? null : () => superlike(context, x, changed), child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () { if (ad && _src(x).isEmpty) return tapAd(); setState(() => _held = !_held); _play(); },
       child: Stack(fit: StackFit.expand, children: [
@@ -149,17 +151,17 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
             child: Column(children: [
               StarPop('p${x['id']}', x['stars'] as int? ?? 0, party: x['party'] as int? ?? 0, child: _side('${x['mine']}'.isEmpty ? const Icon(Icons.favorite_border, color: Colors.white, size: 32) : Text(reactions[x['mine']] ?? '❤️', style: const TextStyle(fontSize: 28)), count(x['likes'] as int? ?? 0), 'Like',
                   () => doReact(context, x, '${x['mine']}'.isEmpty ? 'love' : '${x['mine']}', () { if (mounted) setState(() {}); }),
-                  onLong: () => pickReaction(context, (r) { if (x['mine'] != r) doReact(context, x, r, () { if (mounted) setState(() {}); }); }))),
+                  )),
               if (x['comments_off'] != true) _side(const Icon(Icons.mode_comment_outlined, color: Colors.white, size: 30), count(x['comments'] as int? ?? 0), 'Comments', () => Native.push(PostPage(id: x['id'] as int, post: x))),
               _side(const Icon(Icons.reply, textDirection: TextDirection.rtl, color: Colors.white, size: 32), count(x['shares'] as int? ?? 0), 'Share', () => sharePost(context, x, () { if (mounted) setState(() {}); })),
             ]),
           ),
       ]),
-    );
+    ));
   }
 
-  Widget _side(Widget icon, String n, String label, VoidCallback f, {VoidCallback? onLong}) => Padding(
+  Widget _side(Widget icon, String n, String label, VoidCallback f) => Padding(
         padding: const EdgeInsets.only(top: 10),
-        child: Column(children: [Tooltip(message: label, triggerMode: TooltipTriggerMode.manual, child: GestureDetector(onLongPress: onLong, child: IconButton(onPressed: f, icon: icon))), Text(n, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700, shadows: [Shadow(blurRadius: 6)]))]),
+        child: Column(children: [Tooltip(message: label, triggerMode: TooltipTriggerMode.manual, child: IconButton(onPressed: f, icon: icon)), Text(n, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700, shadows: [Shadow(blurRadius: 6)]))]),
       );
 }
