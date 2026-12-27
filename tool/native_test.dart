@@ -789,7 +789,7 @@ void main() {
     }
     // My Day: a short hold is only a pause, 2 seconds is a Superlike
     dayWatched.clear();
-    await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: StoryPage([{...days().first, 'uid': 9}], 0, plus: const {...plus, 'faces': ['❤️', '🌟', '🎆']})));
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: StoryPage([{...days().first, 'uid': 9}], 0, plus: {...plus, 'faces': ['❤️', '🌟', '🎆']})));
     await t.pump(const Duration(milliseconds: 500));
     await hold(1500);
     expect(sent, isEmpty);
