@@ -161,7 +161,7 @@ Future<void> doReact(BuildContext context, Json p, String reaction, VoidCallback
   changed();
 }
 
-/// Held for 3 seconds: a Superlike with its stars. One that is already there only shows them again.
+/// Held for 2 seconds: a Superlike with its stars. One that is already there only shows them again.
 void superlike(BuildContext context, Json p, VoidCallback changed, {bool comment = false}) =>
     p['mine'] == 'super' ? starBurst(context) : doReact(context, p, 'super', changed, comment: comment);
 
@@ -714,7 +714,7 @@ class _PollBoxState extends State<PollBox> {
 class PhotoGrid extends StatelessWidget {
   final List<String> all;
 
-  /// A picture that can be given a Superlike: hold it for 3 seconds. A shorter hold is [less], the faces to choose from.
+  /// A picture that can be given a Superlike: hold it for 2 seconds. A shorter hold is [less], the faces to choose from.
   final VoidCallback? more, less;
 
   /// What else its small menu has once it is opened, for one picture.

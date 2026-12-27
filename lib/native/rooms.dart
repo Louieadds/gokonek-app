@@ -337,7 +337,7 @@ class _RoomPageState extends State<RoomPage> with WidgetsBindingObserver {
     if (mounted) setState(() => _up = null);
   }
 
-  /// Held for 3 seconds: a Superlike, where this group has it.
+  /// Held for 2 seconds: a Superlike, where this group has it.
   VoidCallback? _star(Json m) {
     if (!{for (final r in _Set.now['reactions'] as List? ?? reactions.keys) '$r'}.contains('super')) return null;
     return () async {

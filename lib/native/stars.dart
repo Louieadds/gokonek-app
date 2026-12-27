@@ -402,11 +402,11 @@ class _HanabiPaint extends CustomPainter {
   bool shouldRepaint(_HanabiPaint old) => false;
 }
 
-/// Hold for 3 seconds: [more], a Superlike. Let go earlier: [less], the faces to choose from. A small sign over the finger says to keep holding.
+/// Hold for 2 seconds: [more], a Superlike. Let go earlier: [less], the faces to choose from. A small sign over the finger says to keep holding.
 class HoldSuper extends StatefulWidget {
   final VoidCallback? less, more;
 
-  /// For My Day: 2 seconds are enough. It stands still from [start] to [end], and the sign comes a little later, because a short hold is only a pause there.
+  /// For My Day: it stands still from [start] to [end], and the sign comes a little later, because a short hold is only a pause there.
   final VoidCallback? start, end;
   final Widget child;
 
@@ -419,7 +419,7 @@ class HoldSuper extends StatefulWidget {
 }
 
 class _HoldSuperState extends State<HoldSuper> {
-  Duration get _rest => Duration(milliseconds: widget.start == null ? 2500 : 1500); // the phone's own long press is the first half second
+  static const _rest = Duration(milliseconds: 1500); // the phone's own long press is the first half second
   Timer? _wait, _show;
   OverlayEntry? _sign;
   bool _on = false, _began = false;
@@ -455,7 +455,7 @@ class _HoldSuperState extends State<HoldSuper> {
             left: (p.dx - 90).clamp(8, math.max(8, size.width - 188)).toDouble(),
             top: math.max(40, p.dy - 104),
             width: 180,
-            child: IgnorePointer(child: ExcludeSemantics(child: _Keep(Duration(milliseconds: widget.start == null ? 2500 : 1000)))),
+            child: IgnorePointer(child: ExcludeSemantics(child: _Keep(Duration(milliseconds: widget.start == null ? 1500 : 1000)))),
           ));
       over.insert(_sign!);
     }

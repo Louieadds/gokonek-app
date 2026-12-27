@@ -1059,16 +1059,16 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('Hold 3 seconds: a Superlike on a post, its picture, a comment and a message', (t) async {
+  testWidgets('Hold 2 seconds: a Superlike on a post, its picture, a comment and a message', (t) async {
     small(t);
     final sent = <String>[];
     Future<void> hold(Finder f) async {
       final g = await t.startGesture(t.getCenter(f));
       await t.pump(const Duration(milliseconds: 700));
       expect(find.text('Keep holding'), findsOneWidget);
-      await t.pump(const Duration(milliseconds: 1600));
+      await t.pump(const Duration(milliseconds: 1000));
       expect(find.text('Keep holding'), findsOneWidget); // not yet
-      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(milliseconds: 600));
       expect(find.text('Keep holding'), findsNothing);
       await g.up();
       await settle(t);

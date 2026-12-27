@@ -265,7 +265,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
-  /// Held for 3 seconds: a Superlike, where this chat has it.
+  /// Held for 2 seconds: a Superlike, where this chat has it.
   VoidCallback? _star(Json m) => m['id'] == null || m['locked'] == true || !_faces.whereType<List>().any((f) => f[0] == 'super') ? null : () => m['react'] == 'super' ? starBurst(context) : _react(m, 'super');
 
   /// The small menu of an opened picture of a chat, besides Download.
