@@ -405,40 +405,52 @@ class _HanabiPaint extends CustomPainter {
 /// Hold for 3 seconds: [more], a Superlike. Let go earlier: [less], the faces to choose from. A small sign over the finger says to keep holding.
 class HoldSuper extends StatefulWidget {
   final VoidCallback? less, more;
+
+  /// For My Day: it stands still from [start] to [end], and the sign comes a little later, because a short hold is only a pause there.
+  final VoidCallback? start, end;
   final Widget child;
 
   /// Something is held right now: a chat waits with its next look for new messages, so nothing moves under the finger.
   static bool now = false;
 
-  const HoldSuper({super.key, this.less, required this.more, required this.child});
+  const HoldSuper({super.key, this.less, required this.more, this.start, this.end, required this.child});
   @override
   State<HoldSuper> createState() => _HoldSuperState();
 }
 
 class _HoldSuperState extends State<HoldSuper> {
   static const _rest = Duration(milliseconds: 2500); // the phone's own long press is the first half second
-  Timer? _wait;
+  Timer? _wait, _show;
   OverlayEntry? _sign;
-  bool _on = false;
+  bool _on = false, _began = false;
   VoidCallback? _less; // of what was under the finger when it came down
 
   void _stop() {
     if (_on) HoldSuper.now = false;
     _on = false;
     _wait?.cancel();
+    _show?.cancel();
     _sign?.remove();
     _sign = null;
   }
 
+  void _over() {
+    _stop();
+    if (_began) { _began = false; widget.end?.call(); }
+  }
+
   void _start(LongPressStartDetails d) {
     _stop();
-    HapticFeedback.selectionClick();
+    if (widget.start == null) HapticFeedback.selectionClick();
+    _began = true;
+    widget.start?.call();
     if (widget.more == null) { widget.less?.call(); return; }
     _on = HoldSuper.now = true;
     _less = widget.less;
     final more = widget.more;
     final over = Overlay.maybeOf(context, rootOverlay: true), size = MediaQuery.sizeOf(context), p = d.globalPosition;
-    if (over != null) {
+    void sign() {
+      if (over == null || !_on) return;
       _sign = OverlayEntry(builder: (_) => Positioned(
             left: (p.dx - 90).clamp(8, math.max(8, size.width - 188)).toDouble(),
             top: math.max(40, p.dy - 104),
@@ -447,6 +459,7 @@ class _HoldSuperState extends State<HoldSuper> {
           ));
       over.insert(_sign!);
     }
+    widget.start == null ? sign() : _show = Timer(const Duration(milliseconds: 700), sign);
     _wait = Timer(_rest, () {
       _stop();
       if (!mounted) return;
@@ -457,18 +470,18 @@ class _HoldSuperState extends State<HoldSuper> {
   }
 
   void _end(LongPressEndDetails d) {
-    if (!_on) return;
-    _stop();
-    _less?.call();
+    final on = _on;
+    _over();
+    if (on) _less?.call();
   }
 
   @override
   void dispose() { _stop(); super.dispose(); }
 
   @override
-  Widget build(BuildContext context) => widget.less == null && widget.more == null
+  Widget build(BuildContext context) => widget.less == null && widget.more == null && widget.start == null
       ? widget.child
-      : GestureDetector(onLongPressStart: _start, onLongPressEnd: _end, onLongPressCancel: _stop, child: widget.child);
+      : GestureDetector(onLongPressStart: _start, onLongPressEnd: _end, onLongPressCancel: _over, child: widget.child);
 }
 
 /// "Keep holding" with a star that grows until the Superlike is given.
