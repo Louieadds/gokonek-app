@@ -153,7 +153,7 @@ Future<Json> sample(String a, Map<String, String> q) async {
     if (q['modal'] != '') return {'ok': true, 'title': 'Create', 'blocks': [{'t': 'form', 'v': form}]};
     final items = [for (var i = 0; i < 5; i++) {'title': long, 'sub': long, 'image': 'x', 'badge': 'For Sale', 'url': 'https://gokonek.com/goauto/listing/$i', if (i == 1) 'btn': {'v': 'Like', 'post': 'https://gokonek.com/x', 'body': {'id': '1'}}}];
     final all = [
-      {'t': 'h', 'v': long, 'l': 1}, {'t': 'p', 'v': long}, {'t': 'p', 'v': long, 'url': 'https://gokonek.com/x'}, {'t': 'tags', 'v': ['New', long]}, {'t': 'photos', 'v': ['x', 'y']},
+      {'t': 'h', 'v': long, 'l': 1}, {'t': 'p', 'v': long}, {'t': 'p', 'v': long, 'url': 'https://gokonek.com/x'}, {'t': 'tags', 'v': ['New', long]}, {'t': 'photos', 'v': ['x', 'y']}, {'t': 'cover', 'v': 'https://gokonek.com/x.jpg', 'h': 130}, {'t': 'cover', 'v': ''},
       {'t': 'btn', 'v': 'Message seller', 'main': true, 'form': form}, {'t': 'btn', 'v': long, 'main': false, 'url': 'https://gokonek.com/x'}, {'t': 'btn', 'v': 'Link', 'link': true, 'url': 'https://gokonek.com/x'},
       {'t': 'kv', 'v': [['Year', '2021'], [long, long]]}, {'t': 'ul', 'v': [{'v': long, 'url': ''}]}, {'t': 'links', 'v': [{'v': 'One', 'url': 'https://gokonek.com/x'}]},
       {'t': 'table', 'v': [{'c': ['ID', 'Amount'], 'head': true, 'url': ''}, {'c': ['1', long], 'head': false, 'url': 'https://gokonek.com/x'}]}, {'t': 'list', 'v': items}, {'t': 'list', 'v': [items.first]},

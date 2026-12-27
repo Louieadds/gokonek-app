@@ -210,7 +210,7 @@ Widget _row(BuildContext context, Json x, _Tap tap, bool inside) {
     child: Padding(
       padding: EdgeInsets.symmetric(horizontal: inside ? 0 : 14, vertical: 10),
       child: Row(children: [
-        if (pic.isNotEmpty) (x['round'] == true ? Avatar(pic, 21) : ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 42, height: 42, child: Pic(pic, height: 42, parts: 6)))) else SoftIcon(iconOf('${x['icon'] ?? ''}'), k),
+        if (pic.isNotEmpty) (x['round'] == true ? Avatar(pic, x['big'] == true ? 32 : 21) : ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 42, height: 42, child: Pic(pic, height: 42, parts: 6)))) else SoftIcon(iconOf('${x['icon'] ?? ''}'), k),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${x['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, height: 1.3)),
