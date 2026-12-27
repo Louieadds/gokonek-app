@@ -155,6 +155,14 @@ class FundingBox extends StatelessWidget {
   final VoidCallback reload;
   const FundingBox(this.id, this.x, {super.key, required this.reload});
 
+  Future<void> _cut(BuildContext context, dynamic update) async {
+    if (!await sure(context, 'Delete this update?', 'Delete', text: 'Its pictures are deleted too.')) return;
+    try {
+      await GkApi.post('/includes/ajax/posts/funding-update.php', {'do': 'delete', 'id': '$update'});
+      reload();
+    } catch (e) { if (context.mounted) Native.say(context, e); }
+  }
+
   @override
   Widget build(BuildContext context) {
     final mine = x['mine'] == true, state = _state(x, mine: mine), ok = x['status'] == 'approved' && x['paused'] != true;
@@ -169,8 +177,20 @@ class FundingBox extends StatelessWidget {
         const SizedBox(height: 14),
         if (state != null) state else if (ok) SayLine(Icons.verified_user_outlined, 'GoKonek checked the papers and the video${'${x['checked']}'.isEmpty ? '' : ' (${x['checked']})'}. Please donate only if you trust the request.', _green),
         if (x['donate'] == true && !StoreRules.iphone) Padding(padding: const EdgeInsets.only(top: 12), child: SizedBox(width: double.infinity, height: 48, child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: _green, foregroundColor: Colors.white), onPressed: () async { if (await Native.push<bool>(DonatePage(id, x)) == true) reload(); }, icon: const Icon(Icons.favorite_outline), label: const Text('Donate')))),
+        if (x['can_update'] == true) Padding(padding: const EdgeInsets.only(top: 12), child: SizedBox(width: double.infinity, height: 48, child: FilledButton.icon(onPressed: () async { if (await Native.push<bool>(FundingUpdatePage(id)) == true) reload(); }, icon: const Icon(Icons.photo_camera_outlined), label: const Text('Post an update')))),
         if (x['edit'] == true) Padding(padding: const EdgeInsets.only(top: 10), child: SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () async { if (await Native.push<bool>(FundingFormPage(id: id)) == true) reload(); }, icon: const Icon(Icons.edit_outlined, size: 19), label: const Text('Edit request')))),
         if (!mine && x['status'] == 'approved') Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => Native.push(FormPage(modal: 'data/report.php?do=create&handle=post&id=$id', title: 'Report this request')), icon: const Icon(Icons.flag_outlined, size: 19), label: const Text('Report this request'))),
+      ]),
+      if (maps(x['updates']).isNotEmpty) boxed(context, [
+        boxTitle('Updates'),
+        for (final u in maps(x['updates'])) Padding(padding: const EdgeInsets.only(bottom: 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${u['when']}', style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 2),
+          Text('${u['text']}', style: const TextStyle(height: 1.4)),
+          const SizedBox(height: 8),
+          PhotoGrid([for (final p in (u['photos'] as List? ?? const [])) '$p']),
+          if (mine) TextButton(onPressed: () => _cut(context, u['id']), child: const Text('Delete update')),
+        ])),
       ]),
     ]);
   }
@@ -541,4 +561,67 @@ class _FundingFormPageState extends State<FundingFormPage> with Asks, Loads {
             ]),
     );
   }
+}
+
+/// The member who was helped shows where the money went. Every donor gets a notification.
+class FundingUpdatePage extends StatefulWidget {
+  final int id;
+  const FundingUpdatePage(this.id, {super.key});
+  @override
+  State<FundingUpdatePage> createState() => _FundingUpdatePageState();
+}
+
+class _FundingUpdatePageState extends State<FundingUpdatePage> with Asks {
+  final List<(String, String)> _photos = [];
+  double _done = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    ask('text', 'long', 'What happened?', req: true, max: 1000, help: 'For example: We paid the hospital bill today. Thank you!');
+  }
+
+  Future<void> _pick(bool camera) async {
+    final l = camera ? [await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 2000, maxHeight: 2000, imageQuality: 85)] : await ImagePicker().pickMultiImage(maxWidth: 2000, maxHeight: 2000, imageQuality: 85);
+    if (!mounted) return;
+    for (final x in l) {
+      if (x == null) continue;
+      if (_photos.length >= 6) { Native.say(context, 'You can add up to 6 pictures.'); break; }
+      _photos.add((x.path, x.name));
+    }
+    setState(() {});
+  }
+
+  void _go() {
+    if (!check({'text': val('text').length < 10 ? 'Tell where the money went, in at least one sentence' : null})) return;
+    if (_photos.isEmpty) return Native.say(context, 'Add at least 1 picture, like a receipt.');
+    submit(() async {
+      await GkApi.postFiles('/includes/ajax/posts/funding-update.php', {'do': 'add', 'id': '${widget.id}', 'text': val('text')}, [for (final p in _photos) ('photos[]', p.$1, p.$2)], onProgress: (p) { if (mounted) setState(() => _done = p); });
+      if (!mounted) return;
+      Native.say(context, 'Your update is posted. Your donors got a notification.');
+      Navigator.of(context).pop(true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: pageGrey(context),
+        appBar: AppBar(title: const Text('Post an update')),
+        bottomNavigationBar: save('Post update', _go),
+        body: ListView(padding: const EdgeInsets.only(bottom: 20), children: [
+          boxed(context, [const Text('Show your donors where the money went. Each of them gets a notification.', style: TextStyle(height: 1.45)), const SizedBox(height: 14), q('text')]),
+          boxed(context, [
+            boxTitle('Receipt or pictures (1 to 6)'),
+            const Text('Everyone can see these. Cover ID numbers, addresses and account numbers first.', style: TextStyle(fontSize: 13, height: 1.45)),
+            const SizedBox(height: 8),
+            for (final p in [..._photos]) Row(children: [const Icon(Icons.image_outlined, size: 20), const SizedBox(width: 10), Expanded(child: Text(p.$2, maxLines: 1, overflow: TextOverflow.ellipsis)), IconButton(tooltip: 'Remove', onPressed: sending ? null : () => setState(() => _photos.remove(p)), icon: const Icon(Icons.close, size: 20))]),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(onPressed: sending ? null : () => _pick(true), icon: const Icon(Icons.photo_camera_outlined, size: 19), label: const Text('Camera'))),
+              const SizedBox(width: 10),
+              Expanded(child: OutlinedButton.icon(onPressed: sending ? null : () => _pick(false), icon: const Icon(Icons.photo_outlined, size: 19), label: const Text('Photos'))),
+            ]),
+            if (sending) Padding(padding: const EdgeInsets.only(top: 12), child: LinearProgressIndicator(value: _done > 0 && _done < 1 ? _done : null)),
+          ]),
+        ]),
+      );
 }

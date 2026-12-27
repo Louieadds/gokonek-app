@@ -47,12 +47,12 @@ class PagesSample {
 
   Json _fund(int id, String title, String img, String kind, num raised, num goal, {String status = 'approved', bool paused = false, String note = '', bool mine = false}) => {
         'id': id, 'title': say(title), 'text': say('Kailangan po namin ng tulong para sa operasyon.'), 'image': pic(img), 'kind': kind, 'for': say('Lola Sample'), 'raised': '₱$raised', 'goal': '₱$goal', 'pct': raised * 100 ~/ goal, 'donations': 8, 'status': status, 'paused': paused, 'note': say(note), 'by': say('Paolo Sample'), 'avatar': pic('f_paolo'), 'ago': 90000,
-        'checked': status == 'approved' ? 'Dec 27, 2026' : '', 'mine': mine, 'donate': status == 'approved' && !paused && !mine, 'edit': mine && status != 'refunded', 'fee': 10, 'refund_fee': 3,
+        'checked': status == 'approved' ? 'Dec 27, 2026' : '', 'mine': mine, 'donate': status == 'approved' && !paused && !mine, 'edit': mine && status != 'refunded', 'fee': 10, 'refund_fee': 3, 'can_update': mine && status == 'approved', 'updates': [if (id == 951 || id == 956) {'id': 7, 'text': say('Nabayaran na po ang ospital. Salamat po!'), 'when': 'Dec 27, 2026', 'photos': [pic('home1')]}],
       };
   late final List<Json> _funds = [_fund(951, 'Tulong para sa operasyon ni Lola', 'home1', 'Medical', 12500, 50000), _fund(952, 'Bagong bubong pagkatapos ng bagyo', 'home2', 'Calamity', 9000, 10000, paused: true)];
   late final List<Json> _mine = [
     _fund(953, 'Pang-aral ng anak ko', 'party', 'Education', 0, 20000, status: 'pending', mine: true), _fund(954, 'Gamot ng tatay ko', 'plant', 'Medical', 0, 8000, status: 'declined', note: 'The bill is not readable', mine: true),
-    _fund(955, 'Para sa mga aso', 'plant', 'Animals', 0, 5000, status: 'refunded', note: 'We could not confirm the papers', mine: true),
+    _fund(956, 'Wheelchair ni Lolo', 'home2', 'Medical', 3000, 6000, mine: true), _fund(955, 'Para sa mga aso', 'plant', 'Animals', 0, 5000, status: 'refunded', note: 'We could not confirm the papers', mine: true),
   ];
   static const _kinds = [['medical', 'Medical'], ['calamity', 'Calamity'], ['education', 'Education']];
 
@@ -116,6 +116,7 @@ class PagesSample {
         return {'ok': true};
       }
       if (p.contains('/posts/funding.php') || (p.endsWith('/posts/edit.php') && q['handle'] == 'funding')) { sent.add({...q}); return q['dry'] == '1' ? {'ok': true} : {'go': '$_site/posts/953'}; }
+      if (p.endsWith('/posts/funding-update.php')) { sent.add({...q}); return {'ok': true}; }
       if (p.contains('do=wallet_donate')) { sent.add({...q}); balance -= num.parse(q['amount']!); return {}; }
       if (p.contains('/users/withdraw.php')) { sent.add({...q}); balance -= num.parse(q['amount']!); return {'message': 'Your withdrawal request has been sent'}; }
     }
