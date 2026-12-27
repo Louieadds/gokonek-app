@@ -768,7 +768,7 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('My Day and highlights: Superlike and Happy New Year, with a tap or held for 3 seconds', (t) async {
+  testWidgets('My Day and highlights: Superlike and Happy New Year, with a tap or held for 2 seconds', (t) async {
     small(t);
     partyClock = () => DateTime.utc(2026, 12, 28);
     addTearDown(() => partyClock = DateTime.now);
@@ -787,20 +787,20 @@ void main() {
       await settle(t);
       await t.tap(find.text('Trip')); await t.pump(); await t.pump(const Duration(milliseconds: 500));
     }
-    // My Day: a hold of 2 seconds is only a pause, 3 seconds is a Superlike
+    // My Day: a short hold is only a pause, 2 seconds is a Superlike
     dayWatched.clear();
     await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: StoryPage([{...days().first, 'uid': 9}], 0, plus: plus)));
     await t.pump(const Duration(milliseconds: 500));
-    await hold(2000);
+    await hold(1500);
     expect(sent, isEmpty);
-    await hold(3200);
+    await hold(2200);
     expect(sent.single, startsWith('🌟'));
     expect(sent.single, endsWith('null'));
     await t.pumpWidget(const SizedBox()); await t.pump(const Duration(seconds: 8));
     sent.clear();
     // a highlight of a friend
     await open();
-    await hold(3200);
+    await hold(2200);
     expect(sent, ['🌟 1000000077 4']);
     await t.tap(find.byTooltip('React 🎆')); await t.pump(const Duration(milliseconds: 100));
     expect(sent.last, '🎆 1000000077 4');

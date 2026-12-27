@@ -406,7 +406,7 @@ class _HanabiPaint extends CustomPainter {
 class HoldSuper extends StatefulWidget {
   final VoidCallback? less, more;
 
-  /// For My Day: it stands still from [start] to [end], and the sign comes a little later, because a short hold is only a pause there.
+  /// For My Day: 2 seconds are enough. It stands still from [start] to [end], and the sign comes a little later, because a short hold is only a pause there.
   final VoidCallback? start, end;
   final Widget child;
 
@@ -419,7 +419,7 @@ class HoldSuper extends StatefulWidget {
 }
 
 class _HoldSuperState extends State<HoldSuper> {
-  static const _rest = Duration(milliseconds: 2500); // the phone's own long press is the first half second
+  Duration get _rest => Duration(milliseconds: widget.start == null ? 2500 : 1500); // the phone's own long press is the first half second
   Timer? _wait, _show;
   OverlayEntry? _sign;
   bool _on = false, _began = false;
@@ -455,11 +455,11 @@ class _HoldSuperState extends State<HoldSuper> {
             left: (p.dx - 90).clamp(8, math.max(8, size.width - 188)).toDouble(),
             top: math.max(40, p.dy - 104),
             width: 180,
-            child: const IgnorePointer(child: ExcludeSemantics(child: _Keep())),
+            child: IgnorePointer(child: ExcludeSemantics(child: _Keep(Duration(milliseconds: widget.start == null ? 2500 : 1000)))),
           ));
       over.insert(_sign!);
     }
-    widget.start == null ? sign() : _show = Timer(const Duration(milliseconds: 700), sign);
+    widget.start == null ? sign() : _show = Timer(const Duration(milliseconds: 500), sign);
     _wait = Timer(_rest, () {
       _stop();
       if (!mounted) return;
@@ -486,7 +486,8 @@ class _HoldSuperState extends State<HoldSuper> {
 
 /// "Keep holding" with a star that grows until the Superlike is given.
 class _Keep extends StatelessWidget {
-  const _Keep();
+  final Duration time;
+  const _Keep(this.time);
   @override
   Widget build(BuildContext context) => Center(
         child: Material(
@@ -497,7 +498,7 @@ class _Keep extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               TweenAnimationBuilder<double>(
                 tween: Tween(begin: .45, end: 1),
-                duration: _HoldSuperState._rest,
+                duration: time,
                 builder: (_, v, child) => Transform.scale(scale: v, child: child),
                 child: const Text('🌟', style: TextStyle(fontSize: 26)),
               ),
