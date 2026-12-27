@@ -402,7 +402,7 @@ class _HanabiPaint extends CustomPainter {
   bool shouldRepaint(_HanabiPaint old) => false;
 }
 
-/// Hold for 2 seconds: [more], a Superlike. Let go earlier: [less], the faces to choose from. A small sign over the finger says to keep holding.
+/// Hold for 3 seconds: [more], a Superlike. Let go earlier: [less], the faces to choose from. A small sign over the finger says to keep holding.
 class HoldSuper extends StatefulWidget {
   final VoidCallback? less, more;
   final Widget child;
@@ -416,7 +416,7 @@ class HoldSuper extends StatefulWidget {
 }
 
 class _HoldSuperState extends State<HoldSuper> {
-  static const _rest = Duration(milliseconds: 1500); // the phone's own long press is the first half second
+  static const _rest = Duration(milliseconds: 2500); // the phone's own long press is the first half second
   Timer? _wait;
   OverlayEntry? _sign;
   bool _on = false;

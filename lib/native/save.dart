@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import 'api.dart';
+import 'extras.dart';
 
 /// Puts a picture into the phone's gallery (album GoKonek).
 Future<void> savePhoto(BuildContext context, String url) async {
@@ -30,37 +30,61 @@ Future<void> savePhoto(BuildContext context, String url) async {
   }
 }
 
-/// Something that shows only when it is held for a while (2 seconds for pictures).
-class Hold extends StatelessWidget {
-  final Duration wait;
-  final VoidCallback? on;
-  final Widget child;
-  const Hold({super.key, this.wait = const Duration(seconds: 2), required this.on, required this.child});
-  @override
-  Widget build(BuildContext context) => RawGestureDetector(
-        key: ValueKey(wait.inMilliseconds),
-        behavior: HitTestBehavior.deferToChild,
-        gestures: {if (on != null) LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(() => LongPressGestureRecognizer(duration: wait), (r) => r.onLongPress = on)},
-        child: child,
-      );
+/// One more line in the small menu of an opened picture, such as "Delete picture". [go] answers true when the picture is gone.
+class PicAct {
+  final IconData icon;
+  final String name;
+  final Future<bool> Function(BuildContext) go;
+  const PicAct(this.icon, this.name, this.go);
 }
 
-/// "Download picture", in a small sheet from below.
-Future<void> askSave(BuildContext context, String url) async {
-  if (!url.startsWith('http')) return;
-  HapticFeedback.mediumImpact();
-  final ok = await showModalBottomSheet<bool>(context: context, useRootNavigator: true, showDragHandle: true, builder: (c) => SafeArea(child: Padding(padding: const EdgeInsets.only(bottom: 10), child: ListTile(leading: const Icon(Icons.download_outlined), title: const Text('Download picture'), onTap: () => Navigator.pop(c, true)))));
-  if (ok == true && context.mounted) await savePhoto(context, url);
-}
-
-/// A picture with nothing on top of it: hold it for 2 seconds and "Download picture" shows.
-class HoldSave extends StatelessWidget {
+/// The small menu on an opened picture: Download, and what its owner can do with it.
+class PicMenu extends StatelessWidget {
   final String url;
-  final Widget child;
-  const HoldSave(this.url, {super.key, required this.child});
+  final List<PicAct> acts;
+  final VoidCallback? onGone;
+  const PicMenu(this.url, {super.key, this.acts = const [], this.onGone});
+
+  Future<void> _go(BuildContext context, int i) async {
+    if (i < 0) return savePhoto(context, url);
+    try {
+      if (await acts[i].go(context)) onGone?.call();
+    } catch (e) {
+      if (context.mounted) Native.say(context, e);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => Hold(on: url.startsWith('http') ? () => askSave(context, url) : null, child: child);
+  Widget build(BuildContext context) => !url.startsWith('http') && acts.isEmpty
+      ? const SizedBox.shrink()
+      : Material(
+          color: Colors.black54,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: PopupMenuButton<int>(
+            tooltip: 'Picture options',
+            icon: const Icon(Icons.more_vert, color: Colors.white),
+            onSelected: (i) => _go(context, i),
+            itemBuilder: (_) => [
+              if (url.startsWith('http')) const PopupMenuItem(value: -1, child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.download_outlined), title: Text('Download'))),
+              for (final (i, a) in acts.indexed) PopupMenuItem(value: i, child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(a.icon), title: Text(a.name))),
+            ],
+          ),
+        );
 }
+
+/// "Delete" for a picture of my own list of photos ({id, src, del}).
+List<PicAct> Function(String) ownPics(Paged d) => (url) {
+      final x = d.items.where((x) => x['src'] == url && x['del'] == true).firstOrNull;
+      return [
+        if (x != null) PicAct(Icons.delete_outline, 'Delete', (c) async {
+          if (!await sure(c, 'Delete this picture?', 'Delete', text: 'This cannot be undone.')) return false;
+          await GkApi.deletePhoto(x['id'] as int);
+          d.refresh();
+          return true;
+        }),
+      ];
+    };
 
 /// "Heading to Ana's location": asks, then opens the way there in Google Maps.
 Future<void> headTo(BuildContext context, String who, num lat, num lng) async {

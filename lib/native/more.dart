@@ -7,6 +7,7 @@ import 'groupadmin.dart';
 import 'join.dart';
 import 'lists.dart';
 import 'look.dart';
+import 'save.dart';
 import 'widgets.dart';
 
 /// The one button of a member, group or page: its words, what it asks the website, and the state after it.
@@ -297,7 +298,7 @@ class _PhotosPageState extends State<PhotosPage> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Photos')),
         body: PagedList(_d, columns: 2, empty: 'No photos yet', item: (_, x, i) => GestureDetector(
-              onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PhotoList([for (final p in _d.items) '${p['src']}'], i))),
+              onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PhotoList([for (final p in _d.items) '${p['src']}'], i, acts: ownPics(_d)))),
               child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Pic('${x['src']}', height: 262, parts: 2)),
             )),
       );

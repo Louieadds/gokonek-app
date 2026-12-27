@@ -209,8 +209,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   Future<void> _hold(Json m) async {
     final text = '${m['text'] ?? ''}', left = (m['unsend'] as int? ?? 0) * 1000 - DateTime.now().millisecondsSinceEpoch, can = m['me'] == true && m['id'] != null && _key.isNotEmpty && left > 0;
     final face = m['id'] != null && m['locked'] != true && _faces.isNotEmpty;
-    final tools = _tools && m['id'] != null && _key.isNotEmpty, theirs = tools && m['me'] != true, pic = '${m['image'] ?? ''}'.startsWith('http') ? '${m['image']}' : '';
-    if (text.isEmpty && pic.isEmpty && !can && !face && !tools) return;
+    final tools = _tools && m['id'] != null && _key.isNotEmpty, theirs = tools && m['me'] != true;
+    if (text.isEmpty && !can && !face && !tools) return;
     HapticFeedback.selectionClick();
     final pick = await showModalBottomSheet<String>(context: context, useRootNavigator: true, showDragHandle: true, isScrollControlled: true, builder: (c) => SafeArea(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
       if (face)
@@ -226,7 +226,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               ),
           ]),
         ),
-      if (pic.isNotEmpty) ListTile(leading: const Icon(Icons.download_outlined), title: const Text('Download picture'), onTap: () => Navigator.pop(c, 'save')),
       if (text.isNotEmpty) ListTile(leading: const Icon(Icons.copy), title: const Text('Copy'), onTap: () => Navigator.pop(c, 'copy')),
       if (can) ListTile(leading: const Icon(Icons.undo), title: const Text('Unsend for everyone'), onTap: () => Navigator.pop(c, 'unsend')),
       if (tools) ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Delete for me'), onTap: () => Navigator.pop(c, 'hide')),
@@ -235,7 +234,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       if (tools) ListTile(leading: Icon(Icons.delete_sweep_outlined, color: Theme.of(c).colorScheme.error), title: Text('Delete all', style: TextStyle(color: Theme.of(c).colorScheme.error)), onTap: () => Navigator.pop(c, 'clear')),
     ]))));
     if (pick == 'copy') { await Clipboard.setData(ClipboardData(text: text)); if (mounted) Native.say(context, 'Copied'); }
-    if (pick == 'save' && mounted) return savePhoto(context, pic);
     if (pick != null && pick.startsWith('react:')) return _react(m, pick.substring(6));
     if (!mounted) return;
     try {
@@ -266,8 +264,28 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
-  /// Held for 2 seconds: a Superlike, where this chat has it.
+  /// Held for 3 seconds: a Superlike, where this chat has it.
   VoidCallback? _star(Json m) => m['id'] == null || m['locked'] == true || !_faces.whereType<List>().any((f) => f[0] == 'super') ? null : () => m['react'] == 'super' ? starBurst(context) : _react(m, 'super');
+
+  /// The small menu of an opened picture of a chat, besides Download.
+  List<PicAct> _picActs(Json m) {
+    if (m['id'] == null || _key.isEmpty) return const [];
+    void out() { if (mounted) setState(() => _m.removeWhere((x) => x['id'] == m['id'])); }
+    return [
+      if (_tools) PicAct(Icons.delete_outline, 'Delete for me', (c) async {
+        if (!await sure(c, 'Delete this picture?', 'Delete', text: 'It is removed from your chat only. The others keep theirs.')) return false;
+        await _tool('hide', m);
+        out();
+        return true;
+      }),
+      if (m['me'] == true && (m['unsend'] as int? ?? 0) * 1000 > DateTime.now().millisecondsSinceEpoch) PicAct(Icons.undo, 'Unsend for everyone', (c) async {
+        if (!await sure(c, 'Unsend this picture?', 'Unsend', text: 'It is removed for everyone in this chat.')) return false;
+        await GkApi.post('/includes/ajax/chat/actions.php', {'do': 'gb_privacy', 'token': _key, 'action': 'unsend', 'conversation_id': '$_id', 'message_id': '${m['id']}'});
+        out();
+        return true;
+      }),
+    ];
+  }
 
   /// Shown at once; the website's answer has the full count. The same one again takes it off.
   Future<void> _react(Json m, String k) async {
@@ -550,7 +568,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             else if (sending && doc != null) card(Icons.insert_drive_file_outlined, doc.name, failed != null ? 'Tap to try again' : 'Sending…', failed != null ? () => _send(again: m) : null),
             if (sending && m['record'] != null) TextButton.icon(onPressed: failed != null ? () => _send(again: m) : null, icon: const Icon(Icons.mic), label: Text(failed != null ? 'Voice message' : 'Sending voice message…')),
             if (sending && m['picture'] != null) GestureDetector(onTap: failed != null ? () => _send(again: m) : null, child: Container(width: 160, height: 90, alignment: Alignment.center, decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(16)), child: failed == null ? const CircularProgressIndicator(strokeWidth: 2.5) : const Icon(Icons.refresh))),
-            if ('${m['image'] ?? ''}'.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: m['day'] == true ? 110 : 230, child: PhotoGrid(['${m['image']}'], less: () => _hold(m), more: _star(m) ?? () => _hold(m)))), // a My Day someone replied to: small, like a thumbnail
+            if ('${m['image'] ?? ''}'.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: m['day'] == true ? 110 : 230, child: PhotoGrid(['${m['image']}'], less: () => _hold(m), more: _star(m), acts: (_) => _picActs(m)))), // a My Day someone replied to: small, like a thumbnail
             if ('${m['video'] ?? ''}'.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 230, child: VideoThumb(const {}, onTap: () => openVideo(context, '${m['video']}')))),
             if ('${m['voice'] ?? ''}'.isNotEmpty) FilledButton.tonalIcon(onPressed: () => openVideo(context, '${m['voice']}'), icon: const Icon(Icons.play_arrow), label: const Text('Voice message')),
             if (product != null)

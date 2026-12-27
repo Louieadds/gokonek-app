@@ -161,7 +161,7 @@ Future<void> doReact(BuildContext context, Json p, String reaction, VoidCallback
   changed();
 }
 
-/// Held for 2 seconds: a Superlike with its stars. One that is already there only shows them again.
+/// Held for 3 seconds: a Superlike with its stars. One that is already there only shows them again.
 void superlike(BuildContext context, Json p, VoidCallback changed, {bool comment = false}) =>
     p['mine'] == 'super' ? starBurst(context) : doReact(context, p, 'super', changed, comment: comment);
 
@@ -450,7 +450,7 @@ class _PostCardState extends State<PostCard> {
             reactionName(mine),
             mine.isEmpty ? null : c.primary,
             () => doReact(context, p, mine.isEmpty ? 'like' : mine, _changed),
-            onLong: () => pickReaction(context, (r) { if (p['mine'] != r) doReact(context, p, r, _changed); }),
+            onLong: _faces,
             onSuper: () => superlike(context, p, _changed),
           ),
           if (p['comments_off'] != true && !widget.alone) _action(const Icon(Icons.mode_comment_outlined, size: 20), 'Comment', null, _openPost),
@@ -463,6 +463,26 @@ class _PostCardState extends State<PostCard> {
   void _changed() {
     if (mounted) setState(() {});
     widget.changed();
+  }
+
+  void _faces() { final p = widget.post; pickReaction(context, (r) { if (p['mine'] != r) doReact(context, p, r, _changed); }); }
+
+  /// Its owner can delete a picture of the post; the only picture of a post with no words takes the post along.
+  List<PicAct> _picActs(String url) {
+    final p = widget.post, photos = p['photos'] as List? ?? [], ids = p['pics'] as List? ?? [], i = photos.indexOf(url);
+    if (p['own'] != true || i < 0 || i >= ids.length) return const [];
+    return [
+      PicAct(Icons.delete_outline, 'Delete', (c) async {
+        final at = photos.indexOf(url), last = photos.length == 1 && '${p['text'] ?? ''}'.trim().isEmpty;
+        if (at < 0) return true;
+        if (!await sure(c, last ? 'Delete this post?' : 'Delete this picture?', 'Delete', text: last ? 'This is its only picture, so the post is deleted too. This cannot be undone.' : 'This cannot be undone.')) return false;
+        last ? await GkApi.postAction('delete_post', p['id'] as int) : await GkApi.deletePhoto(ids[at] as int);
+        p['photos'] = [...photos]..removeAt(at);
+        p['pics'] = [...ids]..removeAt(at);
+        if (last && mounted && widget.onHidden != null) { widget.onHidden!(); } else { _changed(); }
+        return true;
+      }),
+    ];
   }
 
   Widget _action(Widget icon, String label, Color? color, VoidCallback onTap, {VoidCallback? onLong, VoidCallback? onSuper}) => Expanded(
@@ -515,7 +535,7 @@ class _PostCardState extends State<PostCard> {
       if (p['locked'] == true) _cardBox(c, {'title': 'This post has restricted content', 'sub': 'Tap to open', 'image': ''}, () => Native.openWeb('${p['url']}')),
       if (p['poll'] is List) PollBox(p, onChanged: _changed),
       if ('${p['audio'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 10), child: FilledButton.tonalIcon(onPressed: () => openVideo(context, '${p['audio']}'), icon: const Icon(Icons.play_arrow), label: const Text('Play audio'))),
-      if (photos.isNotEmpty) PhotoGrid(photos, more: nested || p['type'] == 'ad' || (p['id'] as int? ?? 0) <= 0 ? null : () => superlike(context, p, _changed)),
+      if (photos.isNotEmpty) nested || p['type'] == 'ad' || (p['id'] as int? ?? 0) <= 0 ? PhotoGrid(photos) : PhotoGrid(photos, less: _faces, more: () => superlike(context, p, _changed), acts: _picActs),
       if (video != null)
         VideoThumb(video, onTap: () {
           widget.onOpened?.call();
@@ -691,25 +711,28 @@ class _PollBoxState extends State<PollBox> {
 
 class PhotoGrid extends StatelessWidget {
   final List<String> all;
-  /// A picture that can be given a Superlike: hold it for 2 seconds. A shorter hold is [less], or else "Download picture".
+
+  /// A picture that can be given a Superlike: hold it for 3 seconds. A shorter hold is [less], the faces to choose from.
   final VoidCallback? more, less;
-  const PhotoGrid(this.all, {super.key, this.more, this.less});
+
+  /// What else its small menu has once it is opened, for one picture.
+  final List<PicAct> Function(String url)? acts;
+  const PhotoGrid(this.all, {super.key, this.more, this.less, this.acts});
   @override
   Widget build(BuildContext context) {
-    void view(int at) => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PhotoList(all, at)));
-    Widget held(int i, Widget pic) => more == null ? HoldSave(all[i], child: pic) : HoldSuper(less: less ?? () => askSave(context, all[i]), more: more, child: pic);
+    void view(int at) => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PhotoList(all, at, more: more, acts: acts)));
     Widget tile(int i, double h) => Expanded(
           child: GestureDetector(
             onTap: () => view(i),
             child: Stack(fit: StackFit.passthrough, children: [
-              held(i, Pic(all[i], height: h, parts: 2)),
+              HoldSuper(less: less, more: more, child: Pic(all[i], height: h, parts: 2)),
               if (i == 3 && all.length > 4)
-                Positioned.fill(child: Container(color: Colors.black45, alignment: Alignment.center, child: Text('+${all.length - 4}', style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700)))),
+                Positioned.fill(child: IgnorePointer(child: Container(color: Colors.black45, alignment: Alignment.center, child: Text('+${all.length - 4}', style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700))))),
             ]),
           ),
         );
     const gap = SizedBox(width: 2, height: 2);
-    if (all.length == 1) return GestureDetector(onTap: () => view(0), child: held(0, ConstrainedBox(constraints: const BoxConstraints(maxHeight: 520), child: Pic(all[0]))));
+    if (all.length == 1) return GestureDetector(onTap: () => view(0), child: HoldSuper(less: less, more: more, child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 520), child: Pic(all[0]))));
     if (all.length == 2) return Row(children: [tile(0, 240), gap, tile(1, 240)]);
     return Column(children: [
       Row(children: [tile(0, 200), gap, tile(1, 200)]),
@@ -719,16 +742,19 @@ class PhotoGrid extends StatelessWidget {
   }
 }
 
-/// All photos of a post, scrolling down (not left and right). Tap one to zoom, hold one for 2 seconds to download it.
+/// All photos of a post, scrolling down (not left and right). Tap one to zoom. Each has a small menu: Download, and Delete for its owner.
 class PhotoList extends StatefulWidget {
   final List<String> urls;
   final int at;
-  const PhotoList(this.urls, this.at, {super.key});
+  final VoidCallback? more;
+  final List<PicAct> Function(String url)? acts;
+  const PhotoList(this.urls, this.at, {super.key, this.more, this.acts});
   @override
   State<PhotoList> createState() => _PhotoListState();
 }
 
 class _PhotoListState extends State<PhotoList> {
+  late final _all = [...widget.urls];
   late final _keys = [for (final _ in widget.urls) GlobalKey()];
 
   @override
@@ -740,26 +766,41 @@ class _PhotoListState extends State<PhotoList> {
     });
   }
 
+  void _gone(String url) {
+    if (!mounted) return;
+    final i = _all.indexOf(url);
+    if (i < 0) return;
+    if (_all.length == 1) { Navigator.of(context).pop(); return; }
+    setState(() { _all.removeAt(i); _keys.removeAt(i); });
+  }
+
+  Widget _menu(String url, [VoidCallback? then]) => PicMenu(url, acts: widget.acts?.call(url) ?? const [], onGone: () { then?.call(); _gone(url); });
+
+  void _zoom(String url) => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (c) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, actions: [_menu(url, () { if (c.mounted) Navigator.of(c).pop(); }), const SizedBox(width: 8)]),
+          body: SizedBox.expand(child: HoldSuper(more: widget.more, child: InteractiveViewer(maxScale: 5, child: CachedNetworkImage(imageUrl: url, fit: BoxFit.contain)))),
+        ),
+      ));
+
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
         appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
         body: SingleChildScrollView(
           child: Column(children: [
-            for (var i = 0; i < widget.urls.length; i++)
+            for (final (i, url) in _all.indexed)
               Padding(
                 key: _keys[i],
                 padding: const EdgeInsets.only(bottom: 10),
-                child: GestureDetector(
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => Scaffold(
-                      backgroundColor: Colors.black,
-                      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
-                      body: SizedBox.expand(child: HoldSave(widget.urls[i], child: InteractiveViewer(maxScale: 5, child: CachedNetworkImage(imageUrl: widget.urls[i], fit: BoxFit.contain)))),
-                    ),
-                  )),
-                  child: HoldSave(widget.urls[i], child: SizedBox(width: double.infinity, child: Pic(widget.urls[i], fit: BoxFit.fitWidth))),
-                ),
+                child: Stack(children: [
+                  GestureDetector(
+                    onTap: () => _zoom(url),
+                    child: HoldSuper(more: widget.more, child: SizedBox(width: double.infinity, child: Pic(url, fit: BoxFit.fitWidth))),
+                  ),
+                  Positioned(top: 8, right: 8, child: _menu(url)),
+                ]),
               ),
           ]),
         ),

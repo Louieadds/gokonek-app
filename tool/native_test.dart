@@ -39,7 +39,6 @@ import 'package:gokonek_app/native/import.dart';
 import 'package:gokonek_app/native/many.dart';
 import 'package:gokonek_app/native/share_in.dart';
 import 'package:gokonek_app/native/more.dart';
-import 'package:gokonek_app/native/save.dart';
 import 'package:gokonek_app/native/site.dart';
 import 'package:gokonek_app/native/stars.dart';
 import 'package:gokonek_app/native/keep.dart';
@@ -384,17 +383,20 @@ void main() {
     await t.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('Chat: hold a picture to download it', (t) async {
+  testWidgets('Chat: an opened picture has Download in its menu', (t) async {
     small(t);
     GkApi.sample = (a, q) async => a == 'chat' ? {...await sample(a, q), 'messages': [message(1, {'text': 'With a picture', 'image': 'https://gokonek.com/x.jpg'}), message(2)]} : sample(a, q);
     await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const ChatPage(chat: 1, to: 9, name: 'Ana')));
     await settle(t);
     await t.longPress(find.text('Message 2')); await settle(t);
-    expect(find.text('Download picture'), findsNothing);
     await t.tapAt(const Offset(20, 20)); await settle(t);
-    // a short hold opens the choices; 2 seconds is a Superlike
+    // holding gives no download any more: it is in the small menu of the opened picture
     await t.longPress(find.text('With a picture')); await settle(t);
-    await t.ensureVisible(find.text('Download picture')); await t.tap(find.text('Download picture')); await settle(t);
+    expect(find.textContaining('Download'), findsNothing);
+    await t.tapAt(const Offset(20, 20)); await settle(t);
+    await t.tap(find.byType(PhotoGrid)); await settle(t);
+    await t.tap(find.byTooltip('Picture options')); await settle(t);
+    await t.tap(find.text('Download')); await settle(t);
     expect(find.text('Saved to your gallery'), findsOneWidget);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
@@ -608,18 +610,43 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('A picture: nothing on top of it, hold it for 2 seconds to download', (t) async {
+  testWidgets('An opened picture: a small menu with Download, and Delete for its owner', (t) async {
     small(t);
-    GkApi.sample = sample;
-    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const Scaffold(body: Center(child: HoldSave('https://gokonek.com/x.jpg', child: SizedBox(width: 200, height: 200, child: ColoredBox(color: Colors.teal)))))));
-    await settle(t);
-    expect(find.textContaining('Download'), findsNothing);
-    final at = t.getCenter(find.byType(HoldSave));
-    var g = await t.startGesture(at); await t.pump(const Duration(seconds: 1)); await g.up(); await settle(t);
-    expect(find.text('Download picture'), findsNothing);
-    g = await t.startGesture(at); await t.pump(const Duration(milliseconds: 2100)); await g.up(); await settle(t);
-    await t.tap(find.text('Download picture')); await settle(t);
-    expect(find.text('Saved to your gallery'), findsOneWidget);
+    final sent = <String>[];
+    GkApi.sample = (a, q) async { if (a == 'post') sent.add('${q['do']} ${q['id']}'); return sample(a, q); };
+    final p = <String, dynamic>{'id': 72, 'type': 'photos', 'name': 'Ana', 'avatar': '', 'text': '', 'own': true, 'photos': ['https://gokonek.com/a.jpg', 'https://gokonek.com/b.jpg'], 'pics': [501, 502], 'likes': 0, 'comments': 0, 'shares': 0, 'mine': '', 'ago': 5};
+    var hidden = false;
+    Future<void> card() async { await t.pumpWidget(const SizedBox()); await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Scaffold(body: SingleChildScrollView(child: PostCard(p, changed: () {}, onHidden: () => hidden = true))))); await settle(t); }
+    await card();
+    expect(find.byTooltip('Picture options'), findsNothing); // nothing on the picture on the wall
+    await t.tapAt(t.getTopLeft(find.byType(PhotoGrid)) + const Offset(40, 40)); await settle(t);
+    await t.tap(find.byTooltip('Picture options').first); await settle(t);
+    expect(find.text('Download'), findsOneWidget);
+    await t.tap(find.text('Delete')); await settle(t);
+    expect(find.text('Delete this picture?'), findsOneWidget);
+    await t.tap(find.text('Cancel')); await settle(t);
+    expect(sent, isEmpty);
+    await t.tap(find.byTooltip('Picture options').first); await settle(t);
+    await t.tap(find.text('Delete')); await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Delete')); await settle(t);
+    expect(sent, ['delete_photo 501']);
+    expect(p['photos'], ['https://gokonek.com/b.jpg']);
+    expect(find.byTooltip('Picture options'), findsOneWidget); // the other one stays open
+    // the last one of a post with no words: the post goes too
+    await t.tap(find.byTooltip('Picture options')); await settle(t);
+    await t.tap(find.text('Delete')); await settle(t);
+    expect(find.text('Delete this post?'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'Delete')); await settle(t);
+    expect(sent.last, 'delete_post 72');
+    expect(hidden, isTrue);
+    expect(find.byTooltip('Picture options'), findsNothing);
+    // a post of somebody else: Download only
+    p..['own'] = false..['photos'] = ['https://gokonek.com/a.jpg']..['pics'] = null;
+    await card();
+    await t.tap(find.byType(PhotoGrid)); await settle(t);
+    await t.tap(find.byTooltip('Picture options')); await settle(t);
+    expect(find.text('Download'), findsOneWidget);
+    expect(find.text('Delete'), findsNothing);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
@@ -714,7 +741,7 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('Hold 2 seconds: a Superlike on a post, its picture, a comment and a message', (t) async {
+  testWidgets('Hold 3 seconds: a Superlike on a post, its picture, a comment and a message', (t) async {
     small(t);
     final sent = <String>[];
     Future<void> hold(Finder f) async {
@@ -722,6 +749,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 700));
       expect(find.text('Keep holding'), findsOneWidget);
       await t.pump(const Duration(milliseconds: 1600));
+      expect(find.text('Keep holding'), findsOneWidget); // not yet
+      await t.pump(const Duration(seconds: 1));
       expect(find.text('Keep holding'), findsNothing);
       await g.up();
       await settle(t);
@@ -748,9 +777,9 @@ void main() {
     await card();
     await hold(find.byType(PhotoGrid));
     expect(sent, ['react_post super', 'react_post super']);
-    // a short hold on the picture still offers the download
+    // a short hold on the picture: the faces, like on the React button
     await t.longPress(find.byType(PhotoGrid)); await settle(t);
-    expect(find.text('Download picture'), findsOneWidget);
+    expect(find.byTooltip('Superlike'), findsOneWidget);
     await t.tapAt(const Offset(20, 20)); await settle(t);
     await t.pumpWidget(const SizedBox());
     sent.clear();

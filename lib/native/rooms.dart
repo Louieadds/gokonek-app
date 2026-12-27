@@ -11,6 +11,7 @@ import 'form.dart';
 import 'look.dart';
 import 'people.dart';
 import 'profile.dart';
+import 'save.dart';
 import 'talk.dart';
 import 'video.dart';
 import 'widgets.dart';
@@ -336,7 +337,7 @@ class _RoomPageState extends State<RoomPage> with WidgetsBindingObserver {
     if (mounted) setState(() => _up = null);
   }
 
-  /// Held for 2 seconds: a Superlike, where this group has it.
+  /// Held for 3 seconds: a Superlike, where this group has it.
   VoidCallback? _star(Json m) {
     if (!{for (final r in _Set.now['reactions'] as List? ?? reactions.keys) '$r'}.contains('super')) return null;
     return () async {
@@ -346,6 +347,16 @@ class _RoomPageState extends State<RoomPage> with WidgetsBindingObserver {
       try { _swap((await GkApi.room('react_message', {'message_id': '${m['message_id']}', 'reaction': 'super'}))['message_row']); } catch (e) { if (mounted) Native.say(context, e); }
     };
   }
+
+  /// The small menu of an opened picture, besides Download.
+  List<PicAct> _picActs(Json m) => [
+        if (m['user_id'] == _Set.uid || const ['owner', 'admin', 'moderator'].contains(_chat['my_role'])) PicAct(Icons.delete_outline, 'Delete for everyone', (c) async {
+          if (!await sure(c, 'Delete this picture?', 'Delete')) return false;
+          await GkApi.room('delete_message', {'message_id': '${m['message_id']}'});
+          if (mounted) setState(() => _m.removeWhere((x) => x['message_id'] == m['message_id']));
+          return true;
+        }),
+      ];
 
   Future<void> _hold(Json m) async {
     HapticFeedback.selectionClick();
@@ -435,7 +446,7 @@ class _RoomPageState extends State<RoomPage> with WidgetsBindingObserver {
           if (!me && first) Padding(padding: const EdgeInsets.only(left: 4, bottom: 2), child: Text('${u['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.primary))),
           if (m['is_forward'] == true) Text('Forwarded', style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.onSurfaceVariant)),
           if (r.isNotEmpty) Container(margin: const EdgeInsets.only(bottom: 2), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(border: Border(left: BorderSide(color: c.primary, width: 3)), color: c.surfaceContainerHighest.withValues(alpha: .6)), child: Text('${r['name'] ?? _map(r['user'])['name'] ?? ''}: ${_said(r)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))),
-          if (type == 'photo') ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 240, child: PhotoGrid([src], less: () => _hold(m), more: _star(m) ?? () => _hold(m))))
+          if (type == 'photo') ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 240, child: PhotoGrid([src], less: () => _hold(m), more: _star(m), acts: (_) => _picActs(m))))
           else if (type == 'video') ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(width: 240, child: VideoThumb(const {}, onTap: () => openVideo(context, src))))
           else if (type == 'voice' || type == 'audio') FilledButton.tonalIcon(onPressed: () => openVideo(context, src), icon: const Icon(Icons.play_arrow), label: Text(type == 'voice' ? 'Voice message' : 'Audio'))
           else if (type.isNotEmpty) FilledButton.tonalIcon(onPressed: () => Native.open(type == 'location' && !src.startsWith('http') ? 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(src)}' : src), icon: Icon(type == 'location' ? Icons.place_outlined : Icons.insert_drive_file_outlined), label: Text(type == 'location' ? 'Location' : 'File')),

@@ -195,6 +195,7 @@ class GkApi {
 
   static Future<void> react(int id, String reaction, bool on, {bool comment = false}) =>
       post('/includes/ajax/posts/reaction.php', {'do': '${on ? 'react' : 'unreact'}_${comment ? 'comment' : 'post'}', 'id': '$id', 'reaction': reaction});
+  static Future<void> deletePhoto(int id) => post('/includes/ajax/albums/action.php', {'do': 'delete_photo', 'id': '$id'});
   static Future<void> postAction(String action, int id) => post('/includes/ajax/posts/reaction.php', {'do': action, 'id': '$id'});
   static Future<void> comment(String handle, int id, String text, {String? photo, String? voice}) =>
       post('/includes/ajax/posts/comment.php', {'handle': handle, 'id': '$id', 'message': text, 'photo': jsonEncode(photo), 'voice_note': jsonEncode(voice)});

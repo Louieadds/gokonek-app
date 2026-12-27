@@ -7,6 +7,7 @@ import 'chat.dart';
 import 'compose.dart';
 import 'day.dart';
 import 'look.dart';
+import 'save.dart';
 import 'more.dart';
 import 'post.dart';
 import 'see.dart';
@@ -105,7 +106,7 @@ class _ProfilePageState extends State<ProfilePage> {
             ]),
             body: switch (_tab) {
               1 => PagedList(_photos, key: const ValueKey('photos'), header: head, columns: 2, empty: 'No photos yet', item: (_, x, i) => GestureDetector(
-                    onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => PhotoList([for (final p in _photos.items) '${p['src']}'], i))),
+                    onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => PhotoList([for (final p in _photos.items) '${p['src']}'], i, acts: ownPics(_photos)))),
                     child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Pic('${x['src']}', height: 262, parts: 2)),
                   )),
               2 => PagedList(_reels, key: const ValueKey('reels'), header: head, columns: 2, empty: 'No reels yet', item: (_, p, __) => GestureDetector(

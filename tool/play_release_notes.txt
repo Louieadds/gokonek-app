@@ -1,4 +1,4 @@
 New: Seller Dashboard and Badges pages. Block someone by name. Choose who sees each part of your profile: Public, Friends or Only me.
-Upload videos from Watch. Open a picture and hold it 2 seconds to download it. Listings link to the seller's store and profile.
-Hold 2 seconds to give a Superlike with stars, and a New Year fireworks reaction. Chat: react, unsend, report, share location. My Day: 1 hour to 7 days.
+Upload videos from Watch. Open a picture to download or delete it. Listings link to the seller's store and profile.
+Hold 3 seconds to give a Superlike with stars, and a New Year fireworks reaction. Chat: react, unsend, report, share location. My Day: 1 hour to 7 days.
 Share a screenshot to GoKonek to sell or post it.

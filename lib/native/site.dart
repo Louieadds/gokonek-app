@@ -10,7 +10,6 @@ import 'form.dart';
 import 'join.dart';
 import 'keep.dart';
 import 'look.dart';
-import 'save.dart';
 import 'share_out.dart';
 import 'video.dart';
 import 'widgets.dart';
@@ -401,7 +400,7 @@ class _PhotosState extends State<_Photos> {
               controller: _pages,
               itemCount: widget.all.length,
               onPageChanged: (i) => setState(() => _at = i),
-              itemBuilder: (_, i) => GestureDetector(onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PhotoList(widget.all, i))), child: HoldSave(widget.all[i], child: Pic(widget.all[i], height: 260))),
+              itemBuilder: (_, i) => GestureDetector(onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PhotoList(widget.all, i))), child: Pic(widget.all[i], height: 260)),
             ),
             if (widget.all.length > 1) Positioned(right: 10, bottom: 10, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)), child: Text('${_at + 1} / ${widget.all.length}', style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)))),
           ]),

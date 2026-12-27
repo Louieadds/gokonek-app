@@ -187,7 +187,7 @@ class _PostPageState extends State<PostPage> {
                   if ('${x['text']}'.isNotEmpty) Text('${x['text']}', style: const TextStyle(fontSize: 15, height: 1.3)),
                 ]),
               )),
-              if ('${x['image'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 200, child: PhotoGrid(['${x['image']}'], more: star)))),
+              if ('${x['image'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 200, child: PhotoGrid(['${x['image']}'], less: faces, more: star)))),
               if ('${x['voice'] ?? ''}'.isNotEmpty) TextButton.icon(onPressed: () => openVideo(context, '${x['voice']}'), icon: const Icon(Icons.play_circle_outline), label: const Text('Voice comment')),
               Row(children: [Expanded(child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Text(ago(x['ago']), style: TextStyle(fontSize: 12, color: c.onSurfaceVariant)),
