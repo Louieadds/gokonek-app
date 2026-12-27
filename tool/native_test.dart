@@ -499,7 +499,7 @@ void main() {
     // the menu of a comment on a post of the page
     await open(const PostPage(id: 11));
     await t.scrollUntilVisible(find.text('Comment 3'), 200, scrollable: find.byType(Scrollable).first); await settle(t);
-    await t.drag(find.byType(ListView).first, const Offset(0, -300)); await settle(t);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -300)); await settle(t);
     await t.tap(find.byTooltip('More').last); await settle(t);
     await t.tap(find.text('Hide comment')); await settle(t);
     expect([shop.sent.last['comment'], shop.sent.last['hide']], ['3', '1']);
