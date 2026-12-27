@@ -299,7 +299,7 @@ class _PeoplePageState extends State<PeoplePage> {
     return Container(
       decoration: Look.card(context),
       margin: const EdgeInsets.fromLTRB(10, 6, 10, 2),
-      child: Theme(
+      child: Material(type: MaterialType.transparency, child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           leading: CircleAvatar(backgroundColor: c.primary.withValues(alpha: .12), child: Icon(Icons.send_outlined, color: c.primary, size: 20)),
@@ -326,7 +326,7 @@ class _PeoplePageState extends State<PeoplePage> {
             if (Native.pickContact != null) SizedBox(width: double.infinity, child: TextButton.icon(onPressed: () => _text(link), icon: const Icon(Icons.contacts_outlined, size: 19), label: const Text('Text a friend from my contacts'))),
           ],
         ),
-      ),
+      )),
     );
   }
 
