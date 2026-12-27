@@ -35,7 +35,7 @@ jobs:
       - id: c
         run: |
           last=$(git tag -l 'playstore-*' | sort -t- -k2 -n | tail -1)
-          if [ "${{ github.event_name }}" = workflow_dispatch ] || [ -z "$last" ] || ! git diff --quiet "$last" HEAD -- lib assets pubspec.yaml tool/patch_android.py tool/make_icons.py; then go=true; else go=false; fi
+          if [ "${{ github.event_name }}" = workflow_dispatch ] || [ -z "$last" ] || ! git diff --quiet "$last" HEAD -- lib assets pubspec.yaml tool/patch_android.py tool/make_icons.py tool/MainActivity.kt.txt; then go=true; else go=false; fi
           echo "last Play build: $last, send a new one: $go"; echo "go=$go" >> "$GITHUB_OUTPUT"
 
   aab:

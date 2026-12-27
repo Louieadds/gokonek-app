@@ -10,3 +10,12 @@ Flutter app for the whole of **gokonek.com**: feed, profiles, messages, notifica
 
 The test app uses the id `com.gokonek.beta`, so it installs next to the Play Store app.
 Never commit a keystore or passwords to this repository.
+
+## Releasing: it goes by itself
+Push finished work to `native-feed`. When its tests pass, `.github/workflows/auto-release.yml` puts it on `main`, builds it and sends it to
+Google Play production. Nobody has to press or say anything.
+
+- Merge `main` and `native-feed` first, so nothing of others is lost. Never force-push.
+- Not finished? Use another branch, or put `[hold]` in the commit message. The next commit without `[hold]` releases everything.
+- One push for a finished piece of work, not one for every small step: each release goes through Google's review again.
+- Update `tool/play_release_notes.txt` (at most 500 characters).

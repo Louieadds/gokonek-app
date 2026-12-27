@@ -6,7 +6,7 @@ name: Build iPhone app
 on:
   push:
     branches: [main, ios-app]
-    paths-ignore: ['.github/workflows/build.yml', '.github/workflows/playstore.yml', '.github/workflows/upload-key.yml', 'tool/patch_android.py', 'README.md']
+    paths-ignore: ['.github/workflows/auto-release.yml', '.github/workflows/build.yml', '.github/workflows/playstore.yml', '.github/workflows/upload-key.yml', 'tool/patch_android.py', 'README.md']
   workflow_dispatch:
 
 permissions:

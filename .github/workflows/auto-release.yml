@@ -1,0 +1,72 @@
+name: Release when the tests pass
+# The owner asked for this on Dec 27, 2026: finished work on native-feed goes to Google Play by itself.
+# When "Native feed test APK" passes for the newest commit of native-feed (and "Mobile view" did not fail), that commit goes to main,
+# is built, opened on the virtual phones, and sent to Google Play production. No clock: it only starts after a push.
+# Not ready yet? Work on another branch, or put [hold] in the commit message. The next commit without it releases everything.
+on:
+  workflow_run:
+    workflows: ['Native feed test APK']
+    types: [completed]
+    branches: [native-feed]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency:
+      group: auto-release
+      cancel-in-progress: true # newer work passed: that one is released, with this work in it
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - id: ready
+        name: Is it ready?
+        run: |
+          skip() { echo "::notice::Not released: $1"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          git fetch -q origin main native-feed --tags
+          [ "$(git rev-parse origin/native-feed)" = "$SHA" ] || skip "there is newer work on native-feed, its own tests decide"
+          git log -1 --format=%B "$SHA" | grep -qiF '[hold]' && skip "the commit says [hold]"
+          git merge-base --is-ancestor "$SHA" origin/main && skip "it is already in main"
+          last=$(git tag -l 'playstore-*' | sort -t- -k2 -n | tail -1)
+          [ -z "$last" ] || ! git diff --quiet "$last" "$SHA" -- lib assets pubspec.yaml tool/patch_android.py tool/make_icons.py tool/MainActivity.kt.txt || skip "nothing in the app itself changed"
+          n=$(python3 -c "print(len(open('tool/play_release_notes.txt', encoding='utf-8').read().strip()))")
+          [ "$n" -le 500 ] || { echo "::error::tool/play_release_notes.txt has $n characters, Google Play takes 500"; exit 1; }
+          git merge-base --is-ancestor origin/main "$SHA" || { echo "::error::main has work that is not in native-feed: merge main into native-feed and push"; exit 1; }
+          for i in $(seq 1 40); do
+            v=$(gh api "repos/$R/actions/workflows/preview.yml/runs?head_sha=$SHA&per_page=1" --jq '.workflow_runs[0]|.status+" "+(.conclusion//"")')
+            case "$v" in "completed success") break;; completed*) echo "::error::Mobile view did not pass"; exit 1;; esac
+            sleep 15
+          done
+          [ "$v" = "completed success" ] || { echo "::error::Mobile view did not finish"; exit 1; }
+          echo "go=true" >> "$GITHUB_OUTPUT"
+      - if: steps.ready.outputs.go == 'true'
+        name: Put it on main and build it
+        run: |
+          git push origin "$SHA:refs/heads/main"
+          from=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh workflow run build.yml --ref main -R "$R"
+          gh workflow run ios.yml --ref main -R "$R" || true
+          id=''
+          for i in $(seq 1 24); do
+            sleep 10
+            id=$(gh api "repos/$R/actions/workflows/build.yml/runs?event=workflow_dispatch&head_sha=$SHA&created=%3E%3D$from&per_page=1" --jq '.workflow_runs[0].id // empty')
+            [ -z "$id" ] || break
+          done
+          [ -n "$id" ] || { echo "::error::The build did not start"; exit 1; }
+          gh run watch "$id" -R "$R" --interval 30 --exit-status > /dev/null || { echo "::error::Build test APK did not pass: nothing was sent to Google Play"; exit 1; }
+      - if: steps.ready.outputs.go == 'true'
+        name: Send it to Google Play
+        run: |
+          [ "$(gh api "repos/$R/git/ref/heads/main" --jq .object.sha)" = "$SHA" ] || { echo "::notice::main is newer now, that push sends itself"; exit 0; }
+          gh workflow run playstore.yml --ref main -R "$R"
