@@ -9,6 +9,7 @@ import 'ads.dart';
 import 'ai.dart';
 import 'api.dart';
 import 'browse.dart';
+import 'business.dart';
 import 'chat.dart';
 import 'compose.dart';
 import 'courses.dart';
@@ -240,7 +241,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
           case 'live-map': w = const LiveMapPage();
           case 'chat': w = const RoomsPage();
         }
-        for (final m in modules) { if (w == null && Uri.parse(m.url).pathSegments.first == a) w = a == 'goproperty' ? const PropertyPage(home: true) : ModulePage(a, m); }
+        for (final m in modules) { if (w == null && Uri.parse(m.url).pathSegments.first == a) w = a == 'goproperty' ? const PropertyPage(home: true) : a == 'gobusiness' ? const BusinessPage() : ModulePage(a, m); }
       } else if (id != null && s.length == 2) {
         if (a == 'posts' || a == 'reels') w = PostPage(id: id, link: true);
         if (a == 'messages') w = ChatPage(chat: id);
@@ -284,6 +285,10 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
       if (s[1] == 'ticket' && RegExp(r'^[rt]\d+$').hasMatch(s[2])) w = PassPage(s[2]);
       if (s[1] == 'order' || s[1] == 'checkout') w = OrderPage(s[2]);
       if (s[1] == 'checkin' && int.tryParse(s[2]) != null) w = CheckInPage(int.parse(s[2]), code: q['code'] ?? '');
+    }
+    if (a == 'gobusiness' && one && q.isNotEmpty) {
+      final f = BizFilter.of(u);
+      if (f != null) w = BusinessPage(filter: f);
     }
     if (a == 'goproperty' && s.length > 1) {
       if (s.length == 2 && s[1] == 'search' && !u.queryParametersAll.keys.any((k) => k.startsWith('user'))) {

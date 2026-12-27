@@ -246,6 +246,9 @@ class Blocks {
         return _gap(Wrap(spacing: 6, runSpacing: 6, children: [for (final t in v as List) Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: c.primary.withValues(alpha: .1), borderRadius: BorderRadius.circular(20)), child: Text('$t', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.onSurface)))]));
       case 'photos':
         return _gap(_Photos([for (final x in v as List) '$x']));
+      case 'cover': // a slim picture on top of a profile
+        final h = (b['h'] as num? ?? 90).toDouble().clamp(60, 260).toDouble();
+        return '$v'.startsWith('http') ? _gap(GestureDetector(onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PhotoList(['$v'], 0))), child: ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox(height: h, width: double.infinity, child: Pic('$v', height: h))))) : null;
       case 'video':
         return _gap(ClipRRect(borderRadius: BorderRadius.circular(14), child: VideoThumb({'thumb': b['thumb']}, onTap: () => openVideo(context, '$v'))));
       case 'kv':
