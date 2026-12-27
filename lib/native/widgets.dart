@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../config.dart';
+import 'ahead.dart';
 import 'api.dart';
 import 'compose.dart';
 import 'courses.dart';
@@ -223,14 +224,14 @@ class _PagedListState extends State<PagedList> {
               return CustomScrollView(controller: _c, physics: const AlwaysScrollableScrollPhysics(), slivers: [
                 if (widget.header != null) SliverToBoxAdapter(child: widget.header),
                 if (n == 1)
-                  SliverList.builder(itemCount: l.length, itemBuilder: (c, i) => widget.item(c, l[i], i))
+                  SliverList.builder(itemCount: l.length, itemBuilder: (c, i) { Ahead.after(l, i); return widget.item(c, l[i], i); })
                 else
                   SliverPadding(
                     padding: const EdgeInsets.all(8),
                     sliver: SliverGrid.builder(
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: n, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: 262),
                       itemCount: l.length,
-                      itemBuilder: (c, i) => widget.item(c, l[i], i),
+                      itemBuilder: (c, i) { Ahead.after(l, i, next: 8); return widget.item(c, l[i], i); },
                     ),
                   ),
                 SliverToBoxAdapter(child: _end(context, d)),

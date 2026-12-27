@@ -9,6 +9,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:gal/gal.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -25,6 +26,7 @@ import 'incoming_call.dart';
 import 'native_call.dart';
 import 'rtc_agora.dart';
 import 'scanner.dart';
+import 'native/ahead.dart';
 import 'native/api.dart';
 import 'native/compose.dart';
 import 'native/day.dart';
@@ -38,6 +40,7 @@ import 'native/rtc.dart';
 import 'native/share_in.dart';
 import 'native/sign.dart';
 import 'native/talk.dart';
+import 'native/video.dart';
 import 'store_rules.dart';
 import 'updater.dart';
 import 'web_tweaks.dart';
@@ -161,6 +164,8 @@ class _ShellState extends State<Shell> {
     Native.outside = (u) { final p = Uri.tryParse(u); if (p != null && p.scheme == 'https') _external(p); };
     // PayPal has to come back to the same sign-in, or the wallet is not credited: it stays inside the app
     Native.pay = (u) { final p = Uri.tryParse(u); if (p == null) return; if (_inside(p) || _payHost(p)) { _open(u, web: true); } else { _external(p); } };
+    Ahead.fetch = (u) async { await DefaultCacheManager().getSingleFile(u); }; // the same store the pictures are shown from
+    Ready.on = true;
     Rtc.make = AgoraRtc.new;
     Rtc.allow = AgoraRtc.ask;
     Rtc.hold = _callSvc;

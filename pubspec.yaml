@@ -18,6 +18,7 @@ dependencies:
   in_app_update: ^4.2.3  # Google Play's own update screen (Play Store build)
   http: '>=1.2.0 <2.0.0'
   cached_network_image: ^3.4.1  # native feed: pictures kept on the phone
+  flutter_cache_manager: ^3.4.1 # pictures of the next posts, loaded before they are needed
   shared_preferences: ^2.3.0    # native feed: last feed, shown at once on opening
   video_player: ^2.9.0          # Reels, My Day and videos
   image_picker: ^1.1.2          # photo in chat

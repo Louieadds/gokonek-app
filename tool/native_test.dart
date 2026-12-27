@@ -19,6 +19,7 @@ import 'package:gokonek_app/native/live.dart';
 import 'package:gokonek_app/native/rtc.dart';
 import 'package:gokonek_app/native/talk.dart';
 import 'package:gokonek_app/native/tickets.dart';
+import 'package:gokonek_app/native/ahead.dart';
 import 'package:gokonek_app/native/api.dart';
 import 'package:gokonek_app/native/ai.dart';
 import 'package:gokonek_app/native/browse.dart';
@@ -539,6 +540,20 @@ void main() {
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 6));
+  });
+
+  test('Pictures of the next posts are loaded before they are needed, two at a time', () async {
+    final got = <String>[];
+    var now = 0, most = 0;
+    Ahead.fetch = (u) async { now++; if (now > most) most = now; await Future<void>.delayed(const Duration(milliseconds: 1)); got.add(u); now--; };
+    final l = [for (var i = 0; i < 9; i++) <String, dynamic>{'id': i, 'avatar': 'https://x.co/a.jpg', 'photos': ['https://x.co/$i.jpg'], if (i == 2) 'video': {'thumb': 'https://x.co/v.jpg', 'src': 'https://x.co/v.m3u8'}}];
+    Ahead.after(l, 0);
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(got.toSet(), {'https://x.co/a.jpg', 'https://x.co/v.jpg', for (var i = 1; i < 6; i++) 'https://x.co/$i.jpg'});
+    expect(got.length, got.toSet().length);
+    expect(most, 2);
+    Ahead.after(l, 8);
+    Ahead.fetch = null;
   });
 
   testWidgets('Own video: title and category', (t) async {

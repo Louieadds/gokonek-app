@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import 'ahead.dart';
 import 'api.dart';
 import 'post.dart';
 import 'video.dart';
@@ -65,6 +66,7 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
       v.setLooping(true);
       v.initialize().then((_) { if (mounted && _v[x] == v) { _play(); setState(() {}); } }).catchError((_) { _bad.add(x); if (mounted) setState(() {}); });
     }
+    Ahead.after(_l, _at - 1);
     _play();
     setState(() {});
   }
