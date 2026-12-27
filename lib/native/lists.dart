@@ -224,7 +224,7 @@ class _MarketPageState extends State<MarketPage> {
           header: ListenableBuilder(
             listenable: _data,
             builder: (_, __) => Column(children: [
-              Hero2(title: 'Marketplace', text: 'Discover new products', color: const Color(0xFF0369A1), hint: 'Search for products', search: _q, go: _again),
+              Hero2(id: 'market', title: 'Marketplace', text: 'Discover new products', color: const Color(0xFF0369A1), hint: 'Search for products', search: _q, go: _again),
               Pills([
                 (_filters + (_sort.isEmpty ? 0 : 1) > 0 ? 'Filters (${_filters + (_sort.isEmpty ? 0 : 1)})' : 'Filters', _filters > 0 || _sort.isNotEmpty, _filter),
                 for (final x in [const {'id': 0, 'name': 'All'}, ..._cats]) ('${x['name']}', _cat == x['id'], () { _cat = x['id'] as int; _again(); }),
@@ -284,7 +284,7 @@ class _ModulePageState extends State<ModulePage> {
         ),
         floatingActionButton: _about[widget.id] == null ? null : FloatingActionButton.extended(backgroundColor: widget.module.color, onPressed: () => Native.open('$_base${_about[widget.id]!.$4}'), icon: const Icon(Icons.add), label: Text(_about[widget.id]!.$3)),
         body: PagedList(_data, key: ObjectKey(_data), columns: 2, empty: 'No listings yet', header: Column(children: [
-          Hero2(title: _about[widget.id]?.$1 ?? widget.module.label, text: _about[widget.id]?.$2 ?? '', color: widget.module.color, hint: 'Search ${widget.module.label}', search: _q, go: _again),
+          Hero2(id: widget.id, title: _about[widget.id]?.$1 ?? widget.module.label, text: _about[widget.id]?.$2 ?? '', color: widget.module.color, hint: 'Search ${widget.module.label}', search: _q, go: _again),
           Pills([for (final (l, p) in _about[widget.id]?.$5 ?? const <(String, String)>[]) (l, false, () => Native.open('$_base$p'))]),
         ]), item: (_, x, __) => ListingTile(x, color: widget.module.color, onTap: () => Native.open('${x['url']}'))),
       );

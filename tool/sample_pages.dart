@@ -50,6 +50,7 @@ class PagesSample {
   static const _kinds = [['medical', 'Medical'], ['calamity', 'Calamity'], ['education', 'Education']];
 
   Json? answer(String a, Map<String, String> q) {
+    if (a == 'heads') return {'ok': true, 'heads': {for (final k in const ['pages', 'watch', 'blogs', 'games', 'people', 'groups', 'market']) k: {'art': pic('laptop')}, 'goauto': {'photo': pic('car1')}, 'goproperty': {'photo': pic('home1'), 'title': 'Find your next property in the Philippines'}, 'goservices': {'shelf': [for (final (n, i) in const [('Aircon', 'aircon'), ('Cleaning', 'cleaning'), ('Laptop repair', 'laptopfix'), ('Pet care', 'pet')]) {'name': say(n), 'image': pic(i), 'url': '$_site/goservices/category/sample'}]}}};
     if (a == 'pages' && q['cards'] == '1') {
       final near = q['tab'] == 'near', l = q['view'] == 'manage' ? [_pages[0]] : q['view'] == 'liked' ? (q['tab'] == 'invites' ? [_pages[2]] : [_pages[0]]) : _pages;
       return {'ok': true, 'uid': 1, 'more': false, 'counts': {'invites': 1, 'mine': 1}, 'cats': [{'id': 1, 'name': say('Food'), 'icon': 'utensils', 'count': 1}, {'id': 2, 'name': 'Automotive', 'icon': 'car', 'count': 1}], 'ideas': [{'id': 3, 'name': say('Local Business'), 'icon': 'store', 'text': 'Repair shop, salon, printing'}],

@@ -377,6 +377,24 @@ void main() {
     await t.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('Headers: the pictures and words of the website', (t) async {
+    small(t);
+    shop = PagesSample((_) => 'https://gokonek.com/x.jpg', (s) => s);
+    await Heads.load();
+    final auto = modules.firstWhere((m) => m.url.contains('goauto')), services = modules.firstWhere((m) => m.url.contains('goservices'));
+    for (final (w, photo, art) in [(ModulePage('goauto', auto) as Widget, true, false), (const PropertyPage(home: true), true, false), (const MarketPage(), false, true), (const PeoplePage(), false, true), (const SpacesPage(), false, true), (const PagesPage(), false, true), (const BrowsePage('watch'), false, true), (const BrowsePage('blogs'), false, true), (const GamesPage(), false, true)]) {
+      await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: w)); await settle(t);
+      expect(find.byKey(const ValueKey('head photo')), photo ? findsOneWidget : findsNothing, reason: '$w');
+      expect(find.byKey(const ValueKey('head art')), art ? findsOneWidget : findsNothing, reason: '$w');
+      expect(t.takeException(), isNull, reason: '$w');
+    }
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: ModulePage('goservices', services))); await settle(t);
+    expect(find.text('Laptop repair'), findsWidgets);
+    Heads.now.value = {};
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('Pages: find, near me, get a quote and message', (t) async {
     small(t);
     shop = PagesSample((_) => '', (s) => s);
@@ -393,7 +411,8 @@ void main() {
     expect(asked.last['tab'], 'near');
     expect(asked.last['lat'], '14.1');
     expect(find.text('Near you'), findsOneWidget);
-    await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(false), home: const SpacePage('page', 'sample12')));
+    await t.pumpWidget(const SizedBox()); // or the key keeps the page before
+    await t.pumpWidget(MaterialApp(navigatorKey: Native.nav, theme: gkTheme(false), home: const SpacePage('page', 'sample12')));
     await settle(t);
     await t.scrollUntilVisible(find.text('Get a quote'), 200, scrollable: find.byType(Scrollable).first);
     await settle(t);
@@ -416,12 +435,12 @@ void main() {
   testWidgets('Pages: requests, details and team of my page', (t) async {
     small(t);
     shop = PagesSample((_) => '', (s) => s);
-    Future<void> open(Widget w) async { await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(false), home: w)); await settle(t); }
+    Future<void> open(Widget w) async { await t.pumpWidget(const SizedBox()); await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(false), home: w)); await settle(t); }
     await open(const PageRequestsPage('sample11'));
     await t.tap(find.byTooltip('Change status')); await settle(t);
     await t.tap(find.text('Done').last); await settle(t);
     expect(shop.sent.last['state'], 'done');
-    expect(find.text('Done (1)'), findsOneWidget);
+    expect(find.text('New (0)'), findsOneWidget);
     await open(const PageDetailsPage('sample11'));
     await t.tap(find.text('Save Changes')); await settle(t);
     final d = shop.sent.last; // everything goes along, because the website clears what is missing
@@ -451,6 +470,7 @@ void main() {
     expect(find.text('Post as Kape at Tinapay'), findsOneWidget);
     await t.tap(find.text('Post').last); await settle(t);
     expect([posts.last['handle'], posts.last['id'], posts.last['privacy']], ['page', '11', 'public']);
+    await t.pump(const Duration(seconds: 4)); await settle(t); // the word "Posted" stands over the bar for a moment
     await t.tap(find.text('Switch back')); await settle(t);
     expect(find.textContaining('You are using GoKonek as'), findsNothing);
     Native.push(const ComposePage(text: 'Ako ulit')); await settle(t);
@@ -483,7 +503,8 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Donate').last); await settle(t);
     expect([shop.sent.single['post_id'], shop.sent.single['amount']], ['951', '200.00']);
     // paused: nobody can donate
-    await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(false), home: const PostPage(id: 952)));
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(MaterialApp(navigatorKey: Native.nav, theme: gkTheme(false), home: const PostPage(id: 952)));
     await settle(t);
     expect(find.text('Donate'), findsNothing);
     expect(find.textContaining('Donations are paused'), findsOneWidget);
@@ -495,7 +516,7 @@ void main() {
   testWidgets('Funding: a request is checked first, then sent with its files', (t) async {
     small(t);
     shop = PagesSample((_) => '', (s) => s);
-    Future<void> open(Widget w) async { await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(false), home: w)); await settle(t); }
+    Future<void> open(Widget w) async { await t.pumpWidget(const SizedBox()); await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(false), home: w)); await settle(t); }
     await open(const FundingFormPage());
     await t.tap(find.text('Send for checking')); await settle(t);
     expect(shop.sent, isEmpty);

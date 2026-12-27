@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
+import 'api.dart';
 
 /// The look of gokonek.com: blue, white cards on light blue, Poppins.
 class Look {
@@ -68,31 +69,67 @@ class Logo extends StatelessWidget {
   }
 }
 
-/// The coloured top of a module or a big page, with its search box.
+/// The header pictures and words of the website (gkapp/heads.php). They follow the website, so a new cover needs no app update.
+class Heads {
+  static final now = ValueNotifier<Json>({});
+  static Future<void> load() async {
+    if (now.value.isEmpty) { final j = await Saved.read('heads'); if (j != null) now.value = j; }
+    try {
+      final h = (await GkApi.get('heads'))['heads'];
+      if (h is Map) { now.value = Map<String, dynamic>.from(h); Saved.write('heads', now.value); }
+    } catch (_) {/* the headers of the last time stay */}
+  }
+}
+
+/// The top of a module or a big page, with its search box. [id] finds the picture and words the website has for it.
 class Hero2 extends StatelessWidget {
-  final String title, text, hint;
+  final String id, title, text, hint;
   final Color color;
   final TextEditingController? search;
   final VoidCallback? go;
   final List<Widget> below;
-  const Hero2({super.key, required this.title, required this.text, required this.color, this.hint = 'Search', this.search, this.go, this.below = const []});
+  const Hero2({super.key, this.id = '', required this.title, required this.text, required this.color, this.hint = 'Search', this.search, this.go, this.below = const []});
+
   @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.fromLTRB(10, 10, 10, 6),
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-        width: double.infinity,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(color, Colors.black, .38)!, color])),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(color: Colors.white, fontSize: 22, height: 1.2, fontWeight: FontWeight.w800)),
+  Widget build(BuildContext context) => ValueListenableBuilder<Json>(valueListenable: Heads.now, builder: (context, all, _) {
+        final h = all[id] is Map ? all[id] as Map : const {};
+        String of(String k, [String or = '']) => '${h[k] ?? ''}'.isEmpty ? or : '${h[k]}';
+        final photo = of('photo'), art = of('art'), shelf = [for (final x in (h['shelf'] as List? ?? const [])) if (x is Map) x], dark = Color.lerp(color, Colors.black, .62)!;
+        Widget pic(String u, BoxFit fit, {Key? key, double? height}) => CachedNetworkImage(key: key, imageUrl: u, width: double.infinity, height: height, fit: fit, memCacheWidth: fit == BoxFit.cover ? 1080 : 420, fadeInDuration: const Duration(milliseconds: 150), placeholder: (_, __) => SizedBox(height: height), errorWidget: (_, __, ___) => SizedBox(height: height));
+        final words = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(of('title', title), style: const TextStyle(color: Colors.white, fontSize: 22, height: 1.2, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
-          Text(text, style: const TextStyle(color: Colors.white, fontSize: 13.5, height: 1.4)),
-          if (search != null) ...[
-            const SizedBox(height: 14),
-            SearchBox(search: search!, go: go, color: color, hint: hint),
-          ],
-          ...below,
-        ]),
-      );
+          Text(of('text', text), style: const TextStyle(color: Colors.white, fontSize: 13.5, height: 1.4)),
+        ]);
+        return Container(
+          margin: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+          width: double.infinity,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(color, Colors.black, .38)!, color])),
+          child: Stack(children: [
+            if (photo.startsWith('http')) ...[
+              Positioned.fill(child: pic(photo, BoxFit.cover, key: const ValueKey('head photo'))),
+              // dark enough that white words stay readable on any picture
+              Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [dark.withValues(alpha: .88), dark.withValues(alpha: .55)])))),
+            ],
+            Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (art.startsWith('http')) Row(children: [Expanded(flex: 6, child: words), const SizedBox(width: 8), Expanded(flex: 4, child: pic(art, BoxFit.contain, key: const ValueKey('head art'), height: 108))]) else words,
+              if (search != null) ...[
+                const SizedBox(height: 14),
+                SearchBox(search: search!, go: go, color: color, hint: hint),
+              ],
+              ...below,
+              if (shelf.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 14), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+                for (final x in shelf) InkWell(onTap: () => Native.open('${x['url']}'), child: SizedBox(width: 82, child: Column(children: [
+                  SizedBox(width: 62, height: 62, child: '${x['image']}'.startsWith('http') ? pic('${x['image']}', BoxFit.contain, height: 62) : null),
+                  const SizedBox(height: 4),
+                  Text('${x['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                ]))),
+              ]))),
+            ])),
+          ]),
+        );
+      });
 }
 
 /// The white search box with its arrow. [inside]: small icons at the end of the white box; the x of a typed word is left of them.

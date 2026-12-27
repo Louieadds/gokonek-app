@@ -335,7 +335,7 @@ class _PeoplePageState extends State<PeoplePage> {
             builder: (context, _) => Column(children: [
               TopTabs([('Discover', 0), ('Friend Requests', _info['requests'] as int? ?? 0), ('Sent', _info['sent'] as int? ?? 0), ('Friends', 0)], _tab, (i) { _tab = i; _again(); }),
               if (_tab == 0) ...[
-                Hero2(title: 'People', text: 'Find friends and meet new people', color: Look.blue, hint: 'Search people', search: _q, go: _again),
+                Hero2(id: 'people', title: 'People', text: 'Find friends and meet new people', color: Look.blue, hint: 'Search people', search: _q, go: _again),
                 Pills([
                   (_f.isEmpty ? 'Filters' : 'Filters (${_f.length})', _f.isNotEmpty, _filter),
                   for (final (k, l) in const [('', 'All'), ('nearby', 'Nearby'), ('new', 'New Members'), ('verified', 'Verified'), ('city', 'Same City')]) (l, !_find && _chip == k, () { _q.clear(); _f = {}; _chip = k; _again(); }),
@@ -419,7 +419,7 @@ class _SpacesPageState extends State<SpacesPage> {
           listenable: _data,
           builder: (context, _) => Column(children: [
             TopTabs([('Discover', 0), ('Joined Groups', _n['invites'] as int? ?? 0), ('My Groups', _n['requests'] as int? ?? 0)], _tab, (i) { _tab = i; _chip = ''; _cat = 0; _privacy = ''; _q.clear(); _again(); }),
-            Hero2(title: 'Groups', text: 'Discover groups', color: Look.blue, hint: 'Search for groups', search: _q, go: _again),
+            Hero2(id: 'groups', title: 'Groups', text: 'Discover groups', color: Look.blue, hint: 'Search for groups', search: _q, go: _again),
             if (_tab == 0)
               Pills([
                 (_cat > 0 ? '$name' : 'Categories', _cat > 0, _category),

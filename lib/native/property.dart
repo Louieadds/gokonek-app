@@ -300,7 +300,7 @@ class _PropertyPageState extends State<PropertyPage> {
             columns: asRows ? 1 : 2,
             empty: f.km > 0 && _at != null ? 'Nothing within ${f.km} km of ${_at!.short}. Take away the distance to see the nearest ones.' : f.any ? 'No property matches this. Take away one of the filters.' : 'No listings yet',
             header: ListenableBuilder(listenable: d, builder: (_, __) => Column(children: [
-              if (widget.home) Hero2(title: title, text: text, color: propGreen, below: [const SizedBox(height: 14), box])
+              if (widget.home) Hero2(id: 'goproperty', title: title, text: text, color: propGreen, below: [const SizedBox(height: 14), box])
               else Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 4), child: box),
               if (widget.home && !f.any) Pills([for (final (l, p) in pills) (l, false, () => Native.open('$_base$p'))]),
               if (chips.isNotEmpty) SizedBox(height: 48, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [

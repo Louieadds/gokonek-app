@@ -22,6 +22,7 @@ import 'keep.dart';
 import 'lists.dart';
 import 'many.dart';
 import 'live.dart';
+import 'look.dart';
 import 'livemap.dart';
 import 'match.dart';
 import 'more.dart';
@@ -100,6 +101,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     if (!_on) { _on = true; WidgetsBinding.instance.addPostFrameCallback((_) => widget.onAvailable(true)); }
     if (_ahead) return;
     _ahead = true;
+    Heads.load();
     // once Home is up, load the other screens ahead so they are ready when tapped
     Future.delayed(const Duration(seconds: 2), () { if (mounted && _on) { _reels.start(); _chats.start(peek: true); _rev.value++; _stock(); } });
   }

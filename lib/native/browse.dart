@@ -12,7 +12,7 @@ import 'widgets.dart';
 /// What each page says on top: title, line, colour, icon, words when empty, the site's form to add one.
 const _kinds = <String, (String, String, Color, IconData, String, String, String)>{
   'watch': ('Watch', 'Explore the latest videos', Color(0xFFB91C1C), Icons.ondemand_video_outlined, 'No videos yet', 'Upload video', 'video'),
-  'blogs': ('Blogs', 'Explore the latest blogs', Color(0xFF6B4F2A), Icons.article_outlined, 'No blogs yet', 'Write a blog', 'web:/blogs/new'),
+  'blogs': ('Blogs', 'Read and share stories, tips and guides', Color(0xFF6B4F2A), Icons.article_outlined, 'No blogs yet', 'Write a blog', 'web:/blogs/new'),
   'courses': ('Courses', 'Discover new courses', Color(0xFF7C3AED), Icons.school_outlined, 'No courses yet', 'Post a course', 'posts/course.php?do=create'),
   'offers': ('Offers', 'Discover new offers', Color(0xFFB45309), Icons.local_offer_outlined, 'No offers yet', 'Post an offer', 'posts/offer.php?do=create'),
 };
@@ -105,7 +105,7 @@ class _BrowsePageState extends State<BrowsePage> {
         header: ListenableBuilder(
           listenable: _data,
           builder: (context, _) => Column(children: [
-            Hero2(title: title, text: text, color: color, hint: 'Search $title', search: _q, go: _again),
+            Hero2(id: widget.kind, title: title, text: text, color: color, hint: 'Search $title', search: _q, go: _again),
             if (_more) Pills([
               for (final (k, l) in const [('', 'All'), ('following', 'Following'), ('saved', 'Saved'), ('mine', 'Mine')]) (l, _show == k, () { _show = k; _again(); }),
               for (final (k, l) in [(_video ? 'watched' : 'read', _video ? 'Most watched' : 'Most read'), ('talked', 'Most talked about')]) (l, _sort == k, () { _sort = _sort == k ? '' : k; _again(); }),
@@ -176,7 +176,7 @@ class _GamesPageState extends State<GamesPage> {
           empty: '',
           header: ListenableBuilder(listenable: _data, builder: (_, __) => Column(children: [
             TopTabs(const [('Discover', 0), ('Your Games', 0)], _tab, _to),
-            const Hero2(title: 'Games', text: 'Discover new games', color: Color(0xFF5B21B6)),
+            const Hero2(id: 'games', title: 'Games', text: 'Play for free and beat the best score', color: Color(0xFF5B21B6)),
             if (_data.loaded && _data.items.isEmpty && !_data.busy) Nothing(icon: Icons.sports_esports_outlined, title: _tab == 1 ? 'You have not played a game yet' : 'No games yet'),
           ])),
           item: (_, x, __) => Container(

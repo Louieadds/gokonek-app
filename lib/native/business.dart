@@ -173,7 +173,7 @@ class _BusinessPageState extends State<BusinessPage> {
           columns: rows ? 1 : 2,
           empty: f.any ? 'Nothing matches this. Take away one of the filters.' : 'No listings yet',
           header: ListenableBuilder(listenable: d, builder: (_, __) => Column(children: [
-            if (home) Hero2(title: title, text: text, color: bizBlue, below: [const SizedBox(height: 14), box])
+            if (home) Hero2(id: 'gobusiness', title: title, text: text, color: bizBlue, below: [const SizedBox(height: 14), box])
             else Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 4), child: box),
             Pills([('All', f.type.isEmpty, () => _kind('')), for (final (v, l) in _kinds) (l, f.type == v, () => _kind(v))]),
             if (home && !f.any) Padding(padding: const EdgeInsets.fromLTRB(10, 4, 10, 6), child: Row(children: [

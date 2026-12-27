@@ -105,7 +105,7 @@ class _PagesPageState extends State<PagesPage> {
           empty: '',
           header: ListenableBuilder(listenable: _data, builder: (context, _) => Column(children: [
             TopTabs([('Discover', 0), ('Liked Pages', whole(_n['invites'])), ('My Pages', 0)], _tab, (i) { _tab = i; _chip = ''; _q.clear(); _cat = 0; _verified = _open = false; _again(); }),
-            if (_tab == 0) Hero2(title: 'Pages', text: 'Find shops, services and groups near you', color: Look.blue, hint: 'Search for pages', search: _q, go: _again),
+            if (_tab == 0) Hero2(id: 'pages', title: 'Pages', text: 'Follow shops, creators and communities', color: Look.blue, hint: 'Search for pages', search: _q, go: _again),
             if (_tab == 0) Pills([
               for (final (k, l) in const [('', 'All'), ('near', 'Nearby'), ('popular', 'Popular'), ('active', 'Most Active'), ('rated', 'Top Rated'), ('friends', "Friends' Pages")]) (l, _chip == k, () { if (k == 'near') { _near(); } else { _chip = k; _again(); } }),
             ]),
