@@ -7,6 +7,7 @@ import 'courses.dart';
 import 'extras.dart';
 import 'funding.dart';
 import 'jobs.dart';
+import 'pagecare.dart';
 import 'profile.dart';
 import 'video.dart';
 import 'widgets.dart';
@@ -197,8 +198,9 @@ class _PostPageState extends State<PostPage> {
                   child: link(mine.isEmpty ? 'Like' : '${reactions[mine] ?? ''} ${reactionName(mine)}', () => doReact(context, x, mine.isEmpty ? 'like' : mine, () { if (mounted) setState(() {}); }, comment: true), color: mine.isEmpty ? null : c.primary),
                 ),
                 if (!reply && _post?['comments_off'] != true) link('Reply', () { setState(() => _to = x); _focus.requestFocus(); }),
-                if (x['can_delete'] == true || x['can_edit'] == true)
-                  PopupMenuButton<String>(tooltip: 'More',  onSelected: (v) => v == 'edit' ? _edit(x) : _delete(x), itemBuilder: (_) => [if (x['can_edit'] == true) const PopupMenuItem(value: 'edit', child: Text('Edit')), if (x['can_delete'] == true) const PopupMenuItem(value: 'delete', child: Text('Delete'))], child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.more_horiz, size: 18))),
+                if (x['hidden'] == true) Text('Hidden from others', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Look.on(context, const Color(0xFFB45309)))),
+                if (x['can_delete'] == true || x['can_edit'] == true || x['care'] is Map)
+                  PopupMenuButton<String>(tooltip: 'More',  onSelected: (v) async { if (v.startsWith('care')) { await careComment(context, x, v); if (mounted) setState(() {}); } else { v == 'edit' ? _edit(x) : _delete(x); } }, itemBuilder: (_) => [...careMenu(x), if (x['can_edit'] == true) const PopupMenuItem(value: 'edit', child: Text('Edit')), if (x['can_delete'] == true) const PopupMenuItem(value: 'delete', child: Text('Delete'))], child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.more_horiz, size: 18))),
                 ])),
                 if (likes > 0) StarPop('c${x['id']}', x['stars'] as int? ?? 0, party: x['party'] as int? ?? 0, child: link('${reactions[mine] ?? ((x['stars'] as int? ?? 0) > 0 ? '🌟' : (x['party'] as int? ?? 0) > 0 ? '🎆' : '👍')} ${count(likes)}', () => Native.push(WhoPage('comment', x['id'] as int)))),
               ]),

@@ -847,7 +847,8 @@ class AppealCard extends StatelessWidget {
 class AppealPage extends StatefulWidget {
   final Json x;
   final String? email;
-  const AppealPage(this.x, {this.email, super.key});
+  final bool page; // about a page, not a group
+  const AppealPage(this.x, {this.email, this.page = false, super.key});
   @override
   State<AppealPage> createState() => _AppealPageState();
 }
@@ -882,7 +883,8 @@ class _AppealPageState extends State<AppealPage> {
   Future<void> _ask() async {
     setState(() { _sending = true; _error = ''; });
     try {
-      final r = await GkApi.post('/includes/ajax/modules/gk-group.php?do=appeal_code&id=${widget.x['id']}', {'app': '1'});
+      final r = await GkApi.post('/includes/ajax/modules/gk-${widget.page ? 'page' : 'group'}.php?do=appeal_code&id=${widget.x['id']}', {'app': '1'});
+      if (widget.page && r['ok'] != true) throw GkError('${r['message'] ?? 'No connection. Please try again.'}');
       if (mounted) setState(() => _sent = '${r['message'] ?? 'We sent you a code'}');
     } catch (e) {
       if (mounted) setState(() => _error = e is GkError ? e.message : 'No connection. Please try again.');
@@ -892,12 +894,12 @@ class _AppealPageState extends State<AppealPage> {
 
   Future<void> _send() async {
     final phone = _byPhone || _email == '';
-    if (_reason.text.trim().length < 10) return setState(() => _error = 'Tell GoKonek why you should be the admin again.');
+    if (_reason.text.trim().length < 10) return setState(() => _error = 'Tell GoKonek why you should ${widget.page ? 'run this page' : 'be the admin'} again.');
     if (!phone && _code.text.trim().isEmpty) return setState(() => _error = 'Write the code from your email.');
     if (phone && _phone.text.replaceAll(RegExp(r'\D'), '').length < 10) return setState(() => _error = 'Write your mobile number.');
     setState(() { _busy = true; _error = ''; });
     try {
-      await GkApi.post('/includes/ajax/modules/gk-group.php?do=appeal&id=${widget.x['id']}', {'app': '1', 'reason': _reason.text.trim(), if (phone) 'phone': _phone.text.trim() else 'code': _code.text.trim()});
+      await GkApi.post('/includes/ajax/modules/gk-${widget.page ? 'page.php?do=appeal_send' : 'group.php?do=appeal'}&id=${widget.x['id']}', {'app': '1', 'reason': _reason.text.trim(), if (phone) 'phone': _phone.text.trim() else 'code': _code.text.trim()});
       if (!mounted) return;
       Native.say(context, 'Your appeal was sent to GoKonek');
       Navigator.pop(context, true);
@@ -916,7 +918,7 @@ class _AppealPageState extends State<AppealPage> {
           : ListView(padding: const EdgeInsets.all(16), children: [
               Text('${widget.x['title']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 14),
-              TextField(controller: _reason, enabled: !_busy, minLines: 4, maxLines: 8, maxLength: 1000, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Why should you be the admin again?', alignLabelWithHint: true, counterText: '')),
+              TextField(controller: _reason, enabled: !_busy, minLines: 4, maxLines: 8, maxLength: 1000, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: widget.page ? 'Why should you run this page again?' : 'Why should you be the admin again?', alignLabelWithHint: true, counterText: '')),
               const SizedBox(height: 18),
               const Text('Prove it is your account', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),

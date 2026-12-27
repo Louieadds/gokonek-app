@@ -11,16 +11,14 @@ import 'extras.dart';
 import 'form.dart';
 import 'look.dart';
 import 'menu.dart' show TileGrid;
+import 'pagecare.dart';
 import 'people.dart';
 import 'place.dart';
 import 'site.dart';
 import 'widgets.dart';
 
 const _green = Color(0xFF15803D), _red = Color(0xFFB91C1C), _gold = Color(0xFFB45309), _navy = Color(0xFF1E3A8A);
-const _roles = {'admin': 'Admin', 'owner': 'Owner', 'editor': 'Editor', 'moderator': 'Moderator'};
-
-/// Everything a page changes goes to the website's own address, which checks who may do what.
-Future<Json> _tell(String act, int id, [Map<String, String> body = const {}]) => GkApi.post('/includes/ajax/modules/gk-page.php?do=$act&id=$id', body);
+const _roles = pageRoles, _tell = tellPage;
 String _nameOf(Json space) => Uri.parse('${space['url']}').pathSegments.last;
 
 /// Pages: discover with quick tabs, near me, the ones I like, and the ones I help run.
@@ -259,6 +257,7 @@ class PageBusiness extends StatelessWidget {
         if (see.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 6), child: Text('Last 7 days: ${see['view']} visits, ${see['contact']} taps on your buttons', style: TextStyle(fontSize: 13, color: c.onSurfaceVariant))),
         if (s['post'] == true && Native.as.value['id'] != _id) tool(Icons.switch_account_outlined, 'Use GoKonek as this page', () => useAs({'id': _id, 'name': title, 'picture': s['avatar']}), sub: 'Post, comment, like and message as the page'),
         tool(Icons.request_quote_outlined, 'Quote requests', () => go(PageRequestsPage(name)), end: n > 0 ? Badge(label: Text('$n')) : null),
+        tool(Icons.tune, 'Manage', () => go(PageManagePage(name)), sub: admin ? 'Hidden comments, blocked people, replies, history' : 'Hidden comments, blocked and muted people'),
         if (admin) tool(Icons.storefront_outlined, 'Business Details', () => go(PageDetailsPage(name)), sub: 'Contacts, hours, prices, pin on the map'),
         if (admin) tool(Icons.group_outlined, 'Page Team', () => go(PageTeamPage(name)), sub: '${maps(b['team']).length} on the team'),
         if (maps(b['switches']).isNotEmpty) tool(Icons.inventory_2_outlined, 'Show my posts on this page', () => go(PageShowPage(_id, maps(b['switches'])))),
@@ -526,17 +525,22 @@ class PageTeamPage extends StatefulWidget {
 
 class _PageTeamPageState extends State<PageTeamPage> with Loads {
   final _q = TextEditingController();
-  List<Json> _team = [], _found = [];
+  List<Json> _team = [], _found = [], _waiting = [];
+  bool _boss = false; // the owner alone decides about Admins
   Timer? _wait;
   int _run = 0;
   bool _busy = false;
   int get _id => whole(mapOf(j?['space'])['id']);
-  static const _pick = [['moderator', 'Moderator'], ['editor', 'Editor'], ['admin', 'Admin']];
+  List<List> get _pick => [['moderator', 'Moderator'], ['editor', 'Editor'], if (_boss) ['admin', 'Admin']];
 
   @override
   Future<Json> read() async {
     final x = await GkApi.get('space', {'t': 'page', 'u': widget.name});
     if (x['ok'] == true && mapOf(x['space'])['role'] != 'admin') throw const GkError('Only the admins of this page can open this.');
+    if (x['ok'] != true) return x;
+    final m = await _tell('manage', whole(mapOf(x['space'])['id']));
+    _boss = m['owner'] == true;
+    _waiting = maps(m['waiting']);
     return x;
   }
   @override
@@ -553,15 +557,20 @@ class _PageTeamPageState extends State<PageTeamPage> with Loads {
     final v = await chooseOne(context, '${p['name']}', [..._pick, if (!add) ['', 'Remove from team']], '${p['role']}');
     if (v == null || v == p['role'] || !mounted) return;
     if (v.isEmpty && !await sure(context, 'Remove ${p['name']} from the team?', 'Remove')) return;
-    if (v == 'admin' && mounted && !await sure(context, 'Make ${p['name']} an admin?', 'Yes', text: 'An admin can change everything on the page, and add or remove people.')) return;
+    if (v == 'admin' && mounted && !await sure(context, 'Make ${p['name']} an admin?', 'Yes', text: 'An Admin can change everything on the page, and invite or remove Editors and Moderators.')) return;
     if (!mounted) return;
     setState(() => _busy = true);
     try {
       final r = await _tell('team', _id, {'user': '${p['id']}', 'role': v});
-      if (mounted) { setState(() => _team = maps(r['team'])); Native.say(context, v.isEmpty ? 'Removed from the team' : 'Saved'); }
+      if (mounted) { setState(() { _team = maps(r['team']); _waiting = maps(r['waiting']); }); Native.say(context, v.isEmpty ? 'Removed from the team' : r['done'] == 'invited' ? 'Invitation sent. They join after saying yes.' : 'Saved'); }
       await _search();
     } catch (e) { if (mounted) Native.say(context, e); }
     if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _back(Json p) async {
+    if (!await sure(context, 'Take back the invitation of ${p['name']}?', 'Take back')) return;
+    try { await _tell('invite_cancel', _id, {'user': '${p['id']}'}); if (mounted) setState(() => _waiting.remove(p)); await _search(); } catch (e) { if (mounted) Native.say(context, e); }
   }
 
   Widget _row(Json p, Widget end) => ListTile(leading: Avatar('${p['picture']}', 21), title: Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)), subtitle: Text('@${p['user']}', maxLines: 1, overflow: TextOverflow.ellipsis), trailing: end);
@@ -573,18 +582,28 @@ class _PageTeamPageState extends State<PageTeamPage> with Loads {
         body: j == null ? wait() : ListView(padding: const EdgeInsets.only(bottom: 24), children: [
           boxed(context, [
             Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: boxTitle('On the team (${_team.length})')),
-            for (final p in _team) _row(p, p['role'] == 'owner' ? const Text('Owner') : OutlinedButton(onPressed: _busy ? null : () => _role(p), child: Text(_roles['${p['role']}'] ?? 'Role'))),
+            for (final p in _team) _row(p, p['role'] == 'owner' || (p['role'] == 'admin' && !_boss) ? Text(_roles['${p['role']}']!) : OutlinedButton(onPressed: _busy ? null : () => _role(p), child: Text(_roles['${p['role']}'] ?? 'Role'))),
+          ], pad: const EdgeInsets.symmetric(vertical: 12)),
+          if (_waiting.isNotEmpty) boxed(context, [
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: boxTitle('Waiting for their answer (${_waiting.length})')),
+            for (final p in _waiting) ListTile(leading: Avatar('${p['picture']}', 21), title: Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)), subtitle: Text(p['role'] == 'owner' ? 'New owner' : _roles['${p['role']}'] ?? ''), trailing: _boss || (p['role'] != 'admin' && p['role'] != 'owner') ? OutlinedButton(onPressed: _busy ? null : () => _back(p), child: const Text('Take back')) : null),
           ], pad: const EdgeInsets.symmetric(vertical: 12)),
           boxed(context, [
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: boxTitle('Add someone')),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: boxTitle('Invite someone')),
             Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: TextField(controller: _q, onChanged: (_) { _wait?.cancel(); _wait = Timer(const Duration(milliseconds: 300), _search); }, decoration: const InputDecoration(isDense: true, filled: true, hintText: 'Friends and people who like this page', prefixIcon: Icon(Icons.search)))),
-            for (final p in _found) _row(p, FilledButton.tonal(onPressed: _busy ? null : () => _role(p, add: true), child: const Text('Add'))),
+            for (final p in _found) _row(p, FilledButton.tonal(onPressed: _busy ? null : () => _role(p, add: true), child: const Text('Invite'))),
             if (_found.isEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 4), child: Text('No one found. They must be your friend or like this page.', style: TextStyle(fontSize: 13.5))),
           ], pad: const EdgeInsets.symmetric(vertical: 12)),
           boxed(context, [
             boxTitle('What each role can do'),
-            for (final (n, t) in const [('Moderator', 'Answers messages, reviews and quote requests. Comments as the page and deletes comments.'), ('Editor', 'All of that, and writes, edits and deletes posts of the page.'), ('Admin', 'Everything: settings, details, invites, and who is on the team.')])
+            for (final (n, t) in const [('Moderator', 'Answers messages, reviews and quote requests. Comments as the page, hides and deletes comments, and can mute someone.'), ('Editor', 'All of that, and writes, edits and deletes posts of the page.'), ('Admin', 'All of that, and blocks people, changes the page, sees the history, and invites or removes Editors and Moderators.'), ('Owner', 'Everything. Only the owner adds or removes Admins, and can give the page to a new owner.')])
               Padding(padding: const EdgeInsets.only(bottom: 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(n, style: const TextStyle(fontWeight: FontWeight.w700)), Text(t, style: const TextStyle(fontSize: 13.5, height: 1.4))])),
+            const Text('A new person joins only after accepting. A removed Admin can appeal to GoKonek within 30 days.', style: TextStyle(fontSize: 13.5, height: 1.4)),
+          ]),
+          if (_boss) boxed(context, [
+            boxTitle('Give this page to a new owner'),
+            if (_team.any((p) => p['role'] == 'admin')) OutlinedButton(onPressed: () async { if (await Native.push<bool>(PageOwnerPage(_id, '${mapOf(j!['space'])['title']}', [for (final p in _team) if (p['role'] == 'admin') p])) == true) await load(); }, child: const Text('Choose a new owner'))
+            else const Text('Make someone an Admin first. Only an Admin of this page can become its owner.', style: TextStyle(height: 1.4)),
           ]),
         ]),
       );

@@ -126,7 +126,7 @@ class _FundingPageState extends State<FundingPage> {
           TopTabs(const [('Discover', 0), ('My Requests', 0)], _tab, (i) { if (i == _tab) return; _tab = i; _again(); }),
           const FundingBar(),
           if (_tab == 0) ...[
-            Hero2(title: 'Funding', text: 'Help someone in need. GoKonek checks every request first.', color: _green, hint: 'Search a request or a name', search: _q, go: _again),
+            Hero2(id: 'funding', title: 'Funding', text: 'Help someone in need. GoKonek checks every request first.', color: _green, hint: 'Search a request or a name', search: _q, go: _again),
             Pills([('All', _kind.isEmpty, () { _kind = ''; _again(); }), ('Almost there', _kind == 'near', () { _kind = 'near'; _again(); }), for (final k in _kinds) ('${k[1]}', _kind == '${k[0]}', () { _kind = '${k[0]}'; _again(); })]),
           ],
           const SizedBox(height: 6),
@@ -313,6 +313,8 @@ class _FundingFormPageState extends State<FundingFormPage> with Asks, Loads {
   final List<(String, String)> _papers = []; // where it is on the phone, its name
   (String, String)? _video;
   bool _verify = false, _looking = false;
+  String _kind = '';
+  static const _ready = 'photos/gk-art/funding-'; // where the ready covers of the website are
   Json get _was => mapOf(j?['now']);
   int get _had => (_was['papers'] as List? ?? const []).length;
 
@@ -323,9 +325,42 @@ class _FundingFormPageState extends State<FundingFormPage> with Asks, Loads {
     return x;
   }
 
+  /// The ready cover follows what the request is for, and never replaces the member's own picture.
+  void _auto() {
+    final k = val('kind'), now = val('cover_image');
+    if (k == _kind) return;
+    _kind = k;
+    final c = pairs(j!['covers']).where((x) => x[0] == k).firstOrNull;
+    if (c != null && (now.isEmpty || now.startsWith(_ready))) { asks['cover_image']!['v'] = c[1]; asks['cover_image']!.remove('bad'); }
+  }
+
+  @override
+  Widget q(String n) => Question(asks[n]!, key: ValueKey('$n$round'), changed: () => setState(_auto));
+
+  Widget _covers(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Use your own photo, or tap a ready one:', style: TextStyle(fontSize: 13.5)),
+        const SizedBox(height: 8),
+        SizedBox(height: 104, child: ListView(scrollDirection: Axis.horizontal, children: [
+          for (final x in pairs(j!['covers'])) Padding(padding: const EdgeInsets.only(right: 8), child: SizedBox(width: 128, child: Semantics(selected: val('cover_image') == x[1], button: true, child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: sending ? null : () => setState(() { asks['cover_image']!['v'] = x[1]; asks['cover_image']!.remove('bad'); }),
+            child: Column(children: [
+              Container(
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(width: 2.5, color: val('cover_image') == x[1] ? Theme.of(context).colorScheme.primary : Colors.transparent)),
+                padding: const EdgeInsets.all(1),
+                child: ClipRRect(borderRadius: BorderRadius.circular(7), child: Pic('${x[2]}', height: 68, parts: 3)),
+              ),
+              const SizedBox(height: 4),
+              Text('${pairs(j!['kinds']).where((k) => k[0] == x[0]).firstOrNull?[1] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
+            ]),
+          )))),
+        ])),
+      ]);
+
   @override
   void got() {
     String v(String k) => '${_was[k] ?? ''}';
+    _kind = v('kind');
     ask('title', 'text', 'Title', v: v('title'), req: true, max: 100, hint: 'Help for the surgery of my mother');
     ask('kind', 'pick', 'What is it for?', v: v('kind'), req: true, opts: pairs(j!['kinds']));
     ask('amount', 'number', 'How much do you need? (₱)', v: v('amount'), req: true);
@@ -431,7 +466,7 @@ class _FundingFormPageState extends State<FundingFormPage> with Asks, Loads {
           ? (_verify && error != null ? ListView(children: [Nothing(icon: Icons.verified_outlined, title: 'Get Verified first', text: 'Only verified members can ask for donations.', button: 'Get Verified', onTap: () => Native.open('${AppConfig.site}/settings/verification'))]) : wait())
           : ListView(padding: const EdgeInsets.only(bottom: 20), children: [
               boxed(context, [Text('An admin checks every request first. Nobody else can see it until it is approved.${fee > 0 ? ' GoKonek keeps $fee% of each donation to run the site.' : ''}', style: const TextStyle(height: 1.45))]),
-              boxed(context, [boxTitle('Your request'), for (final n in const ['title', 'kind', 'amount', 'description', 'cover_image']) q(n)]),
+              boxed(context, [boxTitle('Your request'), for (final n in const ['title', 'kind', 'amount', 'description', 'cover_image']) q(n), if (pairs(j!['covers']).isNotEmpty) _covers(context)]),
               boxed(context, [boxTitle('Who it is for'), for (final n in const ['relation', 'beneficiary']) q(n)]),
               boxed(context, [
                 boxTitle('For checking only'),
