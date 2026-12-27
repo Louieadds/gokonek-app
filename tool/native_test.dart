@@ -570,7 +570,7 @@ void main() {
     final went = <String>[], old = Native.launch;
     Native.launch = (u) async { went.add(u); return true; };
     Native.pickContact = () async => {'number': '0917 000-0000', 'name': 'Sample Friend'};
-    GkApi.sample = (a, q) async => a == 'people' ? {...await sample(a, q), 'link': 'https://gokonek.com/you?ref=you'} : sample(a, q);
+    GkApi.sample = (a, q) async => a == 'people' ? {...await sample(a, q), 'requests': 0, 'link': 'https://gokonek.com/you?ref=you'} : sample(a, q);
     await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const PeoplePage())); await settle(t);
     await t.tap(find.text('Invite Friends')); await settle(t);
     await t.ensureVisible(find.text('Text a friend from my contacts')); await settle(t);
