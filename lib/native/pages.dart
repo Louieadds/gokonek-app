@@ -247,6 +247,7 @@ class PageBusiness extends StatelessWidget {
       if (wa.isNotEmpty) (Icons.phone_in_talk_outlined, 'WhatsApp', const Color(0xFF1FA855), () => _out(context, 'whatsapp', 'https://wa.me/$wa', 'WhatsApp is not on this phone.')),
       if ('${b['map']}'.isNotEmpty) (Icons.near_me_outlined, 'Directions', const Color(0xFF7C3AED), () { _hit('map'); Native.outside('${b['map']}'); }),
       if ('${b['web']}'.isNotEmpty) (Icons.language, 'Website', _navy, () { _hit('web'); Native.open('${b['web']}'); }),
+      if (mapOf(b['action'])['url'] case final String u when u.isNotEmpty) (Icons.touch_app_outlined, '${mapOf(b['action'])['text']}', Look.blue, () => Native.outside(u)),
       if ('${b['email']}'.isNotEmpty) (Icons.mail_outline, 'Email', _red, () => _out(context, 'email', 'mailto:${b['email']}', 'No email app on this phone.')),
     ];
     Widget tool(IconData i, String t, VoidCallback f, {String? sub, Widget? end}) => ListTile(dense: true, leading: Icon(i, color: c.primary), title: Text(t, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)), subtitle: sub == null ? null : Text(sub), trailing: end ?? const Icon(Icons.chevron_right), onTap: f);
@@ -264,11 +265,12 @@ class PageBusiness extends StatelessWidget {
         if (admin) tool(Icons.person_add_alt, 'Invite people', () => go(PageInvitePage(name))),
         if (!admin) tool(Icons.logout, 'Leave the team', () => _leave(context)),
       ], pad: const EdgeInsets.symmetric(vertical: 6)),
-      if (acts.isNotEmpty || status.isNotEmpty || reviews > 0 || '${b['place']}'.isNotEmpty) boxed(context, [
+      if (acts.isNotEmpty || status.isNotEmpty || reviews > 0 || '${b['place']}'.isNotEmpty || pairs(b['social']).isNotEmpty) boxed(context, [
         if (status.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Icon(Icons.schedule, size: 18, color: Look.on(context, status['open'] == true ? _green : _red)), const SizedBox(width: 8), Expanded(child: Text('${status['text']}', style: TextStyle(fontWeight: FontWeight.w700, color: Look.on(context, status['open'] == true ? _green : _red))))])),
         if ('${b['place']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Icon(Icons.place_outlined, size: 18, color: c.onSurfaceVariant), const SizedBox(width: 8), Expanded(child: Text(['${b['place']}', if ('${b['km']}'.isNotEmpty) '${b['km']}'].join(' · ')))])),
         InkWell(onTap: () => Native.push(SitePage('/pages/$name/reviews', title: 'Reviews')), child: Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Icon(Icons.star_outline, size: 18, color: Look.on(context, _gold)), const SizedBox(width: 8), Expanded(child: Text(reviews == 0 ? 'No reviews yet' : '${b['rate']} of 5, $reviews review${reviews == 1 ? '' : 's'}')), const Icon(Icons.chevron_right, size: 20)]))),
         if (acts.isNotEmpty) TileGrid(acts),
+        if (pairs(b['social']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(spacing: 8, runSpacing: 4, children: [for (final x in pairs(b['social'])) ActionChip(avatar: const Icon(Icons.link, size: 18), label: Text('${x[0]}'), onPressed: () => Native.outside('${x[1]}'))])),
       ]),
       for (final l in (b['offers'] as List? ?? const [])) if (l is List && l.isNotEmpty) _offers(context, maps(l)),
       if (services.isNotEmpty) boxed(context, [

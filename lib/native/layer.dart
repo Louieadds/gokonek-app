@@ -37,6 +37,7 @@ import 'property.dart';
 import 'reels.dart';
 import 'rooms.dart';
 import 'site.dart';
+import 'spaceedit.dart';
 import 'talk.dart';
 import 'tickets.dart';
 import 'wallet.dart';
@@ -277,6 +278,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
       if (a == 'pages' && s.length == 4 && s[2] == 'settings') w = switch (s[3]) { 'business' => PageDetailsPage(s[1]), 'admins' => PageTeamPage(s[1]), _ => null };
       if (a == 'pages' && s.length == 3 && s[2] == 'invites') w = PageInvitePage(s[1]);
     }
+    if (a == 'pages' && s.length == 3 && s[2] == 'settings') w = PageEditPage(s[1]);
     if (a == 'pages' && s.length == 3 && s[2] == 'requests') w = const ['comments', 'people', 'replies', 'history'].contains(q['show']) ? PageManagePage(s[1], show: q['show']!) : PageRequestsPage(s[1], state: q['state'] ?? '');
     if (a == 'pages' && s.length == 2 && q['tab'] == 'invites') w = const PagesPage(at: 1, tab: 'invites');
     if (a == 'funding' && one) w = FundingPage(mine: q['view'] == 'mine', kind: q['kind'] ?? '', near: q['sort'] == 'near', find: q['query'] ?? '');
