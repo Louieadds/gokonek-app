@@ -1,6 +1,9 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'api.dart';
@@ -27,19 +30,48 @@ class StarSeen {
   }
 
   /// For tests.
-  static void reset() { _l = {}; _read = false; StarPop._now = 0; }
+  static void reset() { _l = {}; _read = false; StarPop._now = 0; _showing = false; _lastSky = DateTime(2000); }
 }
 
-/// Stars burst out, small to big: from [at], or from the middle of what [context] draws.
+/// Many tiny stars burst out and slowly grow: from [at], or from the middle of what [context] draws.
 void starBurst(BuildContext context, {Offset? at}) {
   final over = Overlay.maybeOf(context, rootOverlay: true), m = MediaQuery.maybeOf(context);
   if (over == null || m == null || m.disableAnimations) return;
-  final box = context.findRenderObject();
-  var p = at ?? (box is RenderBox && box.hasSize ? box.localToGlobal(box.size.center(Offset.zero)) : m.size.center(Offset.zero));
-  p = Offset(p.dx.clamp(30, math.max(30, m.size.width - 30)).toDouble(), p.dy.clamp(80, math.max(80, m.size.height - 100)).toDouble());
+  final p = at ?? _from(context, m.size);
   late final OverlayEntry e;
   e = OverlayEntry(builder: (_) => Positioned.fill(child: IgnorePointer(child: ExcludeSemantics(child: _Burst(p, () => e.remove())))));
   over.insert(e);
+}
+
+Offset _from(BuildContext context, Size size) {
+  final box = context.findRenderObject();
+  final p = box is RenderBox && box.hasSize ? box.localToGlobal(box.size.center(Offset.zero)) : size.center(Offset.zero);
+  return Offset(p.dx.clamp(30, math.max(30, size.width - 30)).toDouble(), p.dy.clamp(80, math.max(80, size.height - 100)).toDouble());
+}
+
+/// The fireworks reaction is here only until January 2, 2027 begins in the Philippines; the website turns every one into a heart then.
+DateTime Function() partyClock = DateTime.now;
+bool get partyOn => partyClock().toUtc().isBefore(DateTime.utc(2027, 1, 1, 16));
+
+/// The show of a reaction that has one: Superlike or Happy New Year.
+void celebrate(BuildContext context, String reaction) {
+  if (reaction == 'super') starBurst(context);
+  if (reaction == 'newyear') fireworks(context);
+}
+
+bool _showing = false;
+DateTime _lastSky = DateTime(2000);
+
+/// Japanese fireworks over Manila Bay, over the whole screen: the night first (moon, stars, the city), then the show and the greeting. One show at a time; false when there is one already.
+bool fireworks(BuildContext context) {
+  final over = Overlay.maybeOf(context, rootOverlay: true), m = MediaQuery.maybeOf(context);
+  if (_showing || over == null || m == null || m.disableAnimations) return false;
+  _showing = true;
+  _lastSky = DateTime.now();
+  late final OverlayEntry e;
+  e = OverlayEntry(builder: (_) => Positioned.fill(child: IgnorePointer(child: ExcludeSemantics(child: _Hanabi(() { _showing = false; e.remove(); })))));
+  over.insert(e);
+  return true;
 }
 
 class _Burst extends StatefulWidget {
@@ -51,8 +83,8 @@ class _Burst extends StatefulWidget {
 }
 
 class _BurstState extends State<_Burst> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
-  final _stars = [for (var i = 0; i < 28; i++) _Star(i, math.Random())];
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 3300));
+  final _stars = [for (var i = 0; i < 90; i++) _Star(i, math.Random())];
 
   @override
   void initState() {
@@ -69,15 +101,16 @@ class _BurstState extends State<_Burst> with SingleTickerProviderStateMixin {
 }
 
 class _Star {
-  final double turn, far, size, spin, late;
+  final double turn, far, size, spin, late, life;
   final Color color;
   _Star(int i, math.Random r)
-      : turn = math.pi * 2 * i / 28 + r.nextDouble() * .5,
-        far = .4 + r.nextDouble() * .6,
-        size = 9 + r.nextDouble() * 15,
+      : turn = i * 2.39996 + r.nextDouble() * .3,
+        far = math.sqrt((i + 1) / 90) * (.75 + r.nextDouble() * .35),
+        size = 4 + r.nextDouble() * 8,
         spin = (r.nextDouble() - .5) * 5,
-        late = (i % 3) * .08,
-        color = const [Color(0xFFFFC83D), Color(0xFFF5A800), Color(0xFFFFE08A), Color(0xFFFF9F1C)][i % 4];
+        late = r.nextDouble() * .75,
+        life = 1.7 + r.nextDouble() * .8,
+        color = const [Color(0xFFFFC83D), Color(0xFFF5A800), Color(0xFFFFDC73), Color(0xFFFF9F1C)][i % 4];
 }
 
 class _Paint extends CustomPainter {
@@ -105,27 +138,25 @@ class _Paint extends CustomPainter {
 
   @override
   void paint(Canvas c, Size s) {
-    final reach = math.min(s.width, s.height) * .44;
+    final reach = math.min(s.width, s.height) * .5, now = t.value * 3.3;
     for (final x in stars) {
-      final v = ((t.value - x.late) / (1 - .16)).clamp(0.0, 1.0);
-      if (v == 0) continue;
-      final go = Curves.easeOutCubic.transform(v), o = Offset(math.cos(x.turn), math.sin(x.turn)) * reach * x.far * go;
-      _draw(c, at + o + Offset(0, 26 * v * v), x.size * (.12 + 1.3 * go), x.spin * go, x.color, v < .55 ? 1 : (1 - v) / .45);
+      final v = (now - x.late) / x.life;
+      if (v <= 0 || v >= 1) continue;
+      final o = Offset(math.cos(x.turn), math.sin(x.turn)) * reach * x.far * (1 - math.pow(1 - v, 2.6).toDouble());
+      _draw(c, at + o + Offset(0, 30 * v * v), x.size * (.12 + .88 * v), x.spin * v, x.color, v < .7 ? 1 : (1 - v) / .3); // tiny at first, growing all the way
     }
-    final v = (t.value / .7).clamp(0.0, 1.0), go = Curves.easeOutBack.transform(v);
-    _draw(c, at - Offset(0, 14 * v), 6 + 46 * go, 0, const Color(0xFFFFC83D), v < .6 ? 1 : (1 - v) / .4);
   }
 
   @override
   bool shouldRepaint(_Paint old) => old.at != at;
 }
 
-/// Around the mark of something that was given a Superlike: the stars burst once when it is opened, and again when it gets another one.
+/// Around the mark of something that was given a Superlike or fireworks: the show plays once when it is opened, and again when it gets another one.
 class StarPop extends StatefulWidget {
   final String id;
-  final int count; // how many Superlikes it has
+  final int count, party; // how many Superlikes and how many fireworks it has
   final Widget child;
-  const StarPop(this.id, this.count, {super.key, required this.child});
+  const StarPop(this.id, this.count, {super.key, this.party = 0, required this.child});
   static int _now = 0;
   @override
   State<StarPop> createState() => _StarPopState();
@@ -137,9 +168,18 @@ class _StarPopState extends State<StarPop> {
   Future<void> _seen(VisibilityInfo v) async {
     if (v.visibleFraction < .6) return;
     await StarSeen.load();
-    if (!mounted || StarSeen.has(widget.id, widget.count)) return;
+    if (!mounted) return;
+    // a big show: at most one a minute while scrolling, the others keep theirs for later
+    if (widget.party > 0 && !StarSeen.has('F${widget.id}', widget.party) && !_showing && DateTime.now().difference(_lastSky).inSeconds >= 60) {
+      _lastSky = DateTime.now();
+      await Future.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+      if (fireworks(context)) StarSeen.put('F${widget.id}', widget.party);
+      return;
+    }
+    if (widget.count < 1 || StarSeen.has(widget.id, widget.count)) return;
     StarSeen.put(widget.id, widget.count);
-    if (StarPop._now > 2) return; // a long list does not turn into fireworks
+    if (StarPop._now > 2) return; // a long list of stars does not turn into fireworks
     final late = 200 + StarPop._now++ * 500;
     await Future.delayed(Duration(milliseconds: late));
     StarPop._now = math.max(0, StarPop._now - 1);
@@ -147,11 +187,262 @@ class _StarPopState extends State<StarPop> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.count < 1 ? widget.child : VisibilityDetector(key: _key, onVisibilityChanged: _seen, child: widget.child);
+  Widget build(BuildContext context) => widget.count + widget.party < 1 ? widget.child : VisibilityDetector(key: _key, onVisibilityChanged: _seen, child: widget.child);
 }
 
-/// How many Superlikes there are in the marks of a chat message: [[emoji, how many], ...].
-int starsIn(dynamic marks) {
-  for (final x in (marks as List? ?? [])) { if (x is List && x.isNotEmpty && x[0] == '🌟') return x.length > 1 ? (x[1] as num? ?? 1).toInt() : 1; }
+/// How many of one face there are in the marks of a chat message: [[emoji, how many], ...]. A Superlike unless told otherwise.
+int starsIn(dynamic marks, [String face = '🌟']) {
+  for (final x in (marks as List? ?? [])) { if (x is List && x.isNotEmpty && x[0] == face) return x.length > 1 ? (x[1] as num? ?? 1).toInt() : 1; }
   return 0;
+}
+
+/// One spark. Where it is at any moment comes from a formula, so its tail is just where it was a moment ago.
+class _Spark {
+  final double born, life, x, y, vx, vy, drag, fall, width, tail;
+  final int c, c2;
+  const _Spark(this.born, this.life, this.x, this.y, this.vx, this.vy, this.drag, this.fall, this.width, this.tail, this.c, this.c2);
+  double px(double a) => x + vx * (1 - math.exp(-drag * a)) / drag;
+  double py(double a) { final k = fall / drag; return y + (vy - k) * (1 - math.exp(-drag * a)) / drag + k * a; }
+}
+
+class _Dot {
+  final double ox, oy, tx, ty, late, tw, vx, vy, fall;
+  final bool year;
+  const _Dot(this.ox, this.oy, this.tx, this.ty, this.late, this.tw, this.vx, this.vy, this.fall, this.year);
+}
+
+class _Glow {
+  final double born, r;
+  final Offset at;
+  final Color c;
+  const _Glow(this.born, this.at, this.r, this.c);
+}
+
+class _Hanabi extends StatefulWidget {
+  final VoidCallback done;
+  const _Hanabi(this.done);
+  @override
+  State<_Hanabi> createState() => _HanabiState();
+}
+
+class _HanabiState extends State<_Hanabi> with SingleTickerProviderStateMixin {
+  static const long = 8.0, _boom = 3.65;
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 8000));
+  final _sparks = <_Spark>[], _glows = <_Glow>[], _dots = <_Dot>[], _r = math.Random();
+  final _sky = <(double, double, double, double, double)>[]; // stars: where, how big, how bright, when they twinkle
+  double _dot = 2.4, _sea = 0, _scale = 1;
+  ui.Image? _city, _moon;
+  bool _made = false, _over = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addStatusListener((s) { if (s == AnimationStatus.completed) _end(); });
+    _c.forward();
+  }
+
+  void _end() { if (_over) return; _over = true; widget.done(); }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_made) { _made = true; _make(MediaQuery.sizeOf(context)); }
+  }
+
+  @override
+  void dispose() { if (!_over) { _over = true; _showing = false; } _city?.dispose(); _moon?.dispose(); _c.dispose(); super.dispose(); }
+
+  void _make(Size z) {
+    final w = z.width, h = z.height, s = math.min(w, h * .7);
+    _scale = math.max(w / 2400, h * .46 / 760);
+    _sea = h - 210 * _scale; // where the bay begins
+    final x0 = w / 2, y0 = _sea + (h - _sea) * .42;
+    double r() => _r.nextDouble();
+    for (var i = 0; i < w * h / 2600; i++) {
+      final y = math.pow(r(), 1.25) * h * .66, b = r();
+      _sky.add((r() * w, y, b > .965 ? 1.5 : b > .8 ? .95 : .55, (.35 + r() * .65) * (1 - y / h * .8), r() * 6.28));
+    }
+    _pictures().ignore();
+    // the fountain
+    for (var i = 0; i < 165; i++) {
+      final a = -math.pi / 2 + (r() - .5) * .62, v = (.75 + r() * .75) * h * .5;
+      _sparks.add(_Spark(.9 + r() * 1.6, .7 + r() * .5, x0, y0, math.cos(a) * v, math.sin(a) * v, 1.1, h * .95, 1.5, .1, r() < .3 ? 0xFFFFF6D6 : 0xFFFFC34D, 0xFFFF7A1A));
+    }
+    // a shell going up leaves a tail; it opens at the top
+    void rise(double when, double x1, double y1, double secs, [double side = 0]) {
+      final seed = r() * 9, at = when + 1.1;
+      for (var i = 0; i < 90; i++) {
+        final v = i / 90, e = 1 - math.pow(1 - v, 2.1).toDouble(), x = x0 + side + (x1 - x0 - side) * e + math.sin(v * 13 + seed) * 5 * (1 - v), y = y0 + (y1 - y0) * e;
+        _sparks.add(_Spark(at + v * secs, .3 + r() * .4, x, y, (r() - .5) * 26, 30 + r() * 50, 2, 60, 2, .05, 0xFFFFE9B0, 0xFFFF9A3C));
+      }
+    }
+    // the round flower, one colour a ring; the colour changes on the way
+    void kiku(double when, double x, double y, double size, List<(int, int, int, double)> rings) {
+      final at = when + 1.1;
+      _glows.add(_Glow(at, Offset(x, y), size * 1.5, Color(rings.first.$2)));
+      for (final (n, c, c2, out) in rings) {
+        final ph = r() * math.pi * 2;
+        for (var i = 0; i < n; i++) {
+          final f = ((i * .618) % 1) * .92, a = ph + i * 2.39996, v = size * out * 3.1 * (math.sqrt(1 - f * f) * .35 + .65) * (.96 + r() * .08);
+          _sparks.add(_Spark(at, 1.5 + r() * .45, x, y, math.cos(a) * v, math.sin(a) * v, 2.9, s * .1, 1.9, .3, c, c2));
+        }
+      }
+    }
+    // the gold willow
+    void yanagi(double when, double x, double y, double size) {
+      final at = when + 1.1;
+      _glows.add(_Glow(at, Offset(x, y), size * 1.6, const Color(0xFFFFCF70)));
+      for (var i = 0; i < 110; i++) {
+        final a = i * 2.39996, v = size * 2.5 * (.35 + .65 * math.sqrt((i + .5) / 110));
+        _sparks.add(_Spark(at, 2.2 + r() * .9, x, y, math.cos(a) * v, math.sin(a) * v - size * .35, 2.1, s * .34, 1.5, .42, 0xFFFFE2A0, 0xFFE08A1E));
+      }
+    }
+    rise(.15, w / 2, h * .27, .95);
+    kiku(1.1, w / 2, h * .27, s * .46, const [(110, 0xFFFFD46B, 0xFFFF5A3C, 1), (64, 0xFFFF4F7B, 0xFFFFB3C7, .62), (30, 0xFFFFFFFF, 0xFF9FD8FF, .3)]);
+    rise(.75, w * .2, h * .33, .9, -26);
+    kiku(1.65, w * .2, h * .33, s * .27, const [(72, 0xFF6FC3FF, 0xFFE9F6FF, 1), (28, 0xFFFFFFFF, 0xFFFFE08A, .45)]);
+    rise(1, w * .81, h * .22, .95, 26);
+    kiku(1.95, w * .81, h * .22, s * .29, const [(76, 0xFFC78BFF, 0xFFFF8AD8, 1), (30, 0xFFA8FFCE, 0xFFFFFFFF, .48)]);
+    rise(1.75, w / 2, h * .3, .8);
+    _glows.add(_Glow(_boom, Offset(w / 2, h * .3), s * .95, const Color(0xFFFFE9B8)));
+    rise(2.9, w * .16, h * .13, .75, -26);
+    yanagi(3.65, w * .16, h * .13, s * .3);
+    rise(3.15, w * .85, h * .11, .75, 26);
+    yanagi(3.9, w * .85, h * .11, s * .32);
+    rise(3.6, w / 2, h * .1, .75);
+    kiku(4.35, w / 2, h * .1, s * .24, const [(60, 0xFF7DFFB2, 0xFFFFD46B, 1), (24, 0xFFFF6B81, 0xFFFFFFFF, .45)]);
+    _letters(w, h, s).ignore();
+  }
+
+  Future<void> _pictures() async {
+    Future<ui.Image> one(String n) async {
+      final c = await ui.instantiateImageCodec((await rootBundle.load('assets/show/$n.webp')).buffer.asUint8List()), i = (await c.getNextFrame()).image;
+      c.dispose();
+      return i;
+    }
+    final a = await one('moon'), b = await one('manila-night');
+    if (!mounted) { a.dispose(); b.dispose(); return; }
+    _moon = a;
+    _city = b;
+  }
+
+  /// The dots of the greeting come from real letters, drawn once out of sight.
+  Future<void> _letters(double w, double h, double s) async {
+    final wide = math.min(w * .92, 620.0);
+    TextPainter line(String t, double size) => TextPainter(text: TextSpan(text: t, style: TextStyle(fontFamily: 'Poppins', fontSize: size, fontWeight: FontWeight.w800, color: Colors.white, height: 1.1)), textDirection: TextDirection.ltr)..layout();
+    var big = wide / 7.7, one = line('HAPPY NEW YEAR', big);
+    if (one.width > wide * .97) { big *= wide * .97 / one.width; one = line('HAPPY NEW YEAR', big); }
+    final two = line('2027', big * 1.75), top = one.height, tall = (top + two.height).ceil(), rec = ui.PictureRecorder(), c = Canvas(rec);
+    one.paint(c, Offset((wide - one.width) / 2, 0));
+    two.paint(c, Offset((wide - two.width) / 2, top));
+    final pic = rec.endRecording(), img = await pic.toImage(wide.ceil(), tall), b = await img.toByteData();
+    final iw = img.width;
+    img.dispose();
+    pic.dispose();
+    if (b == null || !mounted) return;
+    double r() => _r.nextDouble();
+    _dot = math.max(2.4, wide / 165);
+    for (var y = 0.0; y < tall; y += _dot) {
+      for (var x = 0.0; x < wide; x += _dot) {
+        if (b.getUint8((y.floor() * iw + x.floor()) * 4 + 3) < 110) continue;
+        final a = r() * math.pi * 2, far = s * (.22 + r() * .3);
+        _dots.add(_Dot(w / 2 + math.cos(a) * far, h * .3 + math.sin(a) * far * .9, w / 2 + x - wide / 2, h * .3 + y - tall / 2, r() * .28, r() * math.pi * 2, (r() - .5) * 40, r() * 20, r() * .7, y >= top));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _HanabiPaint(this, _c)));
+}
+
+class _HanabiPaint extends CustomPainter {
+  final _HanabiState o;
+  final Animation<double> t;
+  _HanabiPaint(this.o, this.t) : super(repaint: t);
+
+  // what has the same colour, width and brightness is drawn in one go
+  static void _put(Map<int, List<double>> m, int color, int see, List<double> xy) => (m[see * 0x1000000 + (color & 0xFFFFFF)] ??= []).addAll(xy);
+  static void _flush(Canvas c, Map<int, List<double>> m, ui.PointMode mode, double width, BlendMode blend, [double dim = 1]) {
+    for (final e in m.entries) {
+      c.drawRawPoints(mode, Float32List.fromList(e.value), Paint()..color = Color(0xFF000000 | (e.key & 0xFFFFFF)).withValues(alpha: (e.key >> 24) / 8 * dim)..strokeWidth = width..strokeCap = StrokeCap.round..blendMode = blend);
+    }
+  }
+
+  @override
+  void paint(Canvas c, Size s) {
+    final now = t.value * _HanabiState.long, show = (now / .4).clamp(0.0, 1.0) * ((_HanabiState.long - now) / .5).clamp(0.0, 1.0);
+    final all = Offset.zero & s, w = s.width, h = s.height, sea = o._sea;
+    c.drawRect(all, Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(0, h), [for (final x in const [0xFF02040F, 0xFF070C26, 0xFF141537, 0xFF33274A]) Color(x).withValues(alpha: show)], const [0, .38, .62, .8]));
+    for (final (x, y, z, b, k) in o._sky) {
+      final a = b * show * (.7 + .3 * math.sin(now * 2.4 + k));
+      if (z > 1.2) c.drawCircle(Offset(x, y), z * 3, Paint()..color = Colors.white.withValues(alpha: a * .2));
+      c.drawCircle(Offset(x, y), z, Paint()..color = Colors.white.withValues(alpha: a));
+    }
+    final m = Offset(w * .2, h * .115), mr = math.max(26.0, math.min(w, h * .7) * .085);
+    c.drawCircle(m, mr * 4.6, Paint()..shader = ui.Gradient.radial(m, mr * 4.6, [const Color(0xFFFFF3D6).withValues(alpha: .33 * show), const Color(0xFFCFD8FF).withValues(alpha: .12 * show), const Color(0x00CFD8FF)], const [0, .35, 1]));
+    void picture(ui.Image? i, Rect to) {
+      if (i != null) c.drawImageRect(i, Offset.zero & Size(i.width.toDouble(), i.height.toDouble()), to, Paint()..filterQuality = FilterQuality.medium..color = Colors.white.withValues(alpha: show));
+    }
+    picture(o._moon, Rect.fromCircle(center: m, radius: mr));
+    picture(o._city, Rect.fromLTWH(w / 2 - 1200 * o._scale, h - 760 * o._scale, 2400 * o._scale, 760 * o._scale));
+    for (final (n, g) in o._glows.indexed) {
+      final a = now - g.born, v = a / .5;
+      if (a < 0 || a > 3) continue;
+      if (v < 1) {
+        c.drawCircle(g.at, g.r, Paint()..blendMode = BlendMode.plus..shader = ui.Gradient.radial(g.at, g.r, [g.c.withValues(alpha: .34 * (1 - v) * show), g.c.withValues(alpha: 0)]));
+      }
+      // smoke that the burst lights up, drifting away
+      for (var k = 0; k < 5; k++) {
+        final at = g.at + Offset(math.cos(k * 2.4 + n) * g.r * .28 + (7 + k * 2) * a, math.sin(k * 2.4 + n) * g.r * .24 - 5 * a), r = g.r * (.26 + k * .03) * (1 + a * .35);
+        c.drawCircle(at, r, Paint()..blendMode = BlendMode.plus..shader = ui.Gradient.radial(at, r, [g.c.withValues(alpha: .085 * math.min(1, a / .4) * math.pow(1 - a / 3, 1.4) * show), g.c.withValues(alpha: 0)]));
+      }
+    }
+    final thin = <int, List<double>>{}, fat = <int, List<double>>{}, bay = <int, List<double>>{}, deep = h - sea;
+    for (final p in o._sparks) {
+      final a = now - p.born;
+      if (a <= 0 || a > p.life + p.tail) continue;
+      final head = math.min(a, p.life), l = head / p.life, see = (l < .6 ? 1.0 : (1 - l) / .4 + .15) * show;
+      var x = p.px(head), y = p.py(head);
+      if (y > sea + deep * .44 && a > .1 && p.fall > h * .5) continue; // out, in the water
+      if (y < sea) { // the bay gives the light back, broken by small waves
+        final f = 1 - y / sea, wy = sea + deep * f.clamp(0.0, 1.0), wx = x + math.sin(wy * .55 + now * 3.1) * (2 + 9 * f);
+        final light = (see * 3.4).round().clamp(0, 8);
+        if (light > 0) _put(bay, l < .45 ? p.c : p.c2, light, [wx - 5, wy, wx + 5, wy]);
+      }
+      for (var k = 1; k <= 4; k++) {
+        final b = a - p.tail * k / 4;
+        if (b < 0 && k > 1 && a - p.tail * (k - 1) / 4 < 0) break;
+        final q = b.clamp(0.0, head), nx = p.px(q), ny = p.py(q), light = (see * (1.12 - k * .24) * 8).round().clamp(0, 8);
+        if (light > 0) _put(p.width > 1.6 ? fat : thin, l < .06 ? 0xFFFFFF : l < .45 ? p.c : p.c2, light, [x, y, nx, ny]);
+        x = nx; y = ny;
+      }
+    }
+    _flush(c, bay, ui.PointMode.lines, 1.6, BlendMode.plus, .7);
+    _flush(c, thin, ui.PointMode.lines, 6, BlendMode.plus, .1); // the light around them
+    _flush(c, fat, ui.PointMode.lines, 8, BlendMode.plus, .1);
+    _flush(c, thin, ui.PointMode.lines, 1.4, BlendMode.plus);
+    _flush(c, fat, ui.PointMode.lines, 2, BlendMode.plus);
+    final bx = w / 2, by = sea + deep * .42;
+    c.drawPath(Path()..moveTo(bx - 30, by - 2)..lineTo(bx + 30, by - 2)..lineTo(bx + 25, by + 4)..lineTo(bx - 25, by + 4)..close(), Paint()..color = const Color(0xFF05060D).withValues(alpha: show)); // the barge
+    _greeting(c, s, now - _HanabiState._boom, now, show);
+  }
+
+  void _greeting(Canvas c, Size s, double a, double now, double show) {
+    if (a <= 0) return;
+    final still = <int, List<double>>{}, small = math.min(s.width, s.height * .7), cx = s.width / 2, cy = s.height * .3;
+    final out = 1 - math.pow(1 - math.min(1.0, a / .5), 3).toDouble();
+    for (final (i, p) in o._dots.indexed) {
+      final u = ((a - .42 - p.late) / .75).clamp(0.0, 1.0), inn = u * u * (3 - 2 * u), end = a - 3.1 - p.fall;
+      var x = (cx + (p.ox - cx) * out) * (1 - inn) + p.tx * inn, y = (cy + (p.oy - cy) * out) * (1 - inn) + p.ty * inn, see = 1.0;
+      if (end > 0) { x += p.vx * end; y += p.vy * end + small * .32 * end * end; see = 1 - end / .95; }
+      if (see <= 0) continue;
+      final sweep = 1 - (x / s.width - (a - 1.35) * .85).abs() * 6, tw = .78 + .22 * math.sin(now * 9 + p.tw);
+      _put(still, sweep > .35 ? 0xFFFFFF : p.year ? 0xFFC533 : i % 6 == 0 ? 0xFFB3C1 : 0xFFF0C9, (see * tw * show * 8).round().clamp(0, 8), [x, y]);
+    }
+    _flush(c, still, ui.PointMode.points, o._dot * 5, BlendMode.plus, .035);
+    _flush(c, still, ui.PointMode.points, o._dot * .98, BlendMode.srcOver);
+  }
+
+  @override
+  bool shouldRepaint(_HanabiPaint old) => false;
 }

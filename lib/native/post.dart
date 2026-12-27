@@ -196,7 +196,7 @@ class _PostPageState extends State<PostPage> {
                 if (x['can_delete'] == true || x['can_edit'] == true)
                   PopupMenuButton<String>(tooltip: 'More',  onSelected: (v) => v == 'edit' ? _edit(x) : _delete(x), itemBuilder: (_) => [if (x['can_edit'] == true) const PopupMenuItem(value: 'edit', child: Text('Edit')), if (x['can_delete'] == true) const PopupMenuItem(value: 'delete', child: Text('Delete'))], child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.more_horiz, size: 18))),
                 ])),
-                if (likes > 0) StarPop('c${x['id']}', x['stars'] as int? ?? 0, child: link('${reactions[mine] ?? ((x['stars'] as int? ?? 0) > 0 ? '🌟' : '👍')} ${count(likes)}', () => Native.push(WhoPage('comment', x['id'] as int)))),
+                if (likes > 0) StarPop('c${x['id']}', x['stars'] as int? ?? 0, party: x['party'] as int? ?? 0, child: link('${reactions[mine] ?? ((x['stars'] as int? ?? 0) > 0 ? '🌟' : (x['party'] as int? ?? 0) > 0 ? '🎆' : '👍')} ${count(likes)}', () => Native.push(WhoPage('comment', x['id'] as int)))),
               ]),
               if (!reply && (x['replies'] as int? ?? 0) > list.length) link(x['loading'] == true ? 'Loading…' : 'See more replies (${(x['replies'] as int) - list.length})', () => _replies(x)),
               for (final r in list) _comment(context, r, reply: true),

@@ -634,10 +634,10 @@ void main() {
     GkApi.sample = (a, q) async => sample(a, q);
     final p = post(77, {'likes': 3, 'top': ['super'], 'stars': 1}), plain = post(78, {'likes': 3, 'top': ['like']});
     Future<void> show(Json x) async { await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Scaffold(body: SingleChildScrollView(child: PostCard(x, changed: () {}))))); for (var i = 0; i < 6; i++) { await t.pump(const Duration(milliseconds: 100)); } }
-    Future<void> clear() async { await t.pumpWidget(const SizedBox()); await t.pump(const Duration(seconds: 3)); }
+    Future<void> clear() async { await t.pumpWidget(const SizedBox()); await t.pump(const Duration(seconds: 4)); }
     await show(p);
     expect(stars, findsOneWidget);
-    await t.pump(const Duration(seconds: 2));
+    await t.pump(const Duration(seconds: 4));
     await t.pump();
     expect(stars, findsNothing); // it goes away by itself
     await clear();
@@ -662,6 +662,37 @@ void main() {
     expect(starsIn([['👍', 2], ['🌟', 3]]), 3);
     expect(t.takeException(), isNull);
     await clear();
+    StarSeen.reset();
+  });
+
+  testWidgets('Happy New Year: fireworks when given and when opened; a heart from January 2', (t) async {
+    small(t);
+    StarSeen.reset();
+    addTearDown(() => partyClock = DateTime.now);
+    partyClock = () => DateTime.utc(2027, 1, 1, 15, 59);
+    expect(reactions.keys.take(4), ['like', 'love', 'super', 'newyear']);
+    final sky = find.byWidgetPredicate((w) => '${w.runtimeType}' == '_Hanabi');
+    final sent = <Map<String, String>>[];
+    GkApi.sample = (a, q) async { if (a == 'post' && '${q['path']}'.endsWith('/posts/reaction.php')) sent.add(q); return sample(a, q); };
+    final p = post(87, {'likes': 1, 'top': ['newyear'], 'party': 1});
+    Future<void> show(Json x) async { await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Scaffold(body: SingleChildScrollView(child: PostCard(x, changed: () {}))))); for (var i = 0; i < 8; i++) { await t.pump(const Duration(milliseconds: 100)); } }
+    await show(p);
+    expect(find.textContaining('🎆'), findsOneWidget);
+    expect(sky, findsOneWidget);
+    for (var i = 0; i < 85; i++) { await t.pump(const Duration(milliseconds: 100)); }
+    expect(sky, findsNothing);
+    final plain = post(88, {'likes': 1, 'top': ['like']});
+    await show(plain);
+    doReact(t.element(find.byType(PostCard)), plain, 'newyear', () {});
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    expect(sky, findsOneWidget);
+    expect((plain['party'], sent.single['reaction']), (1, 'newyear'));
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 9));
+    partyClock = () => DateTime.utc(2027, 1, 1, 16);
+    expect(reactions.containsKey('newyear'), isFalse);
+    expect(t.takeException(), isNull);
     StarSeen.reset();
   });
 

@@ -17,6 +17,7 @@ import 'package:gokonek_app/native/live.dart';
 import 'package:gokonek_app/native/look.dart';
 import 'package:gokonek_app/native/menu.dart';
 import 'package:gokonek_app/native/sign.dart';
+import 'package:gokonek_app/native/stars.dart';
 import 'package:gokonek_app/native/talk.dart';
 
 import 'sample.dart';
@@ -90,6 +91,7 @@ class _ShellState extends State<_Shell> {
 
   /// The page around the phone asks for a screen.
   void _go(String s) {
+    if (s == 'fireworks' || s == 'stars') { s == 'stars' ? starBurst(context) : fireworks(context); return; }
     if (s == 'dark') { _dark.value = !_dark.value; return; }
     if (s == 'back' && Talk.now.on && !Talk.now.small) return Talk.now.toggleSmall(true);
     if (s == 'back') { if (_top.currentState?.canPop() ?? false) { _top.currentState!.maybePop(); } else { _layer.currentState?.back(); } return; }

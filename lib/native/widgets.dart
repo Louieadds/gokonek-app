@@ -20,10 +20,13 @@ import 'stars.dart';
 import 'video.dart';
 
 /// The same list as includes/gk-reactions.php on the website.
-const reactions = {'like': '👍', 'love': '❤️', 'super': '🌟', 'haha': '😂', 'yay': '🥳', 'wow': '😮', 'sad': '😢', 'angry': '😡', 'fire': '🔥', 'clap': '👏', 'adore': '😍', 'care': '🤗', 'pray': '🙏', 'hundred': '💯', 'cool': '😎'};
+const _reactions = {'like': '👍', 'love': '❤️', 'super': '🌟', 'newyear': '🎆', 'haha': '😂', 'yay': '🥳', 'wow': '😮', 'sad': '😢', 'angry': '😡', 'fire': '🔥', 'clap': '👏', 'adore': '😍', 'care': '🤗', 'pray': '🙏', 'hundred': '💯', 'cool': '😎'};
+final _after = {for (final e in _reactions.entries) if (e.key != 'newyear') e.key: e.value};
+/// The fireworks are among them only until January 2.
+Map<String, String> get reactions => partyOn ? _reactions : _after;
 
 /// "Love", "Superlike", "Thank you".
-String reactionName(String k) => const {'super': 'Superlike', 'pray': 'Thank you', 'hundred': '100'}[k] ?? (k.isEmpty ? 'React' : '${k[0].toUpperCase()}${k.substring(1)}');
+String reactionName(String k) => const {'super': 'Superlike', 'newyear': 'Happy New Year', 'pray': 'Thank you', 'hundred': '100'}[k] ?? (k.isEmpty ? 'React' : '${k[0].toUpperCase()}${k.substring(1)}');
 
 String ago(dynamic v) {
   final s = v is int ? v : 0;
@@ -134,9 +137,15 @@ Future<void> doReact(BuildContext context, Json p, String reaction, VoidCallback
   p['sending'] = true;
   p['mine'] = off ? '' : reaction;
   p['likes'] = likes + (off ? -1 : (was.isEmpty ? 1 : 0));
-  final stars = p['stars'] as int? ?? 0;
+  final stars = p['stars'] as int? ?? 0, party = p['party'] as int? ?? 0;
   p['stars'] = stars + (!off && reaction == 'super' ? 1 : was == 'super' ? -1 : 0);
-  if (!off && reaction == 'super') { StarSeen.put('${comment ? 'c' : 'p'}${p['id']}', stars + 1); starBurst(context); }
+  p['party'] = party + (!off && reaction == 'newyear' ? 1 : was == 'newyear' ? -1 : 0);
+  if (!off) {
+    final k = '${comment ? 'c' : 'p'}${p['id']}';
+    if (reaction == 'super') StarSeen.put(k, stars + 1);
+    if (reaction == 'newyear') StarSeen.put('F$k', party + 1);
+    celebrate(context, reaction);
+  }
   changed();
   HapticFeedback.selectionClick();
   try {
@@ -145,6 +154,7 @@ Future<void> doReact(BuildContext context, Json p, String reaction, VoidCallback
     p['likes'] = likes;
     p['mine'] = was;
     p['stars'] = stars;
+    p['party'] = party;
     if (context.mounted) Native.say(context, e);
   }
   p.remove('sending');
@@ -423,7 +433,7 @@ class _PostCardState extends State<PostCard> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
               child: Row(children: [
-                if (likes > 0) InkWell(onTap: () => Native.push(WhoPage('post', p['id'] as int)), child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: StarPop('p${p['id']}', p['stars'] as int? ?? 0, child: Text('${(p['top'] as List? ?? []).map((k) => reactions[k] ?? '').join()} ${count(likes)}', style: small)))),
+                if (likes > 0) InkWell(onTap: () => Native.push(WhoPage('post', p['id'] as int)), child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: StarPop('p${p['id']}', p['stars'] as int? ?? 0, party: p['party'] as int? ?? 0, child: Text('${(p['top'] as List? ?? []).map((k) => reactions[k] ?? '').join()} ${count(likes)}', style: small)))),
                 const SizedBox(width: 12),
                 Expanded(child: Text([if (comments > 0) '${count(comments)} comment${comments == 1 ? '' : 's'}', if (shares > 0) '${count(shares)} share${shares == 1 ? '' : 's'}'].join(' · '), textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: small)),
               ]),

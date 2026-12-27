@@ -350,7 +350,11 @@ class _RoomPageState extends State<RoomPage> with WidgetsBindingObserver {
     if (v == null || !mounted) return;
     final id = {'message_id': '${m['message_id']}'};
     try {
-      if (v == 'r:super' && m['i_reaction'] != 'super') { StarSeen.put('r${m['message_id']}', (_map(m['reactions'])['super'] as num? ?? 0).toInt() + 1); starBurst(context); }
+      for (final k in const ['super', 'newyear']) {
+        if (v != 'r:$k' || m['i_reaction'] == k) continue;
+        StarSeen.put('${k == 'super' ? '' : 'F'}r${m['message_id']}', (int.tryParse('${_map(m['reactions'])[k] ?? 0}') ?? 0) + 1);
+        celebrate(context, k);
+      }
       if (v.startsWith('r:')) _swap((await GkApi.room('react_message', {...id, 'reaction': v.substring(2)}))['message_row']);
       if (v == 'reply') setState(() { _reply = m; _edit = null; });
       if (v == 'copy') { await Clipboard.setData(ClipboardData(text: text)); if (mounted) Native.say(context, 'Copied'); }
@@ -425,7 +429,7 @@ class _RoomPageState extends State<RoomPage> with WidgetsBindingObserver {
           else if (type == 'voice' || type == 'audio') FilledButton.tonalIcon(onPressed: () => openVideo(context, src), icon: const Icon(Icons.play_arrow), label: Text(type == 'voice' ? 'Voice message' : 'Audio'))
           else if (type.isNotEmpty) FilledButton.tonalIcon(onPressed: () => Native.open(type == 'location' && !src.startsWith('http') ? 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(src)}' : src), icon: Icon(type == 'location' ? Icons.place_outlined : Icons.insert_drive_file_outlined), label: Text(type == 'location' ? 'Location' : 'File')),
           if (text.isNotEmpty) Container(margin: EdgeInsets.only(top: type.isEmpty ? 0 : 3), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), decoration: BoxDecoration(color: me ? Look.blue : c.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)), child: Text(text, style: TextStyle(fontSize: 15.5, height: 1.3, color: ink))),
-          if (re.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Wrap(spacing: 4, runSpacing: 4, children: [for (final e in re.entries) InkWell(borderRadius: BorderRadius.circular(12), onTap: () async { try { _swap((await GkApi.room('react_message', {'message_id': '${m['message_id']}', 'reaction': '${e.key}'}))['message_row']); } catch (x) { if (context.mounted) Native.say(context, x); } }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: m['i_reaction'] == e.key ? c.secondaryContainer : c.surfaceContainerHighest), child: StarPop('r${m['message_id']}', e.key == 'super' ? int.tryParse('${e.value}') ?? 0 : 0, child: Text('${reactions['${e.key}'] ?? '👍'} ${e.value}', style: const TextStyle(fontSize: 12.5)))))])),
+          if (re.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Wrap(spacing: 4, runSpacing: 4, children: [for (final e in re.entries) InkWell(borderRadius: BorderRadius.circular(12), onTap: () async { try { _swap((await GkApi.room('react_message', {'message_id': '${m['message_id']}', 'reaction': '${e.key}'}))['message_row']); } catch (x) { if (context.mounted) Native.say(context, x); } }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: m['i_reaction'] == e.key ? c.secondaryContainer : c.surfaceContainerHighest), child: StarPop('r${m['message_id']}', e.key == 'super' ? int.tryParse('${e.value}') ?? 0 : 0, party: e.key == 'newyear' ? int.tryParse('${e.value}') ?? 0 : 0, child: Text('${reactions['${e.key}'] ?? '👍'} ${e.value}', style: const TextStyle(fontSize: 12.5)))))])),
           Padding(padding: const EdgeInsets.only(top: 1, left: 4, right: 4), child: Text('${_Set.when(m['created_at'])}${m['is_edited'] == true ? ' · edited' : ''}', style: TextStyle(fontSize: 11, color: c.onSurfaceVariant))),
         ])))),
       ]),
