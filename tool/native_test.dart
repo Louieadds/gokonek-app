@@ -1711,10 +1711,10 @@ void main() {
     expect(find.text('Choose a category.'), findsWidgets);
     await t.pump(const Duration(seconds: 5));
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, 'Group name'), 'Laptop Repair!');
+    await t.enterText(find.byType(TextField).first, 'Laptop Repair!');
     await settle(t);
     expect(find.text('gokonek.com/groups/laptoprepair'), findsOneWidget);
-    await tap(find.text('Category'));
+    await tap(find.textContaining('Category').first);
     await tap(find.text('Local Community').last);
     await find_('Closed');
     await tap(find.text('Closed'));
