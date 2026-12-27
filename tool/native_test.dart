@@ -37,6 +37,7 @@ import 'package:gokonek_app/native/explore.dart';
 import 'package:gokonek_app/native/extras.dart';
 import 'package:gokonek_app/native/form.dart';
 import 'package:gokonek_app/native/funding.dart';
+import 'package:gokonek_app/native/pagecare.dart';
 import 'package:gokonek_app/native/pages.dart';
 import 'package:gokonek_app/native/spaceedit.dart';
 import 'package:gokonek_app/native/import.dart';
@@ -106,8 +107,8 @@ Future<Json> sample(String a, Map<String, String> q) async {
       };
     case 'reels': return {'ok': true, 'items': [post(20, {'video': {'thumb': '', 'src': '', 'kind': 'reel', 'vid': 1}}), {'type': 'ad', 'ad': 5, 'token': 'r', 'name': 'Shop', 'avatar': '', 'title': 'T', 'text': 'x', 'url': 'https://example.com', 'video': {'src': '', 'thumb': ''}, 'cta': 'Shop Now'}], 'more': false};
     case 'chats': return {'ok': true, 'items': [for (var i = 1; i < 4; i++) {'id': i, 'name': long, 'avatar': '', 'group': i == 3, 'uid': 9, 'online': true, 'unread': i == 1, 'last': long, 'ago': 90, 'web': false, 'link': 'https://gokonek.com/messages/$i'}], 'more': false};
-    case 'chat': return {'ok': true, 'chat': {'id': 1, 'name': long, 'avatar': '', 'group': true, 'uid': 9, 'online': true, 'web': false, 'link': 'https://gokonek.com/messages/1'}, 'typing': 'Ana', 'seen': 'Ana', 'more': false, 'reacts': faces, 'messages': [message(1, {'react': 'love', 'marks': [['❤️', 3], ['🌟', 1]]}), message(2), message(3, {'text': '', 'image': 'x'}), message(4, {'text': '', 'video': 'x'}), message(5, {'text': '', 'voice': 'x'}), message(6, {'product': {'id': 7, 'name': 'Laptop', 'price': '₱9,000', 'image': ''}}), message(7, {'text': '📎 $long.pdf', 'file': {'url': 'https://gokonek.com/f', 'name': '$long.pdf', 'size': 2500000}}), message(8, {'text': '📍 My location\nhttps://www.google.com/maps?q=14.100000,120.960000'})]};
-    case 'comments': return {'ok': true, 'post': post(int.parse(q['id']!), q['id'] == '7' ? {'product': product} : {}), 'comments': [comment(1, [comment(2)]), comment(3)], 'more': false};
+    case 'chat': return {'ok': true, if (q['id'] == '204') 'care': shop.bar(), 'chat': {'id': q['id'] == '204' ? 204 : 1, 'name': long, 'avatar': '', 'group': true, 'uid': 9, 'online': true, 'web': false, 'link': 'https://gokonek.com/messages/1'}, 'typing': 'Ana', 'seen': 'Ana', 'more': false, 'reacts': faces, 'messages': [message(1, {'react': 'love', 'marks': [['❤️', 3], ['🌟', 1]]}), message(2), message(3, {'text': '', 'image': 'x'}), message(4, {'text': '', 'video': 'x'}), message(5, {'text': '', 'voice': 'x'}), message(6, {'product': {'id': 7, 'name': 'Laptop', 'price': '₱9,000', 'image': ''}}), message(7, {'text': '📎 $long.pdf', 'file': {'url': 'https://gokonek.com/f', 'name': '$long.pdf', 'size': 2500000}}), message(8, {'text': '📍 My location\nhttps://www.google.com/maps?q=14.100000,120.960000'})]};
+    case 'comments': return {'ok': true, 'post': post(int.parse(q['id']!), q['id'] == '7' ? {'product': product} : {}), 'comments': [if (q['id'] == '11') {...comment(3), 'can_delete': false, 'can_edit': false, 'hidden': false, 'care': {'page': 11, 'user': 9, 'admin': true, 'team': false}} else ...[comment(1, [comment(2)]), comment(3)]], 'more': false};
     case 'profile': return {'ok': true, 'user': {'id': 9, 'username': 'ana', 'name': long, 'avatar': '', 'cover': '', 'verified': true, 'bio': 'Hello', 'friends': 5, 'followers': 1200, 'posts': 3, 'rel': 'asked', 'friends_on': true, 'following': true, 'chat_web': false, 'url': 'https://gokonek.com/ana'}, 'posts': [post(30)], 'more': false};
     case 'notifs': return {'ok': true, 'items': [{'id': 1, 'name': long, 'avatar': '', 'text': 'liked your post', 'ago': 5, 'unread': true, 'url': 'https://gokonek.com/posts/1'}], 'requests': [{'id': 4, 'name': long, 'avatar': ''}], 'more': false};
     case 'market': return {'ok': true, 'items': [for (var i = 1; i < 8; i++) listing(i)], 'cats': [{'id': 1, 'name': 'Cars'}], 'more': false};
@@ -448,11 +449,66 @@ void main() {
     final d = shop.sent.last; // everything goes along, because the website clears what is missing
     expect([d['phone'], d['location'], d['whatsapp'], d['quote'], d['mode'], d['lat'], d['open[1]'], d['from[1]'], d['to[5]'], d['open[7]'], d['s_name[0]'], d['q[0]'], d['a[0]']], ['0917 000 0000', 'Tagaytay City', '639170000000', '1', 'days', '14.1', '1', '07:00', '20:00', null, 'Kapeng barako', 'May delivery ba?', 'Opo.']);
     await open(const PageTeamPage('sample11'));
-    await t.scrollUntilVisible(find.widgetWithText(FilledButton, 'Add'), 150, scrollable: find.byType(Scrollable).first); await settle(t);
-    await t.tap(find.widgetWithText(FilledButton, 'Add')); await settle(t);
+    await t.scrollUntilVisible(find.widgetWithText(FilledButton, 'Invite'), 150, scrollable: find.byType(Scrollable).first); await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Invite')); await settle(t);
     await t.tap(find.text('Moderator').last); await settle(t);
     expect(shop.sent.lastWhere((q) => q['path']!.contains('do=team&'))['role'], 'moderator');
+    await t.scrollUntilVisible(find.text('Waiting for their answer (1)'), -150, scrollable: find.byType(Scrollable).first); await settle(t); // nobody is on a team before saying yes
+    await t.tap(find.text('Take back')); await settle(t);
+    await t.tap(find.text('Take back').last); await settle(t);
+    expect(shop.sent.any((q) => q['path']!.contains('do=invite_cancel') && q['user'] == '3'), true);
     await t.scrollUntilVisible(find.text('On the team (3)'), -150, scrollable: find.byType(Scrollable).first);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Pages: hidden comments, blocked people, replies, and an invitation to the team', (t) async {
+    small(t);
+    shop = PagesSample((_) => '', (s) => s);
+    Future<void> open(Widget w) async { await t.pumpWidget(const SizedBox()); await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(false), home: w)); await settle(t); }
+    await open(const PageManagePage('sample11'));
+    await t.tap(find.text('Show')); await settle(t);
+    expect([shop.sent.last['comment'], shop.sent.last['hide']], ['1031', '']);
+    expect(find.text('No hidden comments'), findsOneWidget);
+    await open(const PageManagePage('sample11', show: 'people'));
+    await t.tap(find.text('Unblock')); await settle(t);
+    expect(shop.sent.lastWhere((q) => q['path']!.contains('do=block'))['days'], '-1');
+    expect(find.text('Unblock'), findsNothing);
+    await open(const PageManagePage('sample11', show: 'replies'));
+    await t.tap(find.text('Save Changes')); await settle(t);
+    expect([for (final k in const ['auto', 'text', 'words', 'replies[0]']) shop.sent.last[k]], ['closed', 'Hi {name}, sarado pa po kami.', 'followers\nutang', 'Opo, available pa po.']);
+    // the one who was invited says yes on the page itself
+    await open(const SpacePage('page', 'sample12'));
+    expect(find.text('Paolo Sample invited you to be Editor'), findsOneWidget);
+    await t.tap(find.text('Accept')); await settle(t);
+    expect(shop.sent.lastWhere((q) => q['path']!.contains('do=invite_answer'))['yes'], '1');
+    expect(find.text('Accept'), findsNothing);
+    await open(const SpacePage('page', 'sample13'));
+    await t.tap(find.text('Appeal to GoKonek')); await settle(t);
+    await t.enterText(find.byType(TextField).first, 'Ako po ang gumawa ng page na ito.');
+    await t.tap(find.text('Send code')); await settle(t);
+    await t.enterText(find.byType(TextField).last, '123456');
+    await t.tap(find.text('Send appeal')); await settle(t);
+    expect([shop.sent.last['path']!.contains('do=appeal_send&id=13'), shop.sent.last['code']], [true, '123456']);
+    // the password goes along only with the offer
+    await open(const PageOwnerPage(11, 'Kape', [{'id': 6, 'name': 'Mika Sample'}]));
+    await t.tap(find.text('Offer the page')); await settle(t);
+    expect(shop.sent.any((q) => q['path']!.contains('do=owner_offer')), false);
+    // the menu of a comment on a post of the page
+    await open(const PostPage(id: 11));
+    await t.scrollUntilVisible(find.byTooltip('More').last, 200, scrollable: find.byType(Scrollable).first); await settle(t);
+    await t.tap(find.byTooltip('More').last); await settle(t);
+    await t.tap(find.text('Hide comment')); await settle(t);
+    expect([shop.sent.last['comment'], shop.sent.last['hide']], ['3', '1']);
+    expect(find.text('Hidden from others'), findsOneWidget);
+    // above a chat of the page: a saved reply goes into the message box, and is not sent by itself
+    final n = shop.sent.length;
+    await open(const ChatPage(chat: 204, name: 'Aira'));
+    await t.tap(find.text('Saved replies')); await settle(t);
+    await t.tap(find.text('Opo, available pa po.')); await settle(t);
+    expect(find.widgetWithText(TextField, 'Opo, available pa po.'), findsOneWidget);
+    expect(shop.sent.length, n);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 6));
@@ -529,6 +585,11 @@ void main() {
     expect([for (final q in shop.sent) q['dry']], ['1', null]);
     expect([shop.sent.last['handle'], shop.sent.last['id'], shop.sent.last['amount'], shop.sent.last['agree'], shop.sent.last['place']], ['funding', '954', '8000', '1', 'hospital']);
     expect(FundingSend.now.value, isNull);
+    await open(const FundingFormPage()); // the ready cover follows what the request is for
+    await t.scrollUntilVisible(find.text('What is it for? *'), 100, scrollable: find.byType(Scrollable).first); await settle(t);
+    await t.tap(find.text('What is it for? *')); await settle(t);
+    await t.tap(find.text('Calamity').last); await settle(t);
+    await t.scrollUntilVisible(find.text('Change photo'), 200, scrollable: find.byType(Scrollable).first);
     shop.verified = false;
     await open(const FundingFormPage());
     expect(find.text('Get Verified first'), findsOneWidget);
@@ -2685,7 +2746,7 @@ void main() {
     'rooms': const RoomsPage(), 'room': const RoomPage(61), 'channel': const RoomPage(63), 'room info': RoomInfoPage(61, RoomSample((_) => '', (_) => long).room({'do': 'get_chat'})), 'live map': const LiveMapPage(),
     'post': const PostPage(id: 1), 'product': const PostPage(id: 7), 'profile': const ProfilePage(id: 9), 'chat': const ChatPage(chat: 1, to: 9, name: 'Ana'),
     'settings': const SettingsPage(), 'site page': const SitePage('/goauto/listing/1'), 'pop-up form': const FormPage(modal: 'modules/add.php?type=group'), 'write a post': const ComposePage(), 'my day': const StoryCompose(), 'sell': const SellPage(), 'import many': const ManyPage(), 'import a listing': const ImportPage(left: 5), 'no imports left': const ImportPage(left: 0),
-    'saved': postsPage('saved'), 'people': const PeoplePage(), 'requests': const PeoplePage(at: 1), 'pages': const PagesPage(), 'pages near me': const PagesPage(tab: 'near'), 'my pages': const PagesPage(at: 2), 'page': const SpacePage('page', 'sample12'), 'my page': const SpacePage('page', 'sample11'), 'quote': const QuotePage(12, long, [long]), 'quote requests': const PageRequestsPage('sample11'), 'business details': const PageDetailsPage('sample11'), 'page team': const PageTeamPage('sample11'), 'page posts': PageShowPage(11, [{'key': 'market', 'name': long, 'n': 3, 'on': true}]), 'page invites': const PageInvitePage('sample11'), 'funding': const FundingPage(), 'my funding': const FundingPage(mine: true), 'funding post': const PostPage(id: 951), 'my funding post': const PostPage(id: 954), 'donate': DonatePage(951, const {'title': long, 'for': long, 'pct': 20, 'raised': '₱100', 'goal': '₱500', 'donations': 2, 'fee': 10}), 'ask for help': const FundingFormPage(), 'edit a request': const FundingFormPage(id: 954), 'withdraw': const WithdrawPage('wallet'), 'withdraw donations': const WithdrawPage('funding'), 'joined': const SpacesPage(at: 1), 'events': const EventsPage(), 'calendar': const EventsPage(at: 1), 'my events': const EventsPage(at: 2), 'event': const EventPage(1), 'going': const EventPage(2), 'tickets': const EventPage(3), 'watch': const BrowsePage('watch'), 'jobs': const JobsPage(), 'companies': const JobsPage(at: 1), 'my applications': const JobsPage(at: 2), 'my job posts': const JobsPage(at: 3), 'job': const JobPage(700), 'job, applied': const JobPage(702), 'job, mine': const JobPage(703), 'apply': const ApplyPage(700), 'post a job': const JobFormPage(), 'edit a job': const JobFormPage(id: 703), 'applicants': const ApplicantsPage(703), 'company': const CompanyPage(1), 'company form': const CompanyFormPage(id: 1), 'job alerts': const JobAlertsPage(), 'blogs': const BrowsePage('blogs'), 'games': const GamesPage(), 'ai': const AiPage(), 'notes': const NotesPage(), 'tasks': const NotesPage(at: 1), 'reminders': const NotesPage(at: 2), 'note': const NotePage(1), 'rich note': const NotePage(2), 'my day hub': MyDayPage(Paged('home')..start()), 'friends': friendsPage(9, long), 'groups': const SpacesPage(), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'group requests': const GroupRequestsPage('x'), 'group rules': const GroupRulesPage('x'), 'group members': const GroupMembersPage('x'), 'group blocked': const GroupBlockedPage('x'), 'appeals': const GroupAppealsPage(), 'appeal form': const AppealPage({'id': 7, 'title': long}), 'group history': const GroupHistoryPage('x'), 'decline': const Scaffold(body: DeclineSheet(long, [long, long])), 'photos': const PhotosPage(9),
+    'saved': postsPage('saved'), 'people': const PeoplePage(), 'requests': const PeoplePage(at: 1), 'pages': const PagesPage(), 'pages near me': const PagesPage(tab: 'near'), 'my pages': const PagesPage(at: 2), 'page': const SpacePage('page', 'sample12'), 'my page': const SpacePage('page', 'sample11'), 'quote': const QuotePage(12, long, [long]), 'quote requests': const PageRequestsPage('sample11'), 'business details': const PageDetailsPage('sample11'), 'page team': const PageTeamPage('sample11'), 'page, invited': const SpacePage('page', 'sample12'), 'page, appeal': const SpacePage('page', 'sample13'), 'page manage': const PageManagePage('sample11'), 'page people': const PageManagePage('sample11', show: 'people'), 'page replies': const PageManagePage('sample11', show: 'replies'), 'page history': const PageManagePage('sample11', show: 'history'), 'page owner': const PageOwnerPage(11, long, [{'id': 6, 'name': long}]), 'page chat': const ChatPage(chat: 204, name: long), 'page posts': PageShowPage(11, [{'key': 'market', 'name': long, 'n': 3, 'on': true}]), 'page invites': const PageInvitePage('sample11'), 'funding': const FundingPage(), 'my funding': const FundingPage(mine: true), 'funding post': const PostPage(id: 951), 'my funding post': const PostPage(id: 954), 'donate': DonatePage(951, const {'title': long, 'for': long, 'pct': 20, 'raised': '₱100', 'goal': '₱500', 'donations': 2, 'fee': 10}), 'ask for help': const FundingFormPage(), 'edit a request': const FundingFormPage(id: 954), 'withdraw': const WithdrawPage('wallet'), 'withdraw donations': const WithdrawPage('funding'), 'joined': const SpacesPage(at: 1), 'events': const EventsPage(), 'calendar': const EventsPage(at: 1), 'my events': const EventsPage(at: 2), 'event': const EventPage(1), 'going': const EventPage(2), 'tickets': const EventPage(3), 'watch': const BrowsePage('watch'), 'jobs': const JobsPage(), 'companies': const JobsPage(at: 1), 'my applications': const JobsPage(at: 2), 'my job posts': const JobsPage(at: 3), 'job': const JobPage(700), 'job, applied': const JobPage(702), 'job, mine': const JobPage(703), 'apply': const ApplyPage(700), 'post a job': const JobFormPage(), 'edit a job': const JobFormPage(id: 703), 'applicants': const ApplicantsPage(703), 'company': const CompanyPage(1), 'company form': const CompanyFormPage(id: 1), 'job alerts': const JobAlertsPage(), 'blogs': const BrowsePage('blogs'), 'games': const GamesPage(), 'ai': const AiPage(), 'notes': const NotesPage(), 'tasks': const NotesPage(at: 1), 'reminders': const NotesPage(at: 2), 'note': const NotePage(1), 'rich note': const NotePage(2), 'my day hub': MyDayPage(Paged('home')..start()), 'friends': friendsPage(9, long), 'groups': const SpacesPage(), 'search': const SearchPage(q: 'laptop'), 'group': const SpacePage('group', 'x'), 'group requests': const GroupRequestsPage('x'), 'group rules': const GroupRulesPage('x'), 'group members': const GroupMembersPage('x'), 'group blocked': const GroupBlockedPage('x'), 'appeals': const GroupAppealsPage(), 'appeal form': const AppealPage({'id': 7, 'title': long}), 'group history': const GroupHistoryPage('x'), 'decline': const Scaffold(body: DeclineSheet(long, [long, long])), 'photos': const PhotosPage(9),
     'my day viewer': StoryPage(days(), 0, plus: plus), 'music': const MusicPage(), 'close friends': const CloseFriendsPage(), 'scheduled': const ScheduledDayPage(), 'archive': const ArchivePage(), 'who': const WhoPage('post', 1), 'pick people': const PickPeople(title: long, button: 'Next'),
     'notifications': const NotifsPage(), 'market': const MarketPage(), 'explore': const ExplorePage(), 'hearts': HeartsPage(Kept.hearts, long), 'module': ModulePage('goauto', modules.first),
   };

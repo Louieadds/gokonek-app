@@ -27,6 +27,7 @@ import 'livemap.dart';
 import 'match.dart';
 import 'more.dart';
 import 'notes.dart';
+import 'pagecare.dart';
 import 'pages.dart';
 import 'people.dart';
 import 'plan.dart';
@@ -278,7 +279,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
       if (a == 'pages' && s.length == 3 && s[2] == 'invites') w = PageInvitePage(s[1]);
     }
     if (a == 'pages' && s.length == 3 && s[2] == 'settings') w = PageEditPage(s[1]);
-    if (a == 'pages' && s.length == 3 && s[2] == 'requests') w = PageRequestsPage(s[1], state: q['state'] ?? '');
+    if (a == 'pages' && s.length == 3 && s[2] == 'requests') w = const ['comments', 'people', 'replies', 'history'].contains(q['show']) ? PageManagePage(s[1], show: q['show']!) : PageRequestsPage(s[1], state: q['state'] ?? '');
     if (a == 'pages' && s.length == 2 && q['tab'] == 'invites') w = const PagesPage(at: 1, tab: 'invites');
     if (a == 'funding' && one) w = FundingPage(mine: q['view'] == 'mine', kind: q['kind'] ?? '', near: q['sort'] == 'near', find: q['query'] ?? '');
     if (q.isEmpty) {

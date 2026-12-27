@@ -12,6 +12,7 @@ import '../config.dart';
 import 'api.dart';
 import 'extras.dart';
 import 'look.dart';
+import 'pagecare.dart';
 import 'place.dart';
 import 'post.dart';
 import 'profile.dart';
@@ -118,7 +119,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   final _scroll = ScrollController();
   List<Json> _m = [];
   final List<Json> _out = []; // on their way
-  Json _chat = {};
+  Json _chat = {}, _care = {}; // care: the tools of a page's team
   bool _tools = false; // the website can delete for me, delete all and take spam reports
   List _faces = const []; // [key, emoji, name]: the reactions the website offers
   String _typing = '', _seen = '', _key = '';
@@ -337,6 +338,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         _key = '${j['key'] ?? ''}';
         _faces = j['reacts'] as List? ?? const [];
         _tools = j['tools'] == true;
+        _care = j['care'] is Map ? Map<String, dynamic>.from(j['care'] as Map) : {};
         _typing = '${j['typing'] ?? ''}';
         _seen = '${j['seen'] ?? ''}';
         _loaded = true;
@@ -466,6 +468,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         ],
       ),
       body: Column(children: [
+        if (_care.isNotEmpty) PageChatBar(_care, put: (s) => _text.value = TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length)), done: _load),
         Expanded(
           child: !_loaded && _out.isEmpty && _m.isEmpty
               ? Center(child: _error == null ? const CircularProgressIndicator() : Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)))
@@ -596,6 +599,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 ),
               )
             else if (m['marks'] == null && (m['top'] as List? ?? []).isNotEmpty) Text([for (final r in m['top'] as List) reactions['$r'] ?? ''].join(), style: const TextStyle(fontSize: 15)),
+            if ('${m['by'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(8, 2, 8, 0), child: Text('${m['by']}', style: TextStyle(fontSize: 11.5, color: c.onSurfaceVariant))),
             if (failed != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(failed, style: TextStyle(fontSize: 12, color: c.error))),
             if (seen) Padding(padding: const EdgeInsets.only(top: 2), child: Text('Seen', style: TextStyle(fontSize: 11.5, color: c.onSurfaceVariant))),
           ]),
