@@ -69,7 +69,7 @@ bool fireworks(BuildContext context) {
   _showing = true;
   _lastSky = DateTime.now();
   late final OverlayEntry e;
-  e = OverlayEntry(builder: (_) => Positioned(left: 0, right: 0, bottom: 0, height: m.size.height * .55, child: IgnorePointer(child: ExcludeSemantics(child: _Hanabi(() { _showing = false; e.remove(); })))));
+  e = OverlayEntry(builder: (_) => Positioned(left: 0, right: 0, bottom: 0, height: (m.size.height * .55).floorToDouble(), child: IgnorePointer(child: ExcludeSemantics(child: _Hanabi(() { _showing = false; e.remove(); })))));
   over.insert(e);
   return true;
 }
@@ -246,7 +246,7 @@ class _HanabiState extends State<_Hanabi> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_made) { _made = true; final z = MediaQuery.sizeOf(context); _make(Size(z.width, z.height * .55)); }
+    if (!_made) { _made = true; final z = MediaQuery.sizeOf(context); _make(Size(z.width, (z.height * .55).floorToDouble())); }
   }
 
   @override
@@ -371,7 +371,7 @@ class _HanabiPaint extends CustomPainter {
   void paint(Canvas c, Size s) {
     final now = t.value * _HanabiState.long, show = (now / .4).clamp(0.0, 1.0) * ((_HanabiState.long - now) / .5).clamp(0.0, 1.0);
     final all = Offset.zero & s, w = s.width, h = s.height;
-    c.saveLayer(all, Paint()); // the top edge fades into the page
+    c.saveLayer(all.inflate(2), Paint()); // the top edge fades into the page
     c.clipRect(all);
     c.drawRect(all, Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(0, h), [for (final x in const [0xFF02040F, 0xFF070C26, 0xFF141537, 0xFF33274A]) Color(x).withValues(alpha: show)], const [0, .45, .68, .88]));
     for (final (x, y, z, b, k) in o._sky) {
@@ -419,7 +419,7 @@ class _HanabiPaint extends CustomPainter {
     _flush(c, thin, ui.PointMode.lines, 6, BlendMode.plus, .1); // the light around them
     _flush(c, fat, ui.PointMode.lines, 8, BlendMode.plus, .1);
     _greeting(c, s, now - _HanabiState._boom, now, show);
-    c.drawRect(all, Paint()..blendMode = BlendMode.dstIn..shader = ui.Gradient.linear(Offset.zero, Offset(0, h * .16), const [Color(0x00000000), Color(0x33000000), Color(0xBB000000), Color(0xFF000000)], const [0, .25, .62, 1]));
+    c.drawRect(all.inflate(2), Paint()..blendMode = BlendMode.dstIn..shader = ui.Gradient.linear(Offset.zero, Offset(0, h * .16), const [Color(0x00000000), Color(0x33000000), Color(0xBB000000), Color(0xFF000000)], const [0, .25, .62, 1]));
     c.restore();
   }
 
