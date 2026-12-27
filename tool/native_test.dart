@@ -756,9 +756,9 @@ void main() {
     sent.clear();
     await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const PostPage(id: 1)));
     await settle(t);
-    await t.scrollUntilVisible(find.text('Like').first, 200, scrollable: find.byType(Scrollable).first);
+    await t.scrollUntilVisible(find.text('Comment 1'), 200, scrollable: find.byType(Scrollable).first);
     await settle(t);
-    await hold(find.text('Like').first);
+    await hold(find.text('Comment 1'));
     expect(sent, ['react_comment super']);
     await t.pumpWidget(const SizedBox());
     sent.clear();

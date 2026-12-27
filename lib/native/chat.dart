@@ -140,7 +140,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     _start();
   }
 
-  void _start() => _tick ??= Timer.periodic(const Duration(seconds: 4), (_) => _load());
+  void _start() => _tick ??= Timer.periodic(const Duration(seconds: 4), (_) { if (!HoldSuper.now) _load(); });
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {

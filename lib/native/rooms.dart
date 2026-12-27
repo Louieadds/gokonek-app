@@ -221,7 +221,7 @@ class _RoomPageState extends State<RoomPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _t.addListener(_tell);
     _start();
-    _tick = Timer.periodic(const Duration(seconds: 4), (_) => _poll());
+    _tick = Timer.periodic(const Duration(seconds: 4), (_) { if (!HoldSuper.now) _poll(); });
   }
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) { if (s == AppLifecycleState.resumed) _poll(); }

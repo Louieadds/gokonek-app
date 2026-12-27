@@ -406,6 +406,10 @@ class _HanabiPaint extends CustomPainter {
 class HoldSuper extends StatefulWidget {
   final VoidCallback? less, more;
   final Widget child;
+
+  /// Something is held right now: a chat waits with its next look for new messages, so nothing moves under the finger.
+  static bool now = false;
+
   const HoldSuper({super.key, this.less, required this.more, required this.child});
   @override
   State<HoldSuper> createState() => _HoldSuperState();
@@ -416,8 +420,10 @@ class _HoldSuperState extends State<HoldSuper> {
   Timer? _wait;
   OverlayEntry? _sign;
   bool _on = false;
+  VoidCallback? _less; // of what was under the finger when it came down
 
   void _stop() {
+    if (_on) HoldSuper.now = false;
     _on = false;
     _wait?.cancel();
     _sign?.remove();
@@ -428,7 +434,9 @@ class _HoldSuperState extends State<HoldSuper> {
     _stop();
     HapticFeedback.selectionClick();
     if (widget.more == null) { widget.less?.call(); return; }
-    _on = true;
+    _on = HoldSuper.now = true;
+    _less = widget.less;
+    final more = widget.more;
     final over = Overlay.maybeOf(context, rootOverlay: true), size = MediaQuery.sizeOf(context), p = d.globalPosition;
     if (over != null) {
       _sign = OverlayEntry(builder: (_) => Positioned(
@@ -444,14 +452,14 @@ class _HoldSuperState extends State<HoldSuper> {
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       _held = p;
-      try { widget.more?.call(); } finally { _held = null; }
+      try { more?.call(); } finally { _held = null; }
     });
   }
 
   void _end(LongPressEndDetails d) {
     if (!_on) return;
     _stop();
-    widget.less?.call();
+    _less?.call();
   }
 
   @override
