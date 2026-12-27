@@ -17,7 +17,8 @@ const pageRoles = {'admin': 'Admin', 'owner': 'Owner', 'editor': 'Editor', 'mode
 /// How long ago, for a time the website gives in UTC.
 String _since(dynamic t) {
   final d = DateTime.tryParse('${'$t'.replaceFirst(' ', 'T')}Z');
-  return d == null ? '' : ago(DateTime.now().toUtc().difference(d).inSeconds.clamp(0, 1 << 40));
+  final s = d == null ? 0 : DateTime.now().toUtc().difference(d).inSeconds;
+  return d == null ? '' : ago(s < 0 ? 0 : s);
 }
 
 /// Mutes, blocks or lets someone back. True when it was done.

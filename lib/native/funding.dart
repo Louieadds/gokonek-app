@@ -126,7 +126,7 @@ class _FundingPageState extends State<FundingPage> {
           TopTabs(const [('Discover', 0), ('My Requests', 0)], _tab, (i) { if (i == _tab) return; _tab = i; _again(); }),
           const FundingBar(),
           if (_tab == 0) ...[
-            Hero2(id: 'funding', title: 'Funding', text: 'Help someone in need. GoKonek checks every request first.', color: _green, hint: 'Search a request or a name', search: _q, go: _again),
+            Hero2(id: 'funding', title: 'Funding', text: 'Help someone in need. GoKonek checks every request first.', color: Look.blue, hint: 'Search a request or a name', search: _q, go: _again),
             Pills([('All', _kind.isEmpty, () { _kind = ''; _again(); }), ('Almost there', _kind == 'near', () { _kind = 'near'; _again(); }), for (final k in _kinds) ('${k[1]}', _kind == '${k[0]}', () { _kind = '${k[0]}'; _again(); })]),
           ],
           const SizedBox(height: 6),
