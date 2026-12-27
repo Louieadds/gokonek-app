@@ -9,6 +9,7 @@ import 'look.dart';
 import 'more.dart';
 import 'save.dart';
 import 'share_out.dart';
+import 'spaceedit.dart';
 import 'place.dart';
 import 'widgets.dart';
 
@@ -389,8 +390,10 @@ class _SpacesPageState extends State<SpacesPage> {
   }
 
   Future<void> _create([int cat = 0]) async {
-    final ok = await Native.push<bool>(FormPage(modal: 'modules/add.php?type=group', fill: {if (cat > 0) 'category': '$cat'}));
-    if (ok == true) { _tab = 2; _chip = ''; _again(); }
+    final name = await Native.push<String>(GroupNewPage(category: cat));
+    if (name == null || !mounted) return;
+    _tab = 2; _chip = ''; _again();
+    await Native.push(SpacePage('group', name));
   }
 
   Future<void> _category() async {

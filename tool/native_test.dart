@@ -38,6 +38,7 @@ import 'package:gokonek_app/native/extras.dart';
 import 'package:gokonek_app/native/form.dart';
 import 'package:gokonek_app/native/funding.dart';
 import 'package:gokonek_app/native/pages.dart';
+import 'package:gokonek_app/native/spaceedit.dart';
 import 'package:gokonek_app/native/import.dart';
 import 'package:gokonek_app/native/many.dart';
 import 'package:gokonek_app/native/share_in.dart';
@@ -183,6 +184,7 @@ Future<Json> sample(String a, Map<String, String> q) async {
   if (a == 'group_members') return {'ok': true, 'uid': 3, 'id': 4, 'title': long, 'privacy': 'closed', 'count': 1200, 'more': false, 'items': [for (final (i, n) in ['owner', 'admin', 'member'].indexed) {'id': 20 + i, 'name': i == 2 ? 'Ben Cruz' : long, 'username': n, 'image': '', 'verified': true, 'owner': i == 0, 'admin': i < 2}]};
   if (a == 'group_pending') return {'ok': true, 'id': 4, 'title': long, 'me': 'mod', 'more': false, 'items': [post(71), post(72)]};
   if (a == 'group_requests') return {'ok': true, 'id': 4, 'title': long, 'privacy': 'closed', 'reasons': [long, 'We are full right now.'], 'more': false, 'items': [{'id': 9, 'name': long, 'username': 'ana', 'image': '', 'verified': true, 'agreed': true, 'answers': [[long, long]]}, {'id': 10, 'name': long, 'username': 'ben', 'image': '', 'verified': false, 'agreed': false, 'answers': []}]};
+  if (a == 'group_new') return {'ok': true, 'address': 'laptop.repair2', 'country': '174', 'language': '1', 'categories': [['19', long], ['20', 'Local Community']], 'countries': [['174', 'Philippines']], 'languages': [['1', 'English']]};
   if (a == 'group_edit') return {'ok': true, 'id': 4, 'title': long, 'name': 'x', 'about': long, 'privacy': 'closed', 'privacy_was': 'closed', 'category': '19', 'country': '174', 'language': '1', 'chat': false, 'publish': true, 'approve': true, 'avatar': '', 'cover': '', 'own_avatar': true, 'own_cover': false, 'asks': 2, 'waits': 1, 'owner': true, 'can_chat': true, 'can_earn': true, 'categories': [['19', long], ['20', 'Local Community']], 'countries': [['174', 'Philippines']], 'languages': [['1', 'English']]};
   if (a == 'group_settings') return {'ok': true, 'id': 4, 'title': long, 'privacy': 'closed', 'rules': ['Be kind', long], 'questions': [long], 'site': [long, long], 'sets': [{'name': 'Community', 'rules': ['Be kind', 'Help others']}]};
   if (a == 'group_rules') return {'ok': true, 'title': long, 'privacy': 'closed', 'join': true, 'rules': [for (var i = 0; i < 8; i++) long], 'questions': [long, 'Where are you from?']};
@@ -1693,6 +1695,79 @@ void main() {
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Create a group', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[];
+    GkApi.sample = (a, q) async { if (a == 'post') { sent.add(q); return {'ok': true, 'go': 'https://gokonek.com/groups/${q['username']}'}; } return sample(a, q); };
+    String? back = 'open';
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Builder(builder: (c) => TextButton(onPressed: () async => back = await Navigator.push<String>(c, MaterialPageRoute(builder: (_) => const GroupNewPage())), child: const Text('go')))));
+    Future<void> tap(Finder f) async { await t.ensureVisible(f); await settle(t); await t.tap(f); await settle(t); }
+    Future<void> find_(String s) async { await t.scrollUntilVisible(find.text(s), 200, scrollable: find.byType(Scrollable).first); await settle(t); }
+    await tap(find.text('go'));
+    await tap(find.widgetWithText(FilledButton, 'Create Group'));
+    expect(sent, isEmpty);
+    expect(find.text('Choose a category.'), findsWidgets);
+    await t.pump(const Duration(seconds: 5));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Group name'), 'Laptop Repair!');
+    await settle(t);
+    expect(find.text('gokonek.com/groups/laptoprepair'), findsOneWidget);
+    await tap(find.text('Category'));
+    await tap(find.text('Local Community').last);
+    await find_('Closed');
+    await tap(find.text('Closed'));
+    expect(t.takeException(), isNull);
+    await tap(find.widgetWithText(FilledButton, 'Create Group'));
+    final p = sent.single;
+    expect(p['path'], '/includes/ajax/modules/create.php?type=group&do=create');
+    expect([p['title'], p['username'], p['privacy'], p['category'], p['country'], p['language'], p['create_post']], ['Laptop Repair!', 'laptop.repair2', 'closed', '20', '174', '1', '1']);
+    expect(back, 'laptop.repair2');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+    GkApi.sample = sample;
+  });
+
+  testWidgets('Settings of a page', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[], demo = PagesSample((_) => '', (_) => long);
+    GkApi.sample = (a, q) async { if (a == 'post') { sent.add(q); return {'ok': true, 'go': 'https://gokonek.com/pages/${q['username'] ?? 'sample11'}'}; } return demo.answer(a, q) ?? await sample(a, q); };
+    String? back = 'open';
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Builder(builder: (c) => TextButton(onPressed: () async => back = await Navigator.push<String>(c, MaterialPageRoute(builder: (_) => const PageEditPage('sample11'))), child: const Text('go')))));
+    Future<void> tap(Finder f) async { await t.ensureVisible(f); await settle(t); await t.tap(f); await settle(t); }
+    Future<void> to(Finder f) async { await t.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).first); await settle(t); }
+    await tap(find.text('go'));
+    expect(t.takeException(), isNull);
+    await to(find.widgetWithText(TextField, 'Company'));
+    await t.enterText(find.widgetWithText(TextField, 'Company'), 'Sample Co');
+    await to(find.widgetWithText(TextField, 'Text on the button'));
+    await t.enterText(find.widgetWithText(TextField, 'Text on the button'), 'Order now');
+    await tap(find.widgetWithText(FilledButton, 'Save Changes'));
+    expect(sent, isEmpty); // the button needs its link
+    await t.pump(const Duration(seconds: 5));
+    await settle(t);
+    await to(find.widgetWithText(TextField, 'Link it opens'));
+    await t.enterText(find.widgetWithText(TextField, 'Link it opens'), 'example.com/order');
+    await tap(find.text('Green'));
+    expect(t.takeException(), isNull);
+    await tap(find.widgetWithText(FilledButton, 'Save Changes'));
+    expect([for (final x in sent) x['path']!.split('edit=')[1]], ['info&id=11', 'action&id=11']); // only what changed
+    expect([sent[0]['company'], sent[0]['phone'], sent[0]['location'], sent[0]['website']], ['Sample Co', '0917 000 0000', long, 'https://example.com']);
+    expect([sent[1]['action_text'], sent[1]['action_url'], sent[1]['action_color']], ['Order now', 'https://example.com/order', 'success']);
+    expect(back, 'sample11');
+    await t.pump(const Duration(seconds: 5));
+    await settle(t);
+    await tap(find.text('go'));
+    await to(find.text('Delete page'));
+    await tap(find.text('Delete page'));
+    expect(sent.length, 2); // asks first
+    await tap(find.widgetWithText(FilledButton, 'Delete page'));
+    expect([sent.last['path'], sent.last['handle'], sent.last['id']], ['/includes/ajax/modules/delete.php', 'page', '11']);
+    expect(back, '');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+    GkApi.sample = sample;
   });
 
   testWidgets('All settings of a group', (t) async {

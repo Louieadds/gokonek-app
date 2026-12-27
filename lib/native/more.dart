@@ -9,6 +9,7 @@ import 'lists.dart';
 import 'look.dart';
 import 'pages.dart';
 import 'save.dart';
+import 'spaceedit.dart';
 import 'widgets.dart';
 
 /// The one button of a member, group or page: its words, what it asks the website, and the state after it.
@@ -203,13 +204,13 @@ class _SpacePageState extends State<SpacePage> {
     if ((i == 0 || i == 3 || i == 6) && mounted) await _d.refresh();
   }
 
-  /// Everything about the group itself. A new address opens as a new page; a deleted group closes this one.
+  /// Everything about the group or page itself. A new address opens as a new screen; a deleted one closes this screen.
   Future<void> _settings() async {
-    final was = '${_group['url']}'.split('/').last, to = await Native.push<String>(GroupEditPage(was));
+    final was = '${_group['url']}'.split('/').last, to = await Native.push<String>(widget.kind == 'page' ? PageEditPage(was) : GroupEditPage(was));
     if (!mounted) return;
     if (to == null || to == was) return _d.refresh();
     Navigator.pop(context);
-    if (to.isNotEmpty) await Native.push(SpacePage('group', to));
+    if (to.isNotEmpty) await Native.push(SpacePage(widget.kind, to));
   }
 
   Json get _group => _d.first['space'] as Json;
@@ -239,7 +240,7 @@ class _SpacePageState extends State<SpacePage> {
                     ],
                   ],
                 )
-              else if (s != null) IconButton(tooltip: s['admin'] == true ? 'Settings' : 'Open on the website', icon: Icon(s['admin'] == true ? Icons.settings_outlined : Icons.open_in_new), onPressed: () => s['admin'] == true ? Native.open('${s['url']}/settings') : Native.openWeb('${s['url']}')),
+              else if (s != null) IconButton(tooltip: s['admin'] == true ? 'Settings' : 'Open on the website', icon: Icon(s['admin'] == true ? Icons.settings_outlined : Icons.open_in_new), onPressed: () => s['admin'] == true ? _settings() : Native.openWeb('${s['url']}')),
             ]),
             floatingActionButton: s?['post'] != true ? null : FloatingActionButton.extended(onPressed: () async { final ok = await Native.push<bool>(ComposePage(handle: widget.kind, id: s!['id'] as int, where: '${s['title']}')); if (ok == true) _d.refresh(); }, icon: const Icon(Icons.edit), label: const Text('Post')),
             body: PagedList(_d, header: s == null ? null : Column(children: [for (final a in s['appeal'] is List ? s['appeal'] as List : const []) if (a is Map) Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 0), child: AppealCard(a.cast<String, dynamic>(), done: _d.refresh)), _head(context, s), if (widget.kind == 'page' && _d.first['business'] is Map) PageBusiness(s, Map<String, dynamic>.from(_d.first['business'] as Map), reload: _d.refresh)]), empty: s?['open'] == false ? 'Join this group to see its posts.' : s?['paid'] == true ? 'Subscribe on the website to see the posts.' : 'No posts yet', item: (_, p, __) => FeedItem(p, key: ObjectKey(p), changed: () {})),
