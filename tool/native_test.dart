@@ -469,7 +469,8 @@ void main() {
     Future<void> open(Widget w) async { await t.pumpWidget(const SizedBox()); await t.pumpWidget(MaterialApp(key: UniqueKey(), navigatorKey: Native.nav, theme: gkTheme(false), home: w)); await settle(t); }
     await open(const PageManagePage('sample11'));
     await t.tap(find.text('Show')); await settle(t);
-    expect([shop.sent.last['comment'], shop.sent.last['hide']], ['1031', '']);
+    final shown = shop.sent.lastWhere((q) => q['path']!.contains('do=comment')); // the list is read again after it
+    expect([shown['comment'], shown['hide']], ['1031', '']);
     expect(find.text('No hidden comments'), findsOneWidget);
     await open(const PageManagePage('sample11', show: 'people'));
     await t.tap(find.text('Unblock')); await settle(t);
