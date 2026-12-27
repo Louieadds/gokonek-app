@@ -762,9 +762,61 @@ void main() {
     await t.tap(find.text('Trip'));
     await settle(t);
     expect(find.text('Hello highlight'), findsOneWidget);
+    expect(find.byTooltip('React 🌟'), findsNothing); // the website did not say that this member can
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('My Day and highlights: Superlike and Happy New Year, with a tap or held for 3 seconds', (t) async {
+    small(t);
+    partyClock = () => DateTime.utc(2026, 12, 28);
+    addTearDown(() => partyClock = DateTime.now);
+    final sent = <String>[];
+    var own = false;
+    GkApi.sample = (a, q) async {
+      if (q['do'] == 'p_react') { sent.add('${q['emoji']} ${q['media_id']} ${q['hl']}'); return {'ok': true}; }
+      if (q['do'] == 'p_viewers') return {'ok': true, 'count': 2, 'answers': [], 'people': [{'name': 'Ana', 'url': '/ana', 'pic': '', 'react': '🌟', 'ago': '1m'}, {'name': 'Ben', 'url': '/ben', 'pic': '', 'react': null, 'ago': '2m'}]};
+      if (q['do'] == 'hl_items') return {'owner': own, 'can': !own, 'faces': ['❤️', '🌟', '🎆'], 'highlight': {'id': 4, 'user_id': 9, 'title': 'Trip', 'items': [{'media_id': 1000000077, 'type': 'photo', 'src': '', 'preview': '', 'text': 'Hello highlight', 'time': '', 'music': null, 'react': null, 'sent': own ? ['🌟'] : []}]}};
+      if (q['do'] == 'hl_list') return {'highlights': [{'id': 4, 'title': 'Trip', 'cover': '', 'count': 1}]};
+      return sample(a, q);
+    };
+    Future<void> hold(int ms) async { final g = await t.startGesture(const Offset(180, 250)); await t.pump(const Duration(milliseconds: 600)); await t.pump(Duration(milliseconds: ms - 600)); await g.up(); await t.pump(const Duration(milliseconds: 50)); }
+    Future<void> open() async {
+      await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: Scaffold(body: Highlights(9, name: 'Ana', avatar: '', mine: own))));
+      await settle(t);
+      await t.tap(find.text('Trip')); await t.pump(); await t.pump(const Duration(milliseconds: 500));
+    }
+    // My Day: a hold of 2 seconds is only a pause, 3 seconds is a Superlike
+    dayWatched.clear();
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: StoryPage([{...days().first, 'uid': 9}], 0, plus: plus)));
+    await t.pump(const Duration(milliseconds: 500));
+    await hold(2000);
+    expect(sent, isEmpty);
+    await hold(3200);
+    expect(sent.single, startsWith('🌟'));
+    expect(sent.single, endsWith('null'));
+    await t.pumpWidget(const SizedBox()); await t.pump(const Duration(seconds: 8));
+    sent.clear();
+    // a highlight of a friend
+    await open();
+    await hold(3200);
+    expect(sent, ['🌟 1000000077 4']);
+    await t.tap(find.byTooltip('React 🎆')); await t.pump(const Duration(milliseconds: 100));
+    expect(sent.last, '🎆 1000000077 4');
+    await t.pumpWidget(const SizedBox()); await t.pump(const Duration(seconds: 9));
+    // my own: who reacted, and nothing to react with
+    own = true;
+    await open();
+    expect(find.byTooltip('React 🌟'), findsNothing);
+    await t.tap(find.textContaining('Reactions')); await t.pump(); await t.pump(const Duration(milliseconds: 600));
+    expect(find.text('1 reaction'), findsOneWidget);
+    expect(find.text('Ana'), findsOneWidget);
+    expect(find.text('Ben'), findsNothing);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 9));
+    StarSeen.reset();
   });
 
   testWidgets('My profile: who can see each line', (t) async {

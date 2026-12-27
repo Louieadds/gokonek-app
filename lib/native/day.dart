@@ -37,8 +37,10 @@ class StoryPage extends StatefulWidget {
   final List<Json> stories;
   final int at;
   final Map plus;
-  final bool saved; // a highlight on a profile: only to watch
-  const StoryPage(this.stories, this.at, {super.key, this.plus = const {}, this.saved = false});
+  final bool saved; // a highlight on a profile: to watch and to react to
+  final int highlight;
+  final bool own; // my own highlight: who reacted
+  const StoryPage(this.stories, this.at, {super.key, this.plus = const {}, this.saved = false, this.highlight = 0, this.own = false});
   @override
   State<StoryPage> createState() => _StoryPageState();
 }
@@ -204,7 +206,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
     _fly.forward(from: 0);
     if (e == '🌟') starBurst(context);
     if (e == '🎆') fireworks(context);
-    if (!await _do('p_react', {'emoji': e}, '') && mounted) setState(() => _keep('react', was));
+    if (!await _do('p_react', {'emoji': e, if (widget.highlight > 0) 'hl': '${widget.highlight}'}, '') && mounted) setState(() => _keep('react', was));
   }
 
   /// One-tap replies, as the site gives them. The bolder ones only between adults. A poll or question has its own buttons and needs the room.
@@ -275,18 +277,20 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
     final s = widget.stories[_s], text = '${_m['text'] ?? ''}', x = _x, song = _map(x['song']), src = '${_m['src']}';
     const shade = [Shadow(blurRadius: 8), Shadow(blurRadius: 2)];
     final faces = [for (final f in (widget.plus['faces'] as List? ?? dayFaces)) '$f'];
-    final reply = !_mine && _can('replies'), react = !_mine && _can('reactions');
+    final reply = !_mine && _can('replies'), react = !_mine && (widget.saved ? x['can'] == true : _can('reactions'));
     final when = widget.saved ? '${_m['when'] ?? ''}' : ago(_m['ago']);
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
         child: Column(children: [
           Expanded(
-            child: GestureDetector(
+            child: HoldSuper(
+              start: _hold,
+              end: _go,
+              more: react && faces.contains('🌟') ? () => _x['react'] == '🌟' ? starBurst(context) : _react('🌟') : null,
+              child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTapUp: (d) => _focus.hasFocus ? _focus.unfocus() : _step(d.globalPosition.dx < MediaQuery.of(context).size.width / 3 ? -1 : 1),
-              onLongPressStart: (_) => _hold(),
-              onLongPressEnd: (_) => _go(),
               onVerticalDragEnd: (d) {
                 if ((d.primaryVelocity ?? 0) > 300) Navigator.of(context).maybePop();
                 if ((d.primaryVelocity ?? 0) < -300 && _mine && _can('viewers')) _viewers();
@@ -335,8 +339,13 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
                 if (_flying.isNotEmpty)
                   Positioned.fill(child: IgnorePointer(child: AnimatedBuilder(animation: _fly, builder: (_, __) => _fly.isAnimating ? Stack(children: [for (var k = 0; k < 6; k++) Align(alignment: Alignment(-.75 + k * .3, 1 - _fly.value * (1.1 + (k * 7 % 5) * .18)), child: Opacity(opacity: (1 - _fly.value).clamp(0, 1), child: Text(_flying, style: TextStyle(fontSize: 30 + (k % 3) * 8))))]) : const SizedBox()))),
               ]),
-            ),
+            )),
           ),
+          if (widget.saved && widget.own)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: StarPop('d${_m['id']}', '${x['sent'] ?? ''}'.contains('🌟') ? 1 : 0, party: '${x['sent'] ?? ''}'.contains('🎆') ? 1 : 0, child: TextButton.icon(onPressed: _viewers, style: TextButton.styleFrom(foregroundColor: Colors.white), icon: const Icon(Icons.favorite_border), label: Text('Reactions${'${x['sent'] ?? ''}'.isEmpty ? '' : '  ${x['sent']}'}'))),
+            ),
           if (_mine && _can('viewers'))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -386,7 +395,7 @@ class _StoryPageState extends State<StoryPage> with TickerProviderStateMixin, Wi
     );
   }
 
-  Future<void> _viewers() => _over(() => showModalBottomSheet<void>(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => ViewersSheet(_m['id'] as int, poll: _map(_map(_x['st'])['poll']))));
+  Future<void> _viewers() => _over(() => showModalBottomSheet<void>(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => ViewersSheet(_m['id'] as int, poll: _map(_map(_x['st'])['poll']), reactions: widget.saved)));
 
   List<Widget> _stickers(Map x) {
     final st = _map(x['st']), poll = _map(st['poll']), q = _map(st['question']), link = _map(st['link']), who = _maps(st['mention']), mine = _mine || widget.saved;
@@ -446,7 +455,8 @@ class PollBars extends StatelessWidget {
 class ViewersSheet extends StatefulWidget {
   final int id;
   final Map poll;
-  const ViewersSheet(this.id, {super.key, this.poll = const {}});
+  final bool reactions; // of a highlight: only those who reacted
+  const ViewersSheet(this.id, {super.key, this.poll = const {}, this.reactions = false});
   @override
   State<ViewersSheet> createState() => _ViewersSheetState();
 }
@@ -461,14 +471,14 @@ class _ViewersSheetState extends State<ViewersSheet> {
           builder: (context, a) {
             if (a.hasError) return Center(child: TextButton(onPressed: () => setState(() => _j = GkApi.storyRead('p_viewers', {'media_id': '${widget.id}'})), child: const Text('Tap to try again')));
             if (!a.hasData) return const Center(child: CircularProgressIndicator());
-            final j = a.data!, people = _maps(j['people']), answers = _maps(j['answers']), poll = j['poll'];
+            final j = a.data!, people = [for (final p in _maps(j['people'])) if (!widget.reactions || '${p['react'] ?? ''}'.isNotEmpty) p], answers = _maps(j['answers']), poll = j['poll'];
             Widget head(String t) => Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 6), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)));
             void go(Json p) { Navigator.of(context)..pop()..maybePop(); Native.open('${p['url']}'); }
             return ListView(children: [
               if (poll is List && widget.poll.isNotEmpty) ...[head('Poll: ${widget.poll['q']}'), Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: PollBars('${widget.poll['a']}', '${widget.poll['b']}', poll))],
               if (j['question'] != null) ...[head('Answers to "${j['question']}" (${answers.length})'), for (final p in answers) ListTile(title: Text('${p['text']}'), subtitle: Text('${p['name']} · ${p['ago']}'), onTap: () => go(p))],
-              head('${people.length} viewer${people.length == 1 ? '' : 's'}'),
-              if (people.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No one has seen this yet.')),
+              head('${people.length} ${widget.reactions ? 'reaction' : 'viewer'}${people.length == 1 ? '' : 's'}'),
+              if (people.isEmpty) Padding(padding: EdgeInsets.all(16), child: Text(widget.reactions ? 'No reactions yet.' : 'No one has seen this yet.')),
               for (final p in people)
                 ListTile(
                   leading: Avatar('${p['pic']}', 21),
@@ -893,8 +903,8 @@ class _HighlightsState extends State<Highlights> {
       if (items.isEmpty) return Native.say(context, 'There is nothing to show here.');
       await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => StoryPage([
         {'uid': widget.user, 'name': '${h['title']}', 'avatar': widget.avatar, 'items': [for (final m in items) {'id': m['media_id'], 'type': m['type'], 'src': m['src'], 'text': m['text'], 'secs': 5, 'when': '${m['time']}'.split(' ').first}],
-          'extra': {for (final m in items) if (m['music'] is Map) '${m['media_id']}': {'song': {'title': (m['music'] as Map)['title'], 'artist': (m['music'] as Map)['artist'], 'src': (m['music'] as Map)['source'], 'at': 0}}}},
-      ], 0, saved: true)));
+          'extra': {for (final m in items) '${m['media_id']}': {'can': j['can'] == true, 'react': m['react'], 'sent': (m['sent'] as List? ?? []).join(), if (m['music'] is Map) 'song': {'title': (m['music'] as Map)['title'], 'artist': (m['music'] as Map)['artist'], 'src': (m['music'] as Map)['source'], 'at': 0}}}},
+      ], 0, saved: true, highlight: h['id'] as int? ?? 0, own: j['owner'] == true, plus: {if (j['faces'] is List) 'faces': j['faces']})));
     } catch (e) {
       if (mounted) Native.say(context, e);
     }
