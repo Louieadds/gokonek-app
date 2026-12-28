@@ -252,7 +252,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     if (RegExp(r'\.(php|html?|txt|xml|json|csv|pdf|docx?|xlsx?|zip|jpe?g|png|webp|mp4)$', caseSensitive: false).hasMatch(u.path)) {
       final c = Native.nav.currentContext;
       if (c == null || a == 'gkpay' || a == 'gkapp') return false;
-      openFile(c, '$u');
+      openDoc(c, '$u');
       return true;
     }
     Widget? w;

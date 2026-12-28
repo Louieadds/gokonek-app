@@ -212,7 +212,7 @@ class _LeadsPageState extends State<LeadsPage> {
     return Scaffold(
       backgroundColor: pageGrey(context),
       appBar: AppBar(title: const Text('Forms received'), actions: [
-        if (l.isNotEmpty) PopupMenuButton<String>(tooltip: 'Download', icon: const Icon(Icons.download_outlined), onSelected: (k) => openFile(context, '${j!['export']}$k'), itemBuilder: (_) => const [PopupMenuItem(value: 'pdf', child: Text('PDF')), PopupMenuItem(value: 'docx', child: Text('Word')), PopupMenuItem(value: 'xlsx', child: Text('Excel'))]),
+        if (l.isNotEmpty) PopupMenuButton<String>(tooltip: 'Download', icon: const Icon(Icons.download_outlined), onSelected: (k) => openDoc(context, '${j!['export']}$k'), itemBuilder: (_) => const [PopupMenuItem(value: 'pdf', child: Text('PDF')), PopupMenuItem(value: 'docx', child: Text('Word')), PopupMenuItem(value: 'xlsx', child: Text('Excel'))]),
       ]),
       body: j == null
           ? (_bad == null ? const Center(child: CircularProgressIndicator()) : _sorry(_bad!, () { setState(() => _bad = null); _load(); }))

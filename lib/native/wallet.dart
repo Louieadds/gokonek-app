@@ -237,8 +237,8 @@ class _WithdrawPageState extends State<WithdrawPage> with Asks, Loads {
       if ('${x['ref']}'.isNotEmpty) SelectableText('Ref. No. ${x['ref']}', style: small.copyWith(fontWeight: FontWeight.w700)),
       if (x['state'] == 'declined') Text('${'${x['note']}'.isEmpty ? '' : '${x['note']}. '}The money is back in your balance.', style: small),
       if (x['state'] == 'paid') Row(children: [
-        if (x['receipt'] == true) TextButton.icon(onPressed: () => openFile(context, proof), icon: const Icon(Icons.image_outlined, size: 18), label: const Text('Receipt')),
-        TextButton.icon(onPressed: () => openFile(context, '${AppConfig.site}/gkapp/files.php?do=voucher&type=${widget.type}&id=${x['id']}'), icon: const Icon(Icons.receipt_long_outlined, size: 18), label: const Text('Voucher')),
+        if (x['receipt'] == true) TextButton.icon(onPressed: () => openDoc(context, proof), icon: const Icon(Icons.image_outlined, size: 18), label: const Text('Receipt')),
+        TextButton.icon(onPressed: () => openDoc(context, '${AppConfig.site}/gkapp/files.php?do=voucher&type=${widget.type}&id=${x['id']}'), icon: const Icon(Icons.receipt_long_outlined, size: 18), label: const Text('Voucher')),
       ]),
     ]));
   }

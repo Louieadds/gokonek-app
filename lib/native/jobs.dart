@@ -734,7 +734,7 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
       Row(children: [
         Expanded(child: FilledButton(onPressed: () => _set(x), child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Change status')))),
         if (_data.first['chat'] == true) ...[const SizedBox(width: 8), IconButton.outlined(tooltip: 'Message', onPressed: () => Native.push(ChatPage(to: _n(x['uid']), name: '${x['name']}', avatar: '${x['avatar']}')), icon: const Icon(Icons.chat_bubble_outline))],
-        if ('${x['cv']}'.isNotEmpty) ...[const SizedBox(width: 8), OutlinedButton.icon(onPressed: () => openFile(context, '${x['cv']}'), icon: const Icon(Icons.description_outlined, size: 19), label: const Text('Resume'))],
+        if ('${x['cv']}'.isNotEmpty) ...[const SizedBox(width: 8), OutlinedButton.icon(onPressed: () => openDoc(context, '${x['cv']}'), icon: const Icon(Icons.description_outlined, size: 19), label: const Text('Resume'))],
       ]),
     ]);
   }

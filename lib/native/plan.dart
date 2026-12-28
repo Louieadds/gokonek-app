@@ -105,7 +105,7 @@ Widget _card(BuildContext c, List<Widget> l) => Container(margin: const EdgeInse
 Widget _head(String t, [String? b, VoidCallback? f]) => Padding(padding: const EdgeInsets.fromLTRB(16, 8, 6, 0), child: Row(children: [Expanded(child: Text(t, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800))), if (b != null) TextButton(onPressed: f, child: Text(b)) else const SizedBox(height: 40)]));
 Widget _wrong(String? e, VoidCallback again) => Center(child: e == null ? const CircularProgressIndicator() : Padding(padding: const EdgeInsets.all(24), child: TextButton(onPressed: again, child: Text(e, textAlign: TextAlign.center))));
 Future<String?> _export(BuildContext c, List<(String, IconData, String)> l) => showModalBottomSheet<String>(context: c, useRootNavigator: true, showDragHandle: true, builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [for (final x in l) ListTile(leading: Icon(x.$2), title: Text(x.$3), onTap: () => Navigator.pop(c, x.$1))])));
-void _file(BuildContext c, String q) => openFile(c, '${AppConfig.site}/content/plugins/gonotes/export.php?$q');
+void _file(BuildContext c, String q) => openDoc(c, '${AppConfig.site}/content/plugins/gonotes/export.php?$q');
 
 /* ---------------- GoCalendar ---------------- */
 
@@ -252,7 +252,7 @@ class _BudgetPageState extends State<BudgetPage> {
       ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Delete'), onTap: () => Navigator.pop(c, 'del')),
     ])));
     if (v == null || !mounted) return;
-    if (v.startsWith('f:')) openFile(context, v.substring(2));
+    if (v.startsWith('f:')) openDoc(context, v.substring(2));
     if (v == 'edit') await _entry(e['kind'] == 'income', e);
     if (v == 'receipt') { final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1800, maxHeight: 1800, imageQuality: 85); if (x != null) await _do('bud_receipt', {'id': '${e['id']}'}, x.path); }
     if (v == 'del' && await sure(context, 'Delete this entry?', 'Delete', text: 'Its receipts are deleted too.')) await _do('bud_entry_delete', {'id': '${e['id']}'});

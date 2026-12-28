@@ -7,6 +7,7 @@ import 'extras.dart';
 import 'files.dart';
 import 'look.dart';
 import 'widgets.dart';
+import 'people.dart';
 
 const _ajax = '/content/plugins/gk-market/ajax.php';
 Future<void> _save(Map<String, String> b) async {
@@ -80,7 +81,7 @@ class _MyStorePageState extends State<MyStorePage> {
               box([
                 const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 4), child: Text('Save my list of items', style: head)),
                 for (final (k, i, t) in const [('pdf', Icons.picture_as_pdf_outlined, 'PDF'), ('docx', Icons.description_outlined, 'Word'), ('xlsx', Icons.table_chart_outlined, 'Excel')])
-                  ListTile(leading: Icon(i), title: Text(t), trailing: const Icon(Icons.download_outlined), onTap: () => openFile(context, '${AppConfig.site}/gkapp/files.php?do=market&as=$k')),
+                  ListTile(leading: Icon(i), title: Text(t), trailing: const Icon(Icons.download_outlined), onTap: () => openDoc(context, '${AppConfig.site}/gkapp/files.php?do=market&as=$k')),
               ]),
             ]),
     );
