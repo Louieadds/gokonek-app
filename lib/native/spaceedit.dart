@@ -317,7 +317,7 @@ class _PageVerifyPageState extends State<PageVerifyPage> with Asks, Loads {
           : !form
               ? Nothing(icon: state == 'verified' ? Icons.verified : Icons.hourglass_top, title: state == 'verified' ? 'This page is verified' : 'Waiting for approval', text: state == 'verified' ? 'People see the blue check beside its name.' : 'The GoKonek team is checking your request. We will tell you when it is done.')
               : ListView(padding: const EdgeInsets.only(bottom: 20), children: [
-                  if (state == 'declined') const Padding(padding: EdgeInsets.fromLTRB(10, 10, 10, 0), child: SayLine(Icons.info_outline, 'Your last request was not approved. You can send a new one.', Look.red)),
+                  if (state == 'declined') const Padding(padding: EdgeInsets.fromLTRB(10, 10, 10, 0), child: SayLine(Icons.info_outline, 'Your last request was not approved. You can send a new one.', Color(0xFFDC2626))),
                   boxed(context, [
                     boxTitle('${j!['title']}'),
                     Text('The blue check tells people that this is the real page of your business.', style: small),

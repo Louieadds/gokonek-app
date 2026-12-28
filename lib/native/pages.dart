@@ -15,6 +15,7 @@ import 'pagecare.dart';
 import 'people.dart';
 import 'place.dart';
 import 'site.dart';
+import 'spaceedit.dart';
 import 'widgets.dart';
 
 const _green = Color(0xFF15803D), _red = Color(0xFFB91C1C), _gold = Color(0xFFB45309), _navy = Color(0xFF1E3A8A);
