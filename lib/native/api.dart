@@ -67,6 +67,28 @@ class GkApi {
     return j;
   }
 
+  /// A small answer of one of the app's own pages on the site (gkapp/files.php).
+  static Future<Json> own(String path, Map<String, String> q) async {
+    final j = _decode(await _send(http.Request('GET', Uri.parse('${AppConfig.site}$path').replace(queryParameters: q))));
+    if (j is! Map) throw const GkError('No connection. Please try again.');
+    if (j['ok'] == false) throw GkError('${j['error'] ?? 'This is not available.'}');
+    return Map<String, dynamic>.from(j);
+  }
+
+  /// A file of the member. The sign-in is sent only to gokonek.com itself.
+  static Future<http.Response> file(Uri u) async {
+    for (var i = 0; i < 4; i++) {
+      if (u.scheme != 'https') throw const GkError('This file cannot be opened.');
+      final mine = u.host == Uri.parse(AppConfig.site).host;
+      final r = mine ? await _send(http.Request('GET', u), seconds: 120, ajax: false) : await _client.get(u).timeout(const Duration(seconds: 120));
+      final to = r.headers['location'];
+      if (r.statusCode >= 300 && r.statusCode < 400 && to != null) { u = u.resolve(to); continue; }
+      if (r.statusCode != 200 || r.bodyBytes.isEmpty) { final j = _decode(r); throw GkError(j is Map && j['error'] is String ? '${j['error']}' : 'This file is not available.'); }
+      return r;
+    }
+    throw const GkError('This file is not available.');
+  }
+
   static Future<Json> post(String path, Map<String, String> body, {Map<String, String> headers = const {}}) async {
     if (sample != null) return sample!('post', {'path': path, ...body});
     return _answer(await _send(http.Request('POST', Uri.parse('${AppConfig.site}$path'))..bodyFields = body..headers.addAll(headers)));
@@ -137,6 +159,7 @@ class GkApi {
     if (to != null) return {...Map<String, dynamic>.from(j), 'go': to};
     final pay = RegExp(r'window\.location(?:\.href)?\s*=\s*"(https:[^"]+)"').firstMatch(cb)?.group(1); // the page of a payment
     if (pay != null) return {...Map<String, dynamic>.from(j), 'link': pay};
+    if (j['success'] == false && j['message'] is String) throw GkError(_clean('${j['message']}'));
     if (j['redirect'] is String && '${j['redirect']}'.startsWith('http')) return {...Map<String, dynamic>.from(j), 'go': '${j['redirect']}'};
     if (cb.contains('response.path')) return {...Map<String, dynamic>.from(j), 'go': '${j['path'] ?? ''}'};
     if (j['error'] == true || j['error'] is String) throw GkError(_clean('${j['message'] ?? (j['error'] is String ? j['error'] : 'This could not be done. Please try again.')}'));
@@ -563,6 +586,8 @@ class Native {
   static Future<void> Function(String path) keepPhoto = (_) async {};
   /// Opens a file in the phone's browser, which downloads it.
   static void Function(String url) outside = (_) {};
+  /// Puts a file into the phone's Downloads and opens it: 'opened', 'saved' (no app can show it) or '' (it did not work).
+  static Future<String> Function(String path, String name, String type) keepFile = (_, __, ___) async => '';
   /// Opens the page in the web view, even when a native screen exists.
   static void Function(String url) openWeb = (_) {};
   /// The page where a payment is finished (QR Ph, GCash, PayPal...).

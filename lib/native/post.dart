@@ -119,7 +119,6 @@ class _PostPageState extends State<PostPage> {
         backgroundColor: pageGrey(context),
         appBar: AppBar(title: ListenableBuilder(listenable: _data, builder: (_, __) => Text(_post?['product'] != null ? 'Marketplace' : _post?['funding'] is Map ? 'Funding' : 'Post')), actions: [
           IconButton(tooltip: 'Share', icon: const Icon(Icons.ios_share), onPressed: () { final p = _post; if (p != null) sharePost(context, p, () { if (mounted) setState(() {}); }); }),
-          IconButton(tooltip: 'Open full page', icon: const Icon(Icons.open_in_new), onPressed: () => Native.openWeb('${_post?['url'] ?? ''}')),
         ]),
         body: Column(children: [
           Expanded(
@@ -151,7 +150,7 @@ class _PostPageState extends State<PostPage> {
         Row(children: [
           if (p['own'] != true && uid > 0) Expanded(child: FilledButton.icon(onPressed: () => Native.push(ChatPage(to: uid, name: '${p['name']}', avatar: '${p['avatar']}')), icon: const Icon(Icons.chat_bubble_outline), label: const Text('Message seller'))),
           if (p['own'] != true && uid > 0 && x['buy'] == true) const SizedBox(width: 8),
-          if (x['buy'] == true) Expanded(child: OutlinedButton(onPressed: () => Native.openWeb('${p['url']}'), child: const Text('Buy'))), // the shopping cart is turned off on the site for now
+          if (x['buy'] == true) Expanded(child: OutlinedButton(onPressed: () => Native.push(SitePage('/posts/${p['id']}', title: 'Buy')), child: const Text('Buy'))), // the shopping cart is turned off on the site for now
         ]),
         // the seller: everything they sell, and who they are on GoKonek
         if (p['own'] != true && uid > 0) const SizedBox(height: 8),

@@ -8,6 +8,7 @@ import 'look.dart';
 import 'people.dart';
 import 'post.dart';
 import 'widgets.dart';
+import 'game.dart';
 
 /// What each page says on top: title, line, colour, icon, words when empty, the site's form to add one.
 const _kinds = <String, (String, String, Color, IconData, String, String, String)>{
@@ -182,9 +183,9 @@ class _GamesPageState extends State<GamesPage> {
           item: (_, x, __) => Container(
             decoration: Look.card(context),
             clipBehavior: Clip.antiAlias,
-            child: Material(type: MaterialType.transparency, child: InkWell(onTap: () => Native.openWeb('${x['url']}'), child: Column(children: [
+            child: Material(type: MaterialType.transparency, child: InkWell(onTap: () => Native.push(GamePage(x['id'] as int, title: '${x['title']}')), child: Column(children: [
               Pic('${x['image']}', height: 168, parts: 2),
-              Expanded(child: Padding(padding: const EdgeInsets.all(8), child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('${x['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)), SizedBox(width: double.infinity, height: 36, child: FilledButton(style: FilledButton.styleFrom(padding: EdgeInsets.zero), onPressed: () => Native.openWeb('${x['url']}'), child: const Text('Play')))]))),
+              Expanded(child: Padding(padding: const EdgeInsets.all(8), child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('${x['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)), SizedBox(width: double.infinity, height: 36, child: FilledButton(style: FilledButton.styleFrom(padding: EdgeInsets.zero), onPressed: () => Native.push(GamePage(x['id'] as int, title: '${x['title']}')), child: const Text('Play')))]))),
             ]))),
           ),
         ),

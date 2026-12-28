@@ -21,6 +21,7 @@ import 'video.dart';
 import 'wallet.dart' show fileSize;
 import 'widgets.dart';
 import 'stars.dart';
+import 'site.dart';
 
 /// Messages: the list of chats.
 class ChatsScreen extends StatefulWidget {
@@ -72,7 +73,6 @@ class _ChatsScreenState extends State<ChatsScreen> {
                   if (unread) const Padding(padding: EdgeInsets.only(top: 6), child: CircleAvatar(radius: 5, backgroundColor: AppConfig.brand)),
                 ]),
                 onTap: () {
-                  if (x['web'] == true) return Native.openWeb('${x['link']}');
                   x['unread'] = false;
                   data.changed();
                   Native.push(ChatPage(chat: x['id'] as int, to: x['uid'] as int? ?? 0, name: '${x['name']}', avatar: '${x['avatar']}')).then((_) => data.refresh());
@@ -189,8 +189,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           if (mounted) Navigator.of(context).pop();
         case 'block':
           await _block();
-        case 'web':
-          Native.openWeb('${_chat['link'] ?? '${AppConfig.site}/messages'}');
       }
     } catch (e) {
       if (mounted) Native.say(context, e);
@@ -326,7 +324,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       if (j['ok'] != true) { setState(() => _error = '${j['error'] ?? 'This chat is not available.'}'); return; }
       final fresh = _list(j['messages']);
       final c = j['chat'] is Map ? Map<String, dynamic>.from(j['chat'] as Map) : <String, dynamic>{};
-      if (c['web'] == true) { Navigator.of(context).pop(); Native.openWeb('${c['link']}'); return; }
       setState(() {
         _chat = c;
         _id = c['id'] as int? ?? _id;
@@ -463,11 +460,19 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               if (group) const PopupMenuItem(value: 'leave', child: Text('Leave group')),
               if (!group && _key.isNotEmpty) const PopupMenuItem(value: 'block', child: Text('Block')),
               const PopupMenuItem(value: 'delete', child: Text('Delete chat')),
-              const PopupMenuItem(value: 'web', child: Text('Open on the website')),
             ]),
         ],
       ),
       body: Column(children: [
+        if (_chat['deal'] is Map) Material(color: c.primary.withValues(alpha: .08), child: ListTile(
+          dense: true,
+          leading: Icon(Icons.handshake_outlined, color: c.primary),
+          title: Text('${(_chat['deal'] as Map)['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: '${(_chat['deal'] as Map)['stage']}'.isEmpty ? null : Text('GoBusiness deal: ${(_chat['deal'] as Map)['stage']}'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Native.open('${(_chat['deal'] as Map)['url']}'),
+        )),
+        if ('${_chat['price'] ?? ''}'.isNotEmpty) Container(width: double.infinity, color: const Color(0xFFB45309).withValues(alpha: .12), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), child: Text('Each message here costs ${_chat['price']} from your wallet.', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
         if (_care.isNotEmpty) PageChatBar(_care, put: (s) => _text.value = TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length)), done: _load),
         Expanded(
           child: !_loaded && _out.isEmpty && _m.isEmpty
@@ -547,7 +552,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             if (group && !me) Padding(padding: const EdgeInsets.only(left: 10, bottom: 2), child: Text('${m['name']}', style: TextStyle(fontSize: 12, color: c.onSurfaceVariant))),
             if (text.isNotEmpty)
               GestureDetector(
-                onTap: failed != null ? () => _send(again: m) : m['locked'] == true ? () => Native.openWeb('${_chat['link']}') : null,
+                onTap: failed != null ? () => _send(again: m) : m['locked'] == true ? () => Native.push(SitePage('/messages/$_id', title: 'Paid message')) : null,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                   decoration: BoxDecoration(color: me ? AppConfig.brand.withValues(alpha: sending ? .55 : 1) : c.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)),

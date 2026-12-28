@@ -286,7 +286,7 @@ class _PropertyPageState extends State<PropertyPage> {
         actions: [
           IconButton(tooltip: 'Saved listings', icon: const Icon(Icons.favorite_border), onPressed: () => Native.push(HeartsPage(Kept.hearts, 'Saved listings'))),
           IconButton(tooltip: 'My listings', icon: const Icon(Icons.home_work_outlined), onPressed: () => Native.push(const MyPropertiesPage())),
-          if (widget.home) PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => Native.openWeb('$_base$v'), itemBuilder: (_) => const [PopupMenuItem(value: '/dashboard', child: Text('Dashboard')), PopupMenuItem(value: '/import', child: Text('Import listings')), PopupMenuItem(value: '/', child: Text('All of GoProperty'))]),
+          if (widget.home) PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => Native.push(SitePage('/goproperty$v')), itemBuilder: (_) => const [PopupMenuItem(value: '/dashboard', child: Text('Dashboard')), PopupMenuItem(value: '/import?tab=link', child: Text('Import listings')), PopupMenuItem(value: '/chats', child: Text('My chats')), PopupMenuItem(value: '/talk', child: Text('GoPropTalk')), PopupMenuItem(value: '/lawyers', child: Text('Find a lawyer')), PopupMenuItem(value: '/partners', child: Text('Partners'))]),
         ],
       ),
       floatingActionButton: widget.home ? FloatingActionButton.extended(backgroundColor: propGreen, foregroundColor: Colors.white, onPressed: () => Native.open('$_base$to'), icon: const Icon(Icons.add), label: Text(post)) : null,
@@ -645,7 +645,7 @@ class _MyPropertiesPageState extends State<MyPropertiesPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: pageGrey(context),
-        appBar: AppBar(title: const Text('My listings'), actions: [IconButton(tooltip: 'Dashboard', icon: const Icon(Icons.dashboard_outlined), onPressed: () => Native.openWeb('$_base/dashboard'))]),
+        appBar: AppBar(title: const Text('My listings'), actions: [IconButton(tooltip: 'Dashboard', icon: const Icon(Icons.dashboard_outlined), onPressed: () => Native.push(const SitePage('/goproperty/dashboard', title: 'Dashboard')))]),
         floatingActionButton: FloatingActionButton.extended(backgroundColor: propGreen, foregroundColor: Colors.white, onPressed: () async { await Native.push(const SitePage('/goproperty/post', title: 'Post a listing')); if (mounted) _data.refresh(); }, icon: const Icon(Icons.add), label: const Text('Post a listing')),
         body: PagedList(
           _data,

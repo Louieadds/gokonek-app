@@ -520,7 +520,7 @@ class _FormPageState extends State<FormPage> {
     try {
       final j = await GkApi.page(modal: widget.modal);
       if (!mounted) return;
-      if (j['web'] == true) { Navigator.of(context).pop(); Native.openWeb('${AppConfig.site}/'); return; }
+      if (j['web'] == true) { setState(() => _error = 'This is not available for your account.'); return; }
       final b = (j['blocks'] as List? ?? []).whereType<Map>().firstOrNull;
       setState(() => b == null ? _error = '${j['error'] ?? 'This is not available.'}' : _form = _filled(Map<String, dynamic>.from(b['v'] as Map)));
     } catch (e) {

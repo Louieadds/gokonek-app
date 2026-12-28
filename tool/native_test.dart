@@ -7,6 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
+import 'package:gokonek_app/native/mystore.dart';
+import 'package:gokonek_app/native/game.dart';
+import 'package:gokonek_app/native/files.dart';
 import 'package:gokonek_app/config.dart';
 import 'package:gokonek_app/store_rules.dart';
 import 'package:gokonek_app/updater.dart';
@@ -117,7 +120,8 @@ Future<Json> sample(String a, Map<String, String> q) async {
       if (q['id'] != null) return {'ok': true, 'event': eventPage(int.parse(q['id']!)), 'token': 't', 'flash': [], 'items': [event(8), event(9)], 'more': false};
       return {'ok': true, 'token': 't', 'items': [event(1), event(2, {'act': 'Going', 'act_kind': 'mine', 'few': 0}), event(3, {'act': 'Ended', 'act_kind': 'off', 'online': true, 'label': long})], 'more': false, 'total': 3, 'near': true, 'art': '', 'invites': 2, 'featured': [event(4)], 'nearby': [event(5), event(6)], 'days': [for (var i = 0; i < 14; i++) {'d': '2026-12-${i + 10}', 'w': i == 0 ? 'Today' : 'Sat', 'n': i + 10, 'has': i % 4}], 'groups': [{'slug': 'music', 'name': long, 'pic': '', 'count': 4}]};
     case 'browse': return {'ok': true, 'more': false, 'posts': [post(70, {'video': {'thumb': '', 'src': 'x', 'kind': 'video', 'vid': 1}})], 'cats': [{'id': 1, 'name': long}], 'items': [for (var i = 1; i < 4; i++) {'id': i, 'title': long, 'sub': long, 'image': i == 2 ? 'x' : '', 'by': long, 'avatar': '', 'ago': 500, 'url': 'https://gokonek.com/posts/$i'}]};
-    case 'games': return {'ok': true, 'more': false, 'items': [{'id': 1, 'title': long, 'sub': long, 'image': '', 'url': 'https://gokonek.com/games/1/x'}]};
+    case 'mystore': return {'ok': true, 'cover': '', 'items': [for (var i = 1; i < 4; i++) {'id': i, 'title': 'Item $i', 'sub': '₱100', 'image': ''}]};
+    case 'games': return q['id'] != null ? {'ok': true, 'id': 1, 'title': 'Snake', 'about': 'Eat and grow', 'image': '', 'slug': 'snake', 'play': 'https://gokonek.com/content/games/play.html?g=snake&v=3', 'url': 'https://gokonek.com/games/1/', 'board': {'rows': [{'place': 1, 'name': 'Ana Reyes', 'picture': '', 'url': 'https://gokonek.com/ana', 'best': 1200, 'me': true}], 'best': 1200, 'rank': 1}} : {'ok': true, 'more': false, 'items': [{'id': 1, 'title': long, 'sub': long, 'image': '', 'url': 'https://gokonek.com/games/1/x'}]};
     case 'ai': return {'ok': true, 'can': true, 'key': 'k', 'name': 'Lou', 'credits': {'left': '50', 'cost': '1'}};
     case 'notes':
       final note = {'id': 1, 'title': long, 'text': long, 'items': [[0, long, 1], [1, 'B', 0]], 'total': 2, 'done': 1, 'img': '', 'color': 'yellow', 'priority': 2, 'due': '2026-12-30', 'pinned': 1, 'favorite': 1, 'version': 3, 'deleted_at': null};
@@ -196,6 +200,8 @@ Future<Json> sample(String a, Map<String, String> q) async {
   return {'ok': true, 'counts': {'messages': 1, 'notifs': 2}};
 }
 
+double tester(WidgetTester t, String s) => t.getTopLeft(find.text(s)).dy;
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -234,8 +240,8 @@ void main() {
     await settle(t);
     expect(find.text('Message seller'), findsOneWidget);
     // what stays on the website, and what opens in the app
-    for (final u in ['/signout', '/admincp', '/chat?create=group', '/courses?verify=', '/?x=1', '/goproperty/admin', '/market/cart']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
-    for (final u in ['/gobusiness', '/gobusiness?type=franchise&price_max=1000000', '/goproperty', '/goproperty/search?obj%5B0%5D=for-sale', '/goproperty/find?gps=1', '/goproperty/dashboard', '/goproperty/dashboard/listings', '/messages?view=new&uid=9', '/wallet/send', '/wallet/add', '/settings/storage?free=1', '/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?view=centers', '/courses?center=1', '/courses?payments=803', '/courses?lessons=803', '/courses?lessons=803&lesson=2', '/courses?verify=7KQ2MXW9PA', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot', '/courses?notices=803']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
+    for (final u in ['/signout', '/admincp', '/goproperty/admin', '/market/cart']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), false, reason: u); }
+    for (final u in ['/chat?create=group', '/courses?verify=', '/?x=1', '/started', '/games/1/snake', '/games?query=x', '/share?url=https%3A%2F%2Fgokonek.com%2Fblogs', '/market?mine=1&arrange=1', '/market?mine=1&tools=1', '/goproperty/import', '/goproperty/plans/x', '/gobusiness/gopera', '/gonotes#/note/5', '/gonotes#/settings', '/gomatch/premium', '/messages/new/x', '/posts/7?reaction=like', '/includes/ajax/users/withdraw-proof.php?type=wallet&id=1', '/gobusiness', '/gobusiness?type=franchise&price_max=1000000', '/goproperty', '/goproperty/search?obj%5B0%5D=for-sale', '/goproperty/find?gps=1', '/goproperty/dashboard', '/goproperty/dashboard/listings', '/messages?view=new&uid=9', '/wallet/send', '/wallet/add', '/settings/storage?free=1', '/gonotes#/budget', '/gonotes#/calendar', '/gonotes#/resume', '/gomatch', '/gomatch/chat/7', '/gomatch/likes', '/gomatch/settings', '/chat', '/chat?chat=61', '/live-map', '/courses?view=enrolled', '/courses?view=centers', '/courses?center=1', '/courses?payments=803', '/courses?lessons=803', '/courses?lessons=803&lesson=2', '/courses?verify=7KQ2MXW9PA', '/courses?tab=free', '/courses/category/40/it', '/my/courses', '/wallet', '/goauto/post', '/goevents/create', '/goproperty/post', '/goevents', '/goevents/event/5-x', '/goevents/browse?when=today', '/people', '/watch', '/jobs', '/jobs?view=manage', '/jobs?company=1', '/jobs?tab=urgent', '/jobs/category/42/it', '/my/jobs', '/games', '/ai-chat', '/gonotes', '/gonotes#/tasks', '/settings/privacy', '/goauto/listing/5/x', '/groups', '/groups/abc', '/pages/abc', '/people/friend_requests', '/saved', '/search?query=laptop', '/some.member', '/blogs/5/title', '/goproperty/search?q=lot', '/courses?notices=803']) { expect(NativeLayerState.show(Uri.parse('https://gokonek.com$u')), true, reason: u); await settle(t); }
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
@@ -1746,6 +1752,48 @@ void main() {
     expect(find.text('Not a valid code'), findsOneWidget);
     expect(t.takeException(), isNull);
     await gone(t);
+  });
+
+  testWidgets('Nothing opens as a web page: games, my store, GoNotes settings', (t) async {
+    small(t);
+    final web = <String>[];
+    final was = Native.openWeb;
+    Native.openWeb = web.add;
+    addTearDown(() => Native.openWeb = was);
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const GamePage(1)));
+    await settle(t);
+    expect(find.text('Snake'), findsOneWidget);
+    await t.tap(find.byTooltip('Leaderboard'));
+    await settle(t);
+    expect(find.text('Ana Reyes'), findsOneWidget);
+    expect(find.text('Share my best score'), findsOneWidget);
+    await gone(t);
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const MyStorePage()));
+    await settle(t);
+    expect(find.text('Add a cover'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Excel'), 200);
+    await t.tap(find.text('Excel'));
+    await settle(t);
+    expect(find.text('Saved in Downloads'), findsOneWidget);
+    await gone(t);
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: const ArrangePage()));
+    await settle(t);
+    expect(tester(t, 'Item 1') < tester(t, 'Item 3'), isTrue);
+    await t.tap(find.byTooltip('Put first').last);
+    await settle(t);
+    expect(tester(t, 'Item 3') < tester(t, 'Item 1'), isTrue);
+    await t.tap(find.text('Save'));
+    await settle(t);
+    expect(t.takeException(), isNull);
+    expect(web, isEmpty);
+    await gone(t);
+  });
+
+  test('File names from the website are safe', () {
+    expect(fileName('https://gokonek.com/x.php?y=1', 'attachment; filename="gokonek-my-products.pdf"', 'application/pdf'), 'gokonek-my-products.pdf');
+    expect(fileName('https://gokonek.com/x.php', 'attachment; filename="../../a/b.pdf"', 'application/pdf').contains('/'), isFalse);
+    expect(fileName('https://gokonek.com/a/report.xlsx', null, ''), 'report.xlsx');
+    expect(fileName('https://gokonek.com/x.php', null, 'application/pdf').endsWith('.pdf'), isTrue);
   });
 
   test('Addresses of live, tickets and check-in open native screens', () {

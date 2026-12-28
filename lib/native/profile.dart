@@ -12,6 +12,7 @@ import 'more.dart';
 import 'post.dart';
 import 'see.dart';
 import 'widgets.dart';
+import 'share_out.dart';
 
 class ProfilePage extends StatefulWidget {
   final int id;
@@ -102,7 +103,7 @@ class _ProfilePageState extends State<ProfilePage> {
           return Scaffold(
             backgroundColor: pageGrey(context),
             appBar: AppBar(title: Text('${u?['name'] ?? 'Profile'}'), actions: [
-              if (u != null) IconButton(tooltip: 'Open full profile', icon: const Icon(Icons.open_in_new), onPressed: () => Native.openWeb('${u['url']}')),
+              if (u != null) IconButton(tooltip: 'Share', icon: const Icon(Icons.ios_share), onPressed: () => shareLink(context, '${u['url']}', title: '${u['name']}')),
             ]),
             body: switch (_tab) {
               1 => PagedList(_photos, key: const ValueKey('photos'), header: head, columns: 2, empty: 'No photos yet', item: (_, x, i) => GestureDetector(
@@ -258,7 +259,7 @@ class _ProfilePageState extends State<ProfilePage> {
       if (on) const SizedBox(width: 8),
       Expanded(child: FilledButton.tonal(onPressed: _busy ? null : () => _do(u, u['following'] == true ? 'unfollow' : 'follow', {'following': u['following'] != true}), child: Text(u['following'] == true ? 'Following' : 'Follow', maxLines: 1))),
       const SizedBox(width: 8),
-      IconButton.filledTonal(tooltip: 'Message', onPressed: () => u['chat_web'] == true ? Native.openWeb('${u['url']}') : Native.push(ChatPage(to: _id, name: '${u['name']}', avatar: '${u['avatar']}')), icon: const Icon(Icons.chat_bubble_outline)),
+      IconButton.filledTonal(tooltip: 'Message', onPressed: () => Native.push(ChatPage(to: _id, name: '${u['name']}', avatar: '${u['avatar']}')), icon: const Icon(Icons.chat_bubble_outline)),
     ]);
   }
 }

@@ -6,6 +6,7 @@ import '../config.dart';
 import 'api.dart';
 import 'form.dart';
 import 'look.dart';
+import 'site.dart';
 
 /// What the website's own sign-in pages answered: signed in, a window it wants to open next, or what went wrong.
 ({bool ok, String next, Map<String, String> data, String error}) signAnswer(String raw) {
@@ -142,9 +143,9 @@ class _SignPageState extends State<SignPage> {
               for (final f in _fields) Question(f, key: ValueKey('${f['n']}$_round')),
               Padding(padding: const EdgeInsets.only(bottom: 12), child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Text('Read our ', style: TextStyle(fontSize: 13, color: c.onSurfaceVariant)),
-                InkWell(onTap: () => Native.openWeb('${AppConfig.site}/static/terms'), child: Text('Terms', style: TextStyle(fontSize: 13, color: c.primary, fontWeight: FontWeight.w700))),
+                InkWell(onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SitePage('/static/terms', title: 'Terms'))), child: Text('Terms', style: TextStyle(fontSize: 13, color: c.primary, fontWeight: FontWeight.w700))),
                 Text(' and ', style: TextStyle(fontSize: 13, color: c.onSurfaceVariant)),
-                InkWell(onTap: () => Native.openWeb('${AppConfig.site}/static/privacy'), child: Text('Privacy Policy', style: TextStyle(fontSize: 13, color: c.primary, fontWeight: FontWeight.w700))),
+                InkWell(onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SitePage('/static/privacy', title: 'Privacy Policy'))), child: Text('Privacy Policy', style: TextStyle(fontSize: 13, color: c.primary, fontWeight: FontWeight.w700))),
               ])),
               _main('Sign up', _up),
             ],

@@ -13,6 +13,7 @@ import 'look.dart';
 import 'share_out.dart';
 import 'video.dart';
 import 'widgets.dart';
+import 'mystore.dart';
 
 /// Any page of gokonek.com, drawn by the app: listings, settings, wallet, blogs, forums, dashboards...
 /// The last copy is kept on the phone, so a page opened before shows at once and is then refreshed.
@@ -89,7 +90,7 @@ class _SitePageState extends State<SitePage> {
       backgroundColor: pageGrey(context),
       appBar: AppBar(
         title: Text(head?.title ?? '${_page?['title'] ?? widget.title}'.split(' › ').last, maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [if (_page != null && canShare(_url)) IconButton(tooltip: 'Share', icon: const Icon(Icons.ios_share), onPressed: () => shareLink(context, _url, title: '${_page?['title'] ?? widget.title}'.split(' › ').last)), IconButton(tooltip: 'Open on the website', icon: const Icon(Icons.open_in_new), onPressed: () => Native.openWeb(_url))],
+        actions: [if (_page != null && canShare(_url)) IconButton(tooltip: 'Share', icon: const Icon(Icons.ios_share), onPressed: () => shareLink(context, _url, title: '${_page?['title'] ?? widget.title}'.split(' › ').last))],
         bottom: _busy && _page != null ? const PreferredSize(preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2)) : null,
       ),
       body: _page == null
@@ -131,6 +132,7 @@ class Blocks {
   Future<void> _copy(BuildContext c, String t) async { await Clipboard.setData(ClipboardData(text: t)); if (c.mounted) Native.say(c, 'Copied'); }
 
   Future<void> _tap(BuildContext c, Json b) async {
+    if ('${b['url'] ?? ''}'.contains('mine=1&tools=1')) { await Native.push(const MyStorePage()); reload(); return; }
     if (b['web'] == true) return web();
     if (b['form'] is Map) { final ok = await Native.push(FormPage(form: _m(b['form']), title: '${b['v']}')); if (ok == true) reload(); return; }
     if (b['modal'] is String) { final ok = await Native.push(FormPage(modal: '${b['modal']}', title: '${b['v']}')); if (ok == true) reload(); return; }

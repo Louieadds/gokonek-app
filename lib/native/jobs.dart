@@ -15,6 +15,7 @@ import 'place.dart';
 import 'post.dart';
 import 'widgets.dart';
 import 'share_out.dart';
+import 'files.dart';
 
 const _navy = Color(0xFF1E3A8A), _job = '/includes/ajax/posts/job.php';
 List<Json> _maps(dynamic l) => [for (final x in (l as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -366,7 +367,6 @@ class _JobPageState extends State<JobPage> with _Load {
       case 'edit': await Native.push(JobFormPage(id: widget.id)); if (mounted) load();
       case 'close': if (await sure(context, 'Close this job?', 'Close', text: 'It leaves the Jobs page and nobody can apply. You can open it again.')) _do('closed_post', 'The job is closed.');
       case 'open': _do('unclosed_post', 'The job is open again.');
-      case 'web': Native.openWeb('${x['url']}');
       case 'report': Native.push(FormPage(modal: 'data/report.php?do=create&handle=post&id=${widget.id}', title: 'Report this job'));
       case 'delete':
         if (!await sure(context, 'Delete this job?', 'Delete', text: 'Its applications are deleted too. This cannot be undone.')) return;
@@ -387,7 +387,6 @@ class _JobPageState extends State<JobPage> with _Load {
           if (mine) x['available'] == true ? const PopupMenuItem(value: 'close', child: Text('Close job')) : const PopupMenuItem(value: 'open', child: Text('Open again')),
           if (x['can_delete'] == true) const PopupMenuItem(value: 'delete', child: Text('Delete')),
           if (!mine) const PopupMenuItem(value: 'report', child: Text('Report this job')),
-          const PopupMenuItem(value: 'web', child: Text('Open full page')),
         ]),
       ]),
       bottomNavigationBar: j == null || (!mine && x['can_apply'] != true && x['message'] != true) ? null : SafeArea(child: Container(
@@ -569,7 +568,7 @@ class _JobFormPageState extends State<JobFormPage> with _Asks, _Load {
 
   @override
   void got() {
-    if (j!['web'] == true) { WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) { Navigator.of(context).pop(); Native.openWeb('${AppConfig.site}/jobs'); } }); return; }
+    if (j!['web'] == true) { WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) { Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const FormPage(modal: 'posts/job.php?do=create', title: 'Post a job'))); } }); return; }
     final now = _map(j!['now']), o = _map(j!['opts']);
     String v(String k) => '${now[k] ?? ''}';
     ask('title', 'text', 'Job title', v: v('title'), req: true, max: 100, hint: 'Cashier, welder, web developer');
@@ -735,7 +734,7 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
       Row(children: [
         Expanded(child: FilledButton(onPressed: () => _set(x), child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Change status')))),
         if (_data.first['chat'] == true) ...[const SizedBox(width: 8), IconButton.outlined(tooltip: 'Message', onPressed: () => Native.push(ChatPage(to: _n(x['uid']), name: '${x['name']}', avatar: '${x['avatar']}')), icon: const Icon(Icons.chat_bubble_outline))],
-        if ('${x['cv']}'.isNotEmpty) ...[const SizedBox(width: 8), OutlinedButton.icon(onPressed: () => Native.openWeb('${x['cv']}'), icon: const Icon(Icons.description_outlined, size: 19), label: const Text('Resume'))],
+        if ('${x['cv']}'.isNotEmpty) ...[const SizedBox(width: 8), OutlinedButton.icon(onPressed: () => openFile(context, '${x['cv']}'), icon: const Icon(Icons.description_outlined, size: 19), label: const Text('Resume'))],
       ]),
     ]);
   }

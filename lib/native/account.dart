@@ -1,12 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../config.dart';
 import '../store_rules.dart';
 import 'api.dart';
 import 'look.dart';
 import 'widgets.dart';
+import 'share_out.dart';
 
 // Everything behind Menu > My account: the Settings page, and the blocks that gkapp/account.php sends for
 // Membership, Plans, Creator Studio, Wallet, Support Center and the Badge Store.
@@ -176,6 +178,12 @@ Widget? accountBlock(BuildContext context, Json b, {required _Tap tap, required 
       });
     case 'chart':
       return _Chart(b);
+    case 'qr':
+      return card(Column(children: [
+        Container(color: Colors.white, padding: const EdgeInsets.all(10), child: QrImageView(data: '$v', size: 190, padding: EdgeInsets.zero, semanticsLabel: 'QR code')),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(onPressed: () => shareLink(context, '$v'), icon: const Icon(Icons.ios_share, size: 19), label: const Text('Share the link')),
+      ]));
     case 'checks':
       return Column(children: [
         for (final x in _maps(v))

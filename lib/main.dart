@@ -161,6 +161,7 @@ class _ShellState extends State<Shell> {
     Native.shareText = (t) async { try { return await ShareIn.channel.invokeMethod<bool>('send', {'text': t}) == true; } catch (_) { return false; } }; // Android; elsewhere the link is copied
     if (Platform.isAndroid) Native.pickContact = () async { try { return await ShareIn.channel.invokeMapMethod<String, dynamic>('contact'); } catch (_) { return null; } };
     Native.keepPhoto = (p) async { if (!await Gal.hasAccess(toAlbum: true)) await Gal.requestAccess(toAlbum: true); await Gal.putImage(p, album: 'GoKonek'); };
+    if (Platform.isAndroid) Native.keepFile = (p, n, t) async { try { return await ShareIn.channel.invokeMethod<String>('file', {'path': p, 'name': n, 'type': t}) ?? ''; } catch (_) { return ''; } };
     Native.outside = (u) { final p = Uri.tryParse(u); if (p != null && p.scheme == 'https') _external(p); };
     // PayPal has to come back to the same sign-in, or the wallet is not credited: it stays inside the app
     Native.pay = (u) { final p = Uri.tryParse(u); if (p == null) return; if (_inside(p) || _payHost(p)) { _open(u, web: true); } else { _external(p); } };
@@ -846,7 +847,7 @@ class _ShellState extends State<Shell> {
     if (_nativeOk) {
       final m = it.modal!;
       final w = m.startsWith('posts/publisher') ? const ComposePage() : m.startsWith('posts/story') ? const StoryCompose() : m.startsWith('posts/product') ? const SellPage() : m.contains('type=event') ? null : FormPage(modal: m);
-      if (w == null) return _open('${AppConfig.site}/goevents/create', web: true);
+      if (w == null) return _open('${AppConfig.site}/goevents/create');
       setState(() => _native = true);
       if (await Native.push(w) == true) _layerKey.currentState?.refreshHome();
       return;

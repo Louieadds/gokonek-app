@@ -41,6 +41,10 @@ import 'spaceedit.dart';
 import 'talk.dart';
 import 'tickets.dart';
 import 'wallet.dart';
+import 'extras.dart';
+import 'files.dart';
+import 'game.dart';
+import 'mystore.dart';
 
 /// The native part of the app: Home, Reels and Messages with their own page stack, drawn over the web view.
 /// The web view stays loaded behind it for everything that has no native screen yet, and for calls.
@@ -225,19 +229,32 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
 
   /// First words of an address that are not a member's name.
   static const _known = {'admincp', 'modcp', 'ads', 'agarwood', 'ai-chat', 'api', 'apis', 'badge-store', 'blogs', 'boosted', 'connect', 'contacts', 'contests', 'contest', 'courses', 'create_course', 'create_lms', 'course_page', 'course_feed', 'enrolled_course', 'dating', 'developers', 'directory', 'esports', 'events', 'fitness', 'food', 'forums', 'funding', 'games', 'gkapp', 'gkpay', 'gobusiness', 'goevents', 'goauto', 'goproperty', 'goservices', 'goclean', 'gotranslate', 'gomatch', 'gonotes', 'hotels', 'im', 'influencers', 'jobs', 'live', 'live-map', 'lms', 'lms_post', 'market', 'merits', 'movie', 'movies', 'music', 'my', 'my_course', 'offers', 'packages', 'photos', 'portfolio', 'reset', 'revoke', 'services', 'settings', 'share', 'signin', 'signout', 'signup', 'sohbet', 'started', 'static', 'statistics', 'storage', 'support', 'tickets', 'upgraded', 'wallet', 'watch', 'activation', 'content', 'dtr-app', 'android', 'app-login', 'people'};
-  /// Pages that only work with their own scripts: payments, live, games, long posting forms.
-  static final _web = RegExp(r'^/(admincp|modcp|sign(in|up|out)|reset|connect|gkpay|gomatch|gonotes|ai-chat|chat|live-map|im|games|music|movies?|contests?|goauto/admin|goproperty/(admin|console|import)|goservices/admin|gobusiness/gopera|market/(new|edit|cart|checkout)|settings/payments)(/|$|\?)');
+  /// What stays a website page: signing in and out, admin panels, and pages of payment companies.
+  static final _web = RegExp(r'^/(admincp|modcp|sign(in|up|out)|reset|connect|gkpay|im|music|movies?|contests?|goauto/admin|goproperty/(admin|console)|goservices/admin|market/(edit|cart|checkout)|settings/payments)(/|$|\?)');
+
+  static Future<void> _checkCertificate() async {
+    final c = Native.nav.currentContext;
+    if (c == null) return;
+    final t = await askText(c, 'Check a certificate', lines: 1, max: 40, button: 'Check', hint: 'Code on the certificate');
+    if (t != null && t.trim().isNotEmpty) Native.push(CertificatePage(t.trim()));
+  }
 
   /// Opens the address in a native screen. False: the website has to show it.
   static bool show(Uri u) {
     final s = u.pathSegments.where((x) => x.isNotEmpty).toList();
     final q = {...u.queryParameters}..remove('notify_id');
     if (StoreRules.isBlocked(u)) { final c = Native.nav.currentContext; if (c != null) Native.say(c, StoreRules.notice); return true; }
-    if (s.isEmpty) { if (q.isNotEmpty) return false; Native.goTab(0); return true; }
+    if (s.isEmpty) { Native.goTab(0); return true; }
     final a = s[0], id = s.length > 1 ? int.tryParse(s[1]) : null, one = s.length == 1;
     // the seller's AI auto-reply has a page of its own in the app
     if (u.path == '/content/plugins/gk-ai-reply/seller.php') { Native.push(const SitePage('/content/plugins/gk-ai-reply/seller.php')); return true; }
-    if (RegExp(r'\.(php|html?|txt|xml|js|json|pdf|apk|zip|jpe?g|png|webp|mp4)$', caseSensitive: false).hasMatch(u.path)) return false;
+    if (RegExp(r'\.(apk|exe)$', caseSensitive: false).hasMatch(u.path)) { Native.outside('$u'); return true; }
+    if (RegExp(r'\.(php|html?|txt|xml|json|csv|pdf|docx?|xlsx?|zip|jpe?g|png|webp|mp4)$', caseSensitive: false).hasMatch(u.path)) {
+      final c = Native.nav.currentContext;
+      if (c == null || a == 'gkpay' || a == 'gkapp') return false;
+      openFile(c, '$u');
+      return true;
+    }
     Widget? w;
     if (q.isEmpty) {
       if (one) {
@@ -306,7 +323,14 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     if (a == 'settings' && s.length == 2 && s[1] == 'storage' && q['free'] == '1') w = const FreeSpacePage();
     if (a == 'market' && s.length == 2 && s[1] == 'new') w = const SellPage();
     if (a == 'market' && one && q['many'] == '1') w = const ManyPage();
-    if (a == 'games' && s.length > 1 && (s[1] == 'played' || s[1] == 'genre')) w = const GamesPage();
+    if (a == 'games' && s.length > 1) w = id != null ? GamePage(id) : const GamesPage();
+    if (a == 'games' && w == null) w = const GamesPage();
+    if (a == 'market' && one && q['mine'] == '1' && q['arrange'] == '1') w = const ArrangePage();
+    if (a == 'market' && one && q['mine'] == '1' && q['tools'] == '1') w = const MyStorePage();
+    if (a == 'share') w = ComposePage(text: q['url'] ?? q['text'] ?? '');
+    if (a == 'started') { Native.goTab(0); return true; }
+    if (a == 'posts' && id != null && w == null) w = PostPage(id: id, link: true);
+    if (a == 'gonotes' && w == null) { final n = RegExp(r'^/note/(\d+)').firstMatch(u.fragment)?[1]; w = n != null ? NotePage(int.parse(n)) : u.fragment.startsWith('/settings') ? const NotesSettingsPage() : const NotesPage(); }
     if (a == 'my' && s.length == 2 && s[1] == 'jobs') w = const JobsPage(at: 3);
     if (a == 'goevents' && s.length >= 2) {
       final e = s[1] == 'event' && s.length == 3 ? int.tryParse(s[2].split('-').first) : null;
@@ -333,7 +357,8 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
         if (f != null) w = PropertyPage(filter: f, place: PropFilter.placeOf(u));
       }
       if (s.length == 2 && s[1] == 'find') w = PropertyPage(filter: PropFilter.of(u), open: q['gps'] == '1' ? 'near' : 'filter');
-      if (s[1] == 'dashboard' && (s.length == 2 || (s.length == 3 && s[2] == 'listings'))) w = const MyPropertiesPage();
+      if (s[1] == 'dashboard' && s.length == 3 && s[2] == 'listings') w = const MyPropertiesPage();
+      if (s[1] == 'import' && s.length == 2 && (q['tab'] == null || q['tab'] == 'ext' || q['tab'] == 'bookmark')) w = const SitePage('/goproperty/import?tab=link', title: 'Import listings'); // the other two need a computer
     }
     if (a == 'messages' && one && (int.tryParse(q['uid'] ?? '') ?? 0) > 0) w = ChatPage(to: int.parse(q['uid']!));
     if (a == 'live' && one) w = GoLivePage(on: {for (final k in const ['page', 'group', 'event']) if (int.tryParse(q['${k}_id'] ?? '') != null) k: q['${k}_id']!});
@@ -346,8 +371,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
     if (a == 'courses' && !q.containsKey('page')) {
       final cat = s.length > 2 && s[1] == 'category' ? int.tryParse(s[2]) : null, at = const {'centers': 1, 'enrolled': 2, 'manage': 3}[q['view']] ?? 0, ce = int.tryParse(q['center'] ?? ''), pays = int.tryParse(q['payments'] ?? ''), ls = int.tryParse(q['lessons'] ?? ''), msg = int.tryParse(q['notices'] ?? ''), one1 = int.tryParse(q['lesson'] ?? '');
       final code = (q['verify'] ?? '').trim();
-      // an empty form to check a certificate stays on the website
-      if (q.containsKey('verify') && code.isEmpty) return false;
+      if (q.containsKey('verify') && code.isEmpty) { _checkCertificate(); return true; }
       w = code.isNotEmpty ? CertificatePage(code) : msg != null ? NoticesPage(msg) : ls != null ? (one1 != null ? LessonPage(one1) : LessonsPage(ls)) : pays != null ? CoursePaymentsPage(pays) : ce != null ? CenterPage(ce) : CoursesPage(at: at, filters: {if (at == 0) ...{...q}..remove('view'), if (cat != null) 'category_id': '$cat', if (s.length > 2 && s[1] == 'search') 'query': s[2]});
     }
     if (a == 'my' && s.length == 2 && s[1] == 'courses') w = const CoursesPage(at: 3);
@@ -356,11 +380,14 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
       // settings and categories of groups and pages are read from the website and drawn here
       if ((a == 'groups' || a == 'pages') && s.length > 2 && (s[2] == 'settings' || s[1] == 'category' || s[2] == 'reviews')) { Native.push(SitePage(q.isEmpty ? u.path : '${u.path}?${u.query}')); return true; }
       if (a == 'messages' && s.length == 2 && s[1] == 'new') { Native.goTab(2); return true; }
-      if (a == 'messages' || a == 'posts' || a == 'groups' || a == 'pages') return false;
+      if (a == 'messages') { Native.goTab(2); return true; }
+      if (a == 'gomatch') { Native.push(const MatchPage()); return true; }
+      if (a == 'chat') { Native.push(const RoomsPage()); return true; }
+      if (a == 'ai-chat') { Native.push(const AiPage()); return true; }
+      if (a == 'live-map') { Native.push(const LiveMapPage()); return true; }
       final path = q.isEmpty ? u.path : '${u.path}?${u.query}';
-      if (_web.hasMatch(path) || (a == 'started')) return false;
-      w = !_known.contains(a) && RegExp(r'^[A-Za-z0-9._]+$').hasMatch(a) ? (one || s.length == 2 && const {'photos', 'videos', 'reels', 'friends', 'followers', 'followings', 'likes', 'groups', 'events', 'products'}.contains(s[1]) ? ProfilePage(username: a) : s.length == 2 && s[1] == 'badges' ? SitePage(path, title: 'Badges') : null) : SitePage(path);
-      if (w == null) return false;
+      if (_web.hasMatch(path)) return false;
+      w = !_known.contains(a) && RegExp(r'^[A-Za-z0-9._]+$').hasMatch(a) ? (one || s.length == 2 && const {'photos', 'videos', 'reels', 'friends', 'followers', 'followings', 'likes', 'groups', 'events', 'products'}.contains(s[1]) ? ProfilePage(username: a) : s.length == 2 && s[1] == 'badges' ? SitePage(path, title: 'Badges') : SitePage(path)) : SitePage(path);
     }
     Native.push(w);
     return true;

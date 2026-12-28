@@ -21,6 +21,7 @@ import 'post.dart';
 import 'video.dart';
 import 'widgets.dart';
 import 'share_out.dart';
+import 'files.dart';
 
 const _navy = Color(0xFF1E3A8A), _green = Color(0xFF15803D), _grey = Color(0xFF64748B);
 List<Json> _maps(dynamic l) => [for (final x in (l as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -510,7 +511,6 @@ class _CoursePageState extends State<CoursePage> with _Load {
       case 'open': _do('unclosed_post', 'The course is open again.');
       case 'copy': await Native.push(CourseFormPage(copy: widget.id)); if (mounted) load();
       case 'pays': await Native.push(CoursePaymentsPage(widget.id)); if (mounted) load();
-      case 'web': Native.openWeb('${x['url']}');
       case 'report': Native.push(FormPage(modal: 'data/report.php?do=create&handle=post&id=${widget.id}', title: 'Report this course'));
       case 'delete':
         if (!await sure(context, 'Delete this course?', 'Delete', text: 'This cannot be undone.')) return;
@@ -533,7 +533,6 @@ class _CoursePageState extends State<CoursePage> with _Load {
           if (mine) x['available'] == true ? const PopupMenuItem(value: 'close', child: Text('Close course')) : const PopupMenuItem(value: 'open', child: Text('Open again')),
           if (x['can_delete'] == true) const PopupMenuItem(value: 'delete', child: Text('Delete')),
           if (!mine) const PopupMenuItem(value: 'report', child: Text('Report this course')),
-          const PopupMenuItem(value: 'web', child: Text('Open full page')),
         ]),
       ]),
       bottomNavigationBar: j == null || (!mine && x['can_enroll'] != true && x['message'] != true) ? null : SafeArea(child: Container(
@@ -686,7 +685,7 @@ class _CourseFormPageState extends State<CourseFormPage> with _Asks, _Load {
 
   @override
   void got() {
-    if (j!['web'] == true) { WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) { Navigator.of(context).pop(); Native.openWeb('${AppConfig.site}/courses'); } }); return; }
+    if (j!['web'] == true) { WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) { Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const FormPage(modal: 'posts/course.php?do=create', title: 'Post a course'))); } }); return; }
     final now = _map(j!['now']), o = _map(j!['opts']);
     String v(String k) => '${now[k] ?? ''}';
     ask('title', 'text', 'Course title', v: v('title'), req: true, max: 100, hint: 'Basic baking, computer repair');
@@ -1240,7 +1239,7 @@ class _Payment extends StatelessWidget {
         Text(['${x['no']}', '${x['date']}', '${x['method']}', if ('${x['ref']}'.isNotEmpty) 'Ref. ${x['ref']}'].join(' · '), style: TextStyle(fontSize: 12.5, height: 1.5, color: c.onSurfaceVariant)),
         if ('${x['balance'] ?? ''}'.isNotEmpty) Text('${x['balance']}', style: TextStyle(fontSize: 13.5, height: 1.5, fontWeight: FontWeight.w700, color: Look.on(context, x['full'] == true ? _green : _gold))),
         if ('${x['note']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${x['note']}', style: const TextStyle(fontSize: 13.5, height: 1.4))),
-        if (acts.isNotEmpty || record.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 8, children: [...acts, if (record.isNotEmpty) TextButton(onPressed: () => Native.openWeb(record), child: const Text('Payment record'))])),
+        if (acts.isNotEmpty || record.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 8, children: [...acts, if (record.isNotEmpty) TextButton(onPressed: () => openFile(context, record), child: const Text('Payment record'))])),
       ])),
     ]))], pad: const EdgeInsets.all(13));
   }
@@ -1388,7 +1387,7 @@ class _CoursePaymentsPageState extends State<CoursePaymentsPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: pageGrey(context),
-        appBar: AppBar(title: const Text('Payments'), actions: [ListenableBuilder(listenable: _data, builder: (_, __) => _n(_data.first['total']) == 0 ? const SizedBox.shrink() : PopupMenuButton<String>(tooltip: 'Download', icon: const Icon(Icons.download_outlined), onSelected: (k) => Native.openWeb('${_data.first['export']}$k'), itemBuilder: (_) => const [PopupMenuItem(value: 'pdf', child: Text('PDF')), PopupMenuItem(value: 'docx', child: Text('Word')), PopupMenuItem(value: 'xlsx', child: Text('Excel'))]))]),
+        appBar: AppBar(title: const Text('Payments'), actions: [ListenableBuilder(listenable: _data, builder: (_, __) => _n(_data.first['total']) == 0 ? const SizedBox.shrink() : PopupMenuButton<String>(tooltip: 'Download', icon: const Icon(Icons.download_outlined), onSelected: (k) => openFile(context, '${_data.first['export']}$k'), itemBuilder: (_) => const [PopupMenuItem(value: 'pdf', child: Text('PDF')), PopupMenuItem(value: 'docx', child: Text('Word')), PopupMenuItem(value: 'xlsx', child: Text('Excel'))]))]),
         body: PagedList(
           _data,
           key: ObjectKey(_data),
@@ -1445,7 +1444,7 @@ class _CertificatePageState extends State<CertificatePage> with _Load {
         ])]),
         if (img.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 0), child: _certPicture(context, img)),
         if (on) Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 0), child: Row(children: [
-          if ('${x['pdf']}'.isNotEmpty) ...[Expanded(child: FilledButton.icon(onPressed: () => Native.openWeb('${x['pdf']}'), icon: const Icon(Icons.download_outlined, size: 20), label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Download PDF')))), const SizedBox(width: 10)],
+          if ('${x['pdf']}'.isNotEmpty) ...[Expanded(child: FilledButton.icon(onPressed: () => openFile(context, '${x['pdf']}'), icon: const Icon(Icons.download_outlined, size: 20), label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Download PDF')))), const SizedBox(width: 10)],
           Expanded(child: OutlinedButton.icon(style: OutlinedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.surface), onPressed: () { Clipboard.setData(ClipboardData(text: '${x['url']}')); Native.say(context, 'Link copied'); }, icon: const Icon(Icons.link, size: 20), label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Copy link')))),
         ])),
         _box(context, [
@@ -1510,7 +1509,7 @@ class _CertFormPageState extends State<CertFormPage> with _Asks, _Load {
         _box(context, [const SizedBox(height: 4), q('name'), if (!given) const Text('Give it only when the enrollee completed the class. They are notified and can download the PDF.', style: TextStyle(fontSize: 13, height: 1.4))]),
         if (given) _box(context, [
           ListTile(leading: const Icon(Icons.verified_outlined), title: const Text('Open the certificate'), trailing: const Icon(Icons.chevron_right), onTap: () => Native.push(CertificatePage('${x['code']}'))),
-          ListTile(leading: const Icon(Icons.download_outlined), title: const Text('Download PDF'), onTap: () => Native.openWeb('${x['pdf']}')),
+          ListTile(leading: const Icon(Icons.download_outlined), title: const Text('Download PDF'), onTap: () => openFile(context, '${x['pdf']}')),
           ListTile(leading: const Icon(Icons.cancel_outlined), title: const Text('Cancel certificate'), onTap: sending ? null : _cancel),
         ], pad: const EdgeInsets.symmetric(vertical: 4)),
       ]),
@@ -1568,7 +1567,7 @@ class _LessonsPageState extends State<LessonsPage> with _Load {
     final x = j ?? {}, l = _maps(x['items']), teacher = x['teacher'] == true, people = _maps(x['people']), rule = _opts(x['rules']).where((r) => '${r[0]}' == x['rule']).firstOrNull;
     return Scaffold(
       backgroundColor: pageGrey(context),
-      appBar: AppBar(title: const Text('Lessons'), actions: [if (people.isNotEmpty) PopupMenuButton<String>(tooltip: 'Download progress', icon: const Icon(Icons.download_outlined), onSelected: (k) => Native.openWeb('${x['export']}$k'), itemBuilder: (_) => const [PopupMenuItem(value: 'pdf', child: Text('PDF')), PopupMenuItem(value: 'docx', child: Text('Word')), PopupMenuItem(value: 'xlsx', child: Text('Excel'))])]),
+      appBar: AppBar(title: const Text('Lessons'), actions: [if (people.isNotEmpty) PopupMenuButton<String>(tooltip: 'Download progress', icon: const Icon(Icons.download_outlined), onSelected: (k) => openFile(context, '${x['export']}$k'), itemBuilder: (_) => const [PopupMenuItem(value: 'pdf', child: Text('PDF')), PopupMenuItem(value: 'docx', child: Text('Word')), PopupMenuItem(value: 'xlsx', child: Text('Excel'))])]),
       floatingActionButton: teacher && l.isNotEmpty ? FloatingActionButton.extended(onPressed: _add, icon: const Icon(Icons.add), label: const Text('Add a lesson')) : null,
       body: j == null ? wait() : RefreshIndicator(onRefresh: load, child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: EdgeInsets.only(bottom: teacher ? 90 : 24), children: [
         _box(context, [
@@ -1664,7 +1663,7 @@ class _LessonPageState extends State<LessonPage> with _Load {
           Text('${x['title']}', style: const TextStyle(fontSize: 19, height: 1.3, fontWeight: FontWeight.w800)),
           if ('${x['text']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: SelectableText('${x['text']}', style: const TextStyle(fontSize: 15.5, height: 1.6))),
         ]),
-        if (f.isNotEmpty) _box(context, [ListTile(leading: Icon(Icons.description_outlined, color: Look.on(context, const Color(0xFFB91C1C))), title: Text('${f['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)), subtitle: Text('${f['about']}'), trailing: const Icon(Icons.download_outlined), onTap: () => Native.openWeb('${f['url']}'))], pad: const EdgeInsets.symmetric(vertical: 4)),
+        if (f.isNotEmpty) _box(context, [ListTile(leading: Icon(Icons.description_outlined, color: Look.on(context, const Color(0xFFB91C1C))), title: Text('${f['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)), subtitle: Text('${f['about']}'), trailing: const Icon(Icons.download_outlined), onTap: () => openFile(context, '${f['url']}'))], pad: const EdgeInsets.symmetric(vertical: 4)),
         if (quiz.isNotEmpty) _box(context, [ListTile(
           leading: Icon(quiz['passed'] == true ? Icons.check_circle : Icons.quiz_outlined, color: Look.on(context, quiz['passed'] == true ? _green : _navy)),
           title: Text('Quiz, ${quiz['n']} question${quiz['n'] == 1 ? '' : 's'}', style: const TextStyle(fontWeight: FontWeight.w600)),

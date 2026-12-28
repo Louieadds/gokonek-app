@@ -8,6 +8,7 @@ import 'extras.dart';
 import 'rtc.dart';
 import 'talk.dart';
 import 'widgets.dart';
+import 'site.dart';
 
 List<Json> _maps(Object? x) => [for (final m in (x as List? ?? [])) if (m is Map) Map<String, dynamic>.from(m)];
 const _red = Color(0xFFE02424);
@@ -197,7 +198,7 @@ class _LivePageState extends State<LivePage> {
               : j == null
                   ? const Center(child: CircularProgressIndicator(color: Colors.white))
                   : p['locked'] == true
-                      ? mid(Icons.lock_outline, 'This live is for subscribers or buyers', b: 'See how to watch', f: () => Native.openWeb('${p['url']}'))
+                      ? mid(Icons.lock_outline, 'This live is for subscribers or buyers', b: 'See how to watch', f: () => Native.push(SitePage('/posts/${p['id']}', title: 'Live')))
                       : ended
                           ? mid(Icons.videocam_off_outlined, 'This live has ended', s: 'Follow ${p['name']} to know when the next one starts.', b: 'See the profile', f: () => openPerson(p))
                           : Stack(children: [
@@ -207,7 +208,7 @@ class _LivePageState extends State<LivePage> {
           if (_t != null && !ended) j?['comments'] == false
               ? Padding(padding: const EdgeInsets.all(12), child: _tag('Comments are off'))
               : _Write(_t!, more: [
-                  if (j?['tips'] == true) IconButton(tooltip: 'Send a tip', color: Colors.white, icon: const Icon(Icons.volunteer_activism), onPressed: () => Native.openWeb('${p['url']}')),
+                  if (j?['tips'] == true) IconButton(tooltip: 'Send a tip', color: Colors.white, icon: const Icon(Icons.volunteer_activism), onPressed: () => sendTip(context, p['uid'] as int? ?? 0, '${p['name']}')),
                   IconButton(tooltip: 'Like', icon: Icon(_liked ? Icons.favorite : Icons.favorite_border, color: _liked ? const Color(0xFFFF4D6D) : Colors.white), onPressed: _like),
                 ]),
         ]))),
@@ -347,5 +348,32 @@ class _GoLivePageState extends State<GoLivePage> {
         ]),
       ),
     );
+  }
+}
+
+/// A tip from the member's wallet. The website checks the balance and the smallest and largest amount.
+Future<void> sendTip(BuildContext context, int to, String name) async {
+  final pick = await showModalBottomSheet<int>(context: context, useRootNavigator: true, showDragHandle: true, builder: (c) => SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 18), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Send a tip to $name', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        const Text('It is taken from your GoKonek wallet.'),
+        const SizedBox(height: 14),
+        Wrap(spacing: 8, runSpacing: 8, children: [for (final n in const [5, 10, 20, 50, 100]) ActionChip(label: Text('₱$n'), onPressed: () => Navigator.pop(c, n)), ActionChip(label: const Text('Other amount'), onPressed: () => Navigator.pop(c, 0))]),
+      ]))));
+  if (pick == null || !context.mounted) return;
+  var n = '$pick';
+  if (pick == 0) {
+    final t = await askText(context, 'How much?', lines: 1, max: 7, button: 'Next', hint: 'Amount in pesos');
+    if (t == null || !context.mounted) return;
+    n = t.replaceAll(RegExp(r'[^0-9.]'), '');
+    if ((double.tryParse(n) ?? 0) <= 0) return Native.say(context, 'Type an amount.');
+  }
+  if (!await sure(context, 'Send ₱$n to $name?', 'Send', text: 'This cannot be taken back.') || !context.mounted) return;
+  try {
+    await GkApi.post('/includes/ajax/payments/wallet.php?do=send_tip', {'amount': n, 'send_to_id': '$to'});
+    Native.money.value++;
+    if (context.mounted) Native.say(context, 'Your tip is sent. Thank you!');
+  } catch (e) {
+    if (context.mounted) Native.say(context, e);
   }
 }
