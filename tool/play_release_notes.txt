@@ -1,7 +1,7 @@
-Faster: pictures and videos load before you reach them.
-Pages: nearby pages, Get a quote, team invitations, block and mute, auto-reply, and use GoKonek as your page.
-Funding: ask for help or donate. See updates with receipts.
-Withdraw to GCash with a clear history.
-Watch: give your video a title and category. Invite friends by QR code or contacts.
-GoBusiness: search by type, price and place. Seller Dashboard.
-Create a group or page in a short form. Page settings and blue check in the app.
+More pages now open inside the app instead of as website pages.
+GoProperty: dashboard, import, chats, lawyers and GoPropTalk.
+Games: play full screen, leaderboard and share your best score.
+Files: receipts, vouchers, PDF, Word and Excel are saved in Downloads and open on your phone.
+Marketplace: change your store cover and arrange your items.
+GoNotes settings, tips in Live, pin and boost your posts.
+Create a group or page in a short form.

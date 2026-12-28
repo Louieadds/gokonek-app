@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -91,15 +89,8 @@ class _GamePageState extends State<GamePage> {
         ])));
       });
 
-  /// A bare page of our own around the game board. It passes on what the game says: started, the score, "share".
-  String get _html {
-    const e = HtmlEscape(HtmlEscapeMode.attribute);
-    return '''<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><style>html,body{margin:0;height:100%;background:#0f172a;overflow:hidden}iframe{border:0;width:100%;height:100%;display:block}</style></head>
-<body><iframe id="g" src="${e.convert('${_j!['play']}')}" allow="autoplay; gamepad"></iframe><script>
-var g=document.getElementById('g');addEventListener('message',function(e){if(e.source!==g.contentWindow||!e.data||e.data.gkgame!==${jsonEncode('${_j!['slug']}')})return;
-if(e.data.start)g.contentWindow.postMessage({gkshare:1,gkbest:$_best},'*');
-if(window.flutter_inappwebview)flutter_inappwebview.callHandler('game',{score:e.data.score,share:e.data.share?1:undefined});});</script></body></html>''';
-  }
+  /// Our own games open in a bare page of the app (gkapp/game.html), which passes on the score; others at their own address.
+  String get _at => '${_j!['slug']}'.isEmpty ? '${_j!['play']}' : '${AppConfig.site}/gkapp/game.html?g=${_j!['slug']}&best=$_best';
 
   @override
   Widget build(BuildContext context) {
@@ -115,11 +106,11 @@ if(window.flutter_inappwebview)flutter_inappwebview.callHandler('game',{score:e.
           : GkApi.sample != null || kIsWeb
               ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('${j['about'] ?? ''}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white))))
               : SafeArea(top: false, child: InAppWebView(
-                  initialData: InAppWebViewInitialData(data: _html, baseUrl: WebUri('${AppConfig.site}/'), historyUrl: WebUri('${AppConfig.site}/')),
+                  initialUrlRequest: URLRequest(url: WebUri(_at)),
                   initialSettings: InAppWebViewSettings(mediaPlaybackRequiresUserGesture: false, transparentBackground: true, supportZoom: false, disableVerticalScroll: true, disableHorizontalScroll: true, useShouldOverrideUrlLoading: true, applicationNameForUserAgent: AppConfig.userAgentTag),
                   gestureRecognizers: const {},
                   onWebViewCreated: (c) => c.addJavaScriptHandler(handlerName: 'game', callback: (a) { if (a.isNotEmpty && a.first is Map) _told(a.first as Map); return null; }),
-                  shouldOverrideUrlLoading: (_, a) async => a.isForMainFrame && '${a.request.url}' != '${AppConfig.site}/' && !'${a.request.url}'.startsWith('about:') && !'${a.request.url}'.startsWith('data:') ? NavigationActionPolicy.CANCEL : NavigationActionPolicy.ALLOW,
+                  shouldOverrideUrlLoading: (_, a) async => a.isForMainFrame && '${a.request.url}'.split('?').first != _at.split('?').first ? NavigationActionPolicy.CANCEL : NavigationActionPolicy.ALLOW,
                 )),
     );
   }
