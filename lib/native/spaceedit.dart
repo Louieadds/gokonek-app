@@ -6,6 +6,7 @@ import 'ask.dart';
 import 'extras.dart';
 import 'form.dart';
 import 'look.dart';
+import 'people.dart';
 import 'widgets.dart';
 
 /// The last part of the address the website answers with: the name of the group or page.
