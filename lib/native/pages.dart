@@ -74,7 +74,10 @@ class _PagesPageState extends State<PagesPage> {
   }
 
   Future<void> _create([int cat = 0]) async {
-    if (await Native.push<bool>(FormPage(modal: 'modules/add.php?type=page', fill: {if (cat > 0) 'category': '$cat'})) == true && mounted) { _tab = 2; _chip = ''; _again(); }
+    final name = await Native.push<String>(SpaceNewPage('page', category: cat));
+    if (name == null || !mounted) return;
+    _tab = 2; _chip = ''; _again();
+    await Native.push(SpacePage('page', name));
   }
 
   Future<void> _category() async {

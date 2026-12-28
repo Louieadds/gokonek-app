@@ -14,33 +14,37 @@ final _address = RegExp(r'^[A-Za-z0-9._]{3,64}$');
 /// People often leave out the https://.
 String _link(String s) => s.isEmpty || s.contains('://') ? s : 'https://$s';
 
-/// A new group: a name, a category and who can join are enough. Answers the address of the group that was made.
-class GroupNewPage extends StatefulWidget {
+/// A new group or page: a name and a category are enough, and for a group who can join. Answers the address of what was made.
+class SpaceNewPage extends StatefulWidget {
+  final String kind; // group or page
   final int category;
-  const GroupNewPage({super.key, this.category = 0});
+  const SpaceNewPage(this.kind, {super.key, this.category = 0});
   @override
-  State<GroupNewPage> createState() => _GroupNewPageState();
+  State<SpaceNewPage> createState() => _SpaceNewPageState();
 }
 
-class _GroupNewPageState extends State<GroupNewPage> with Asks, Loads {
+class _SpaceNewPageState extends State<SpaceNewPage> with Asks, Loads {
   static const _privacy = [
     ('public', Icons.public, 'Public', 'Anyone can see the posts and join right away.'),
     ('closed', Icons.lock_outline, 'Closed', 'Anyone can find it. People ask to join, and only members see the posts.'),
     ('secret', Icons.visibility_off_outlined, 'Secret', 'Only members and invited people can find it.'),
   ];
+  late final bool _group = widget.kind == 'group';
+  late final String _word = _group ? 'group' : 'page', _make = _group ? 'Create Group' : 'Create Page';
   String _who = 'public';
   bool _own = false, _more = false; // writes the address, sees country and language
 
   @override
-  Future<Json> read() => GkApi.get('group_new', const {});
+  Future<Json> read() => _ready(const {});
+  Future<Json> _ready(Map<String, String> q) => _group ? GkApi.get('group_new', q) : GkApi.get('page_tools', {'t': 'new', ...q});
 
   @override
   void got() {
     if (asks.isNotEmpty) return;
-    ask('title', 'text', 'Group name', max: 100, req: true, more: {'live': true});
+    ask('title', 'text', _group ? 'Group name' : 'Page name', max: 100, req: true, more: {'live': true});
     ask('username', 'plain', 'Web address', max: 64, help: 'Letters, numbers and periods only, with no spaces.');
     ask('category', 'pick', 'Category', v: widget.category > 0 ? '${widget.category}' : '', opts: pairs(j!['categories']), req: true);
-    ask('description', 'long', 'What is this group about?', max: 5000);
+    ask('description', 'long', 'What is this $_word about?', max: 5000);
     ask('country', 'pick', 'Country', v: '${j!['country']}', opts: pairs(j!['countries']));
     ask('language', 'pick', 'Language', v: '${j!['language']}', opts: pairs(j!['languages']));
     ask('create_post', 'yes', 'Tell everyone with a post', v: true);
@@ -51,19 +55,19 @@ class _GroupNewPageState extends State<GroupNewPage> with Asks, Loads {
   void _go() {
     final title = val('title');
     if (!check({
-      'title': title.length < 3 ? 'The group name needs at least 3 letters.' : null,
+      'title': title.length < 3 ? 'The $_word name needs at least 3 letters.' : null,
       'category': val('category').isEmpty ? 'Choose a category.' : null,
       if (_own) 'username': _address.hasMatch(val('username')) ? null : 'The web address needs at least 3 letters or numbers, with no spaces.',
     })) return;
     submit(() async {
       var name = val('username');
-      if (!_own) name = '${(await GkApi.get('group_new', {'name': title}))['address'] ?? ''}'; // one that is still free
-      final r = await GkApi.post('/includes/ajax/modules/create.php?type=group&do=create', {
-        'title': title, 'username': name, 'privacy': _who, 'create_post': _who == 'secret' ? '' : val('create_post'),
+      if (!_own) name = '${(await _ready({'name': title}))['address'] ?? ''}'; // one that is still free
+      final r = await GkApi.post('/includes/ajax/modules/create.php?type=$_word&do=create', {
+        'title': title, 'username': name, if (_group) ...{'privacy': _who, 'create_post': _who == 'secret' ? '' : val('create_post')},
         for (final n in const ['category', 'description', 'country', 'language']) n: val(n),
       });
       if (!mounted) return;
-      Native.say(context, 'Your group is ready. Invite your friends.');
+      Native.say(context, 'Your $_word is ready. Invite your friends.');
       Navigator.of(context).pop(_nameIn(r, name));
     });
   }
@@ -73,18 +77,18 @@ class _GroupNewPageState extends State<GroupNewPage> with Asks, Loads {
     final c = Theme.of(context).colorScheme, small = TextStyle(fontSize: 13, color: c.onSurfaceVariant), s = _short(j == null ? '' : val('title'));
     return Scaffold(
       backgroundColor: pageGrey(context),
-      appBar: AppBar(title: const Text('Create Group')),
-      bottomNavigationBar: j == null ? null : save('Create Group', _go),
+      appBar: AppBar(title: Text(_make)),
+      bottomNavigationBar: j == null ? null : save(_make, _go),
       body: j == null ? wait() : ListView(padding: const EdgeInsets.only(bottom: 20), children: [
         boxed(context, [
           q('title'),
-          if (_own) q('username') else if (s.isNotEmpty) Row(children: [Expanded(child: Text('gokonek.com/groups/${s.length > 40 ? s.substring(0, 40) : s}', maxLines: 2, overflow: TextOverflow.ellipsis, style: small)), TextButton(onPressed: () => setState(() { asks['username']!['v'] = s.length > 40 ? s.substring(0, 40) : s; _own = true; }), child: const Text('Change'))]),
+          if (_own) q('username') else if (s.isNotEmpty) Row(children: [Expanded(child: Text('gokonek.com/${_word}s/${s.length > 40 ? s.substring(0, 40) : s}', maxLines: 2, overflow: TextOverflow.ellipsis, style: small)), TextButton(onPressed: () => setState(() { asks['username']!['v'] = s.length > 40 ? s.substring(0, 40) : s; _own = true; }), child: const Text('Change'))]),
           if (!_own && s.isNotEmpty) const SizedBox(height: 6),
           q('category'),
           q('description'),
-          Text('Your group gets a picture and a cover that fit its category. You can change them later.', style: small),
+          Text('Your $_word gets a picture and a cover that fit its category. You can change them later.', style: small),
         ]),
-        boxed(context, [
+        if (_group) boxed(context, [
           const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 2), child: Text('Who can see and join', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
           for (final (k, icon, t, text) in _privacy)
             ListTile(leading: Icon(icon), title: Text(t), subtitle: Text(text), selected: _who == k, trailing: Icon(_who == k ? Icons.radio_button_checked : Icons.radio_button_off, color: _who == k ? c.primary : null), onTap: () => setState(() => _who = k)),
@@ -261,5 +265,73 @@ class _PageEditPageState extends State<PageEditPage> with Asks, Loads {
       ], pad: const EdgeInsets.symmetric(vertical: 4)),
       if (j!['owner'] == true) Padding(padding: const EdgeInsets.fromLTRB(10, 14, 10, 0), child: OutlinedButton.icon(onPressed: sending ? null : _delete, style: OutlinedButton.styleFrom(foregroundColor: c.error), icon: const Icon(Icons.delete_outline), label: const Text('Delete page'))),
     ]);
+  }
+}
+
+/// The blue check of a page: how the request stands, or the form to send one. The GoKonek team decides.
+class PageVerifyPage extends StatefulWidget {
+  final String name;
+  const PageVerifyPage(this.name, {super.key});
+  @override
+  State<PageVerifyPage> createState() => _PageVerifyPageState();
+}
+
+class _PageVerifyPageState extends State<PageVerifyPage> with Asks, Loads {
+  @override
+  Future<Json> read() => GkApi.get('page_tools', {'t': 'verify', 'u': widget.name});
+
+  @override
+  void got() {
+    if (asks.isNotEmpty) return;
+    ask('photo', 'upload', 'Business registration', more: const {'handle': 'x-image'});
+    ask('passport', 'upload', 'Tax registration', more: const {'handle': 'x-image'});
+    ask('business_website', 'url', 'Website or social media link', v: '${j!['website'] ?? ''}', max: 250);
+    ask('business_address', 'text', 'Business address', v: '${j!['address'] ?? ''}', max: 250);
+    ask('message', 'long', 'Why should this page be verified?', max: 2000, req: true, hint: 'We are the official page of...');
+  }
+
+  void _go() {
+    final web = _link(val('business_website')), docs = j!['docs'] == true;
+    if (!check({
+      if (docs) 'photo': val('photo').isEmpty ? 'Add a photo of your business registration.' : null,
+      if (docs) 'passport': val('passport').isEmpty ? 'Add a photo of your tax registration.' : null,
+      'message': val('message').isEmpty ? 'Tell us why this page should be verified.' : null,
+    })) return;
+    submit(() async {
+      await GkApi.post('/includes/ajax/users/verify.php?node=page&node_id=${j!['id']}', {for (final n in const ['photo', 'passport', 'business_address', 'message']) n: val(n), 'business_website': web});
+      if (!mounted) return;
+      setState(() => j!['state'] = 'pending');
+      Native.say(context, 'Sent. The GoKonek team will check your page.');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = '${j?['state'] ?? ''}', form = state == 'request' || state == 'declined', small = TextStyle(fontSize: 13, height: 1.4, color: Theme.of(context).colorScheme.onSurfaceVariant);
+    return Scaffold(
+      backgroundColor: pageGrey(context),
+      appBar: AppBar(title: const Text('Page verification')),
+      bottomNavigationBar: form ? save('Send', _go) : null,
+      body: j == null
+          ? wait()
+          : !form
+              ? Nothing(icon: state == 'verified' ? Icons.verified : Icons.hourglass_top, title: state == 'verified' ? 'This page is verified' : 'Waiting for approval', text: state == 'verified' ? 'People see the blue check beside its name.' : 'The GoKonek team is checking your request. We will tell you when it is done.')
+              : ListView(padding: const EdgeInsets.only(bottom: 20), children: [
+                  if (state == 'declined') const Padding(padding: EdgeInsets.fromLTRB(10, 10, 10, 0), child: SayLine(Icons.info_outline, 'Your last request was not approved. You can send a new one.', Look.red)),
+                  boxed(context, [
+                    boxTitle('${j!['title']}'),
+                    Text('The blue check tells people that this is the real page of your business.', style: small),
+                  ]),
+                  if (j!['docs'] == true) boxed(context, [
+                    boxTitle('Papers of the business'),
+                    q('photo'),
+                    Text('A clear photo of your DTI, SEC or CDA certificate.', style: small),
+                    const SizedBox(height: 14),
+                    q('passport'),
+                    Text('A clear photo of your BIR certificate (Form 2303).', style: small),
+                  ]),
+                  boxed(context, [q('message'), q('business_website'), q('business_address')]),
+                ]),
+    );
   }
 }

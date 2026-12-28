@@ -1893,7 +1893,7 @@ void main() {
     final sent = <Map<String, String>>[];
     GkApi.sample = (a, q) async { if (a == 'post') { sent.add(q); return {'ok': true, 'go': 'https://gokonek.com/groups/${q['username']}'}; } return sample(a, q); };
     String? back = 'open';
-    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Builder(builder: (c) => TextButton(onPressed: () async => back = await Navigator.push<String>(c, MaterialPageRoute(builder: (_) => const GroupNewPage())), child: const Text('go')))));
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Builder(builder: (c) => TextButton(onPressed: () async => back = await Navigator.push<String>(c, MaterialPageRoute(builder: (_) => const SpaceNewPage('group'))), child: const Text('go')))));
     Future<void> tap(Finder f) async { await t.ensureVisible(f); await settle(t); await t.tap(f); await settle(t); }
     Future<void> find_(String s) async { await t.scrollUntilVisible(find.text(s), 200, scrollable: find.byType(Scrollable).first); await settle(t); }
     await tap(find.text('go'));
@@ -1915,6 +1915,50 @@ void main() {
     expect(p['path'], '/includes/ajax/modules/create.php?type=group&do=create');
     expect([p['title'], p['username'], p['privacy'], p['category'], p['country'], p['language'], p['create_post']], ['Laptop Repair!', 'laptop.repair2', 'closed', '20', '174', '1', '1']);
     expect(back, 'laptop.repair2');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+    GkApi.sample = sample;
+  });
+
+  testWidgets('Create a page, and ask for its blue check', (t) async {
+    small(t);
+    final sent = <Map<String, String>>[], demo = PagesSample((_) => '', (_) => long);
+    GkApi.sample = (a, q) async { if (a == 'post') { sent.add(q); return {'ok': true, 'go': 'https://gokonek.com/pages/${q['username'] ?? ''}'}; } return demo.answer(a, q) ?? await sample(a, q); };
+    String? back = 'open';
+    Future<void> tap(Finder f) async { await t.ensureVisible(f); await settle(t); await t.tap(f); await settle(t); }
+    await t.pumpWidget(MaterialApp(theme: gkTheme(false), home: Builder(builder: (c) => TextButton(onPressed: () async => back = await Navigator.push<String>(c, MaterialPageRoute(builder: (_) => const SpaceNewPage('page'))), child: const Text('go')))));
+    await tap(find.text('go'));
+    expect(find.text('Who can see and join'), findsNothing);
+    await t.enterText(find.byType(TextField).first, 'Kape at Tinapay');
+    await settle(t);
+    expect(find.text('gokonek.com/pages/kapeattinapay'), findsOneWidget);
+    await tap(find.textContaining('Category').first);
+    await tap(find.text('Automotive').last);
+    await tap(find.widgetWithText(FilledButton, 'Create Page'));
+    final p = sent.single;
+    expect(p['path'], '/includes/ajax/modules/create.php?type=page&do=create');
+    expect([p['title'], p['username'], p['category'], p['country'], p['language'], p.containsKey('privacy')], ['Kape at Tinapay', 'kape.tinapay2', '2', '174', '1', false]);
+    expect(back, 'kape.tinapay2');
+    expect(t.takeException(), isNull);
+    Future<void> open(String n) async { await t.pumpWidget(const SizedBox()); await t.pump(const Duration(seconds: 5)); await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: gkTheme(false), home: PageVerifyPage(n))); await settle(t); }
+    await open('sample12');
+    expect(find.text('Waiting for approval'), findsOneWidget);
+    expect(find.text('Send'), findsNothing);
+    await open('sample13');
+    expect(find.text('This page is verified'), findsOneWidget);
+    await open('sample11');
+    expect(find.textContaining('was not approved'), findsOneWidget);
+    await tap(find.widgetWithText(FilledButton, 'Send'));
+    expect(sent.length, 1); // the papers are needed
+    expect(find.text('Add a photo of your business registration.'), findsWidgets);
+    expect(t.takeException(), isNull);
+    // where the papers are not asked
+    GkApi.sample = (a, q) async { if (a == 'post') { sent.add(q); return {'ok': true}; } return {...demo.answer(a, q)!, 'docs': false}; };
+    await open('sample11');
+    await t.enterText(find.byType(TextField).first, 'Kami po ang tunay na page.');
+    await tap(find.widgetWithText(FilledButton, 'Send'));
+    expect([sent.last['path'], sent.last['message'], sent.last['business_website']], ['/includes/ajax/users/verify.php?node=page&node_id=11', 'Kami po ang tunay na page.', 'https://example.com']);
+    expect(find.text('Waiting for approval'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
     GkApi.sample = sample;

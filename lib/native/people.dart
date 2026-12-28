@@ -398,7 +398,7 @@ class _SpacesPageState extends State<SpacesPage> {
   }
 
   Future<void> _create([int cat = 0]) async {
-    final name = await Native.push<String>(GroupNewPage(category: cat));
+    final name = await Native.push<String>(SpaceNewPage('group', category: cat));
     if (name == null || !mounted) return;
     _tab = 2; _chip = ''; _again();
     await Native.push(SpacePage('group', name));

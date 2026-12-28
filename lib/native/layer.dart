@@ -275,7 +275,7 @@ class NativeLayerState extends State<NativeLayer> with WidgetsBindingObserver {
         final at = const {'joined': 1, 'liked': 1, 'manage': 2}[s[1]];
         w = s[1] == 'category' ? null : a == 'groups' ? (at != null ? SpacesPage(at: at) : SpacePage('group', s[1])) : at != null ? PagesPage(at: at) : SpacePage('page', s[1]);
       }
-      if (a == 'pages' && s.length == 4 && s[2] == 'settings') w = switch (s[3]) { 'business' => PageDetailsPage(s[1]), 'admins' => PageTeamPage(s[1]), _ => null };
+      if (a == 'pages' && s.length == 4 && s[2] == 'settings') w = switch (s[3]) { 'business' => PageDetailsPage(s[1]), 'admins' => PageTeamPage(s[1]), 'verification' => PageVerifyPage(s[1]), _ => null };
       if (a == 'pages' && s.length == 3 && s[2] == 'invites') w = PageInvitePage(s[1]);
     }
     if (a == 'pages' && s.length == 3 && s[2] == 'settings') w = PageEditPage(s[1]);
