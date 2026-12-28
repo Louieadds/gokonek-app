@@ -294,7 +294,7 @@ class _SellPageState extends State<SellPage> {
     try {
       final s = await Setup.load();
       if (!mounted) return;
-      if (s['sell'] != true) { Navigator.of(context).pop(); Native.openWeb('${AppConfig.site}/market/new'); return; }
+      if (s['sell'] != true) { setState(() => _error = 'Your account cannot sell yet. Get verified in Settings, then try again.'); return; }
       setState(() => _s = s);
     } catch (_) {
       if (mounted) setState(() => _error = 'No connection. Tap to try again');

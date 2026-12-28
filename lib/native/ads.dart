@@ -12,6 +12,7 @@ import 'look.dart';
 import 'pick_map.dart';
 import 'video.dart';
 import 'widgets.dart';
+import 'files.dart';
 
 const _ajax = '/includes/ajax/ads/campaign.php';
 List<Json> _maps(dynamic l) => [for (final x in (l as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -211,7 +212,7 @@ class _LeadsPageState extends State<LeadsPage> {
     return Scaffold(
       backgroundColor: pageGrey(context),
       appBar: AppBar(title: const Text('Forms received'), actions: [
-        if (l.isNotEmpty) PopupMenuButton<String>(tooltip: 'Download', icon: const Icon(Icons.download_outlined), onSelected: (k) => Native.openWeb('${j!['export']}$k'), itemBuilder: (_) => const [PopupMenuItem(value: 'pdf', child: Text('PDF')), PopupMenuItem(value: 'docx', child: Text('Word')), PopupMenuItem(value: 'xlsx', child: Text('Excel'))]),
+        if (l.isNotEmpty) PopupMenuButton<String>(tooltip: 'Download', icon: const Icon(Icons.download_outlined), onSelected: (k) => openFile(context, '${j!['export']}$k'), itemBuilder: (_) => const [PopupMenuItem(value: 'pdf', child: Text('PDF')), PopupMenuItem(value: 'docx', child: Text('Word')), PopupMenuItem(value: 'xlsx', child: Text('Excel'))]),
       ]),
       body: j == null
           ? (_bad == null ? const Center(child: CircularProgressIndicator()) : _sorry(_bad!, () { setState(() => _bad = null); _load(); }))
@@ -225,7 +226,7 @@ class _LeadsPageState extends State<LeadsPage> {
                 _small(context, ['${x['when']}', '${x['city']}'].where((s) => s.isNotEmpty).join(' · ')),
                 if ('${x['answer']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_small(context, '${j['question']}'), Text('${x['answer']}')])),
                 Wrap(spacing: 8, children: [
-                  if ('${x['phone']}'.isNotEmpty) ActionChip(avatar: const Icon(Icons.phone, size: 17), label: Text('${x['phone']}'), onPressed: () => Native.openWeb('tel:${x['phone']}')),
+                  if ('${x['phone']}'.isNotEmpty) ActionChip(avatar: const Icon(Icons.phone, size: 17), label: Text('${x['phone']}'), onPressed: () => Native.open('tel:${x['phone']}')),
                   if ('${x['email']}'.isNotEmpty) ActionChip(avatar: const Icon(Icons.copy, size: 17), label: Text('${x['email']}', overflow: TextOverflow.ellipsis), onPressed: () { Clipboard.setData(ClipboardData(text: '${x['email']}')); Native.say(context, 'Email copied'); }),
                 ]),
               ]),

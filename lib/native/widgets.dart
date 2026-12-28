@@ -20,6 +20,7 @@ import 'share_out.dart';
 import 'site.dart';
 import 'stars.dart';
 import 'video.dart';
+import '../store_rules.dart';
 
 /// The same list as includes/gk-reactions.php on the website.
 const _reactions = {'like': '👍', 'love': '❤️', 'super': '🌟', 'newyear': '🎆', 'haha': '😂', 'yay': '🥳', 'wow': '😮', 'sad': '😢', 'angry': '😡', 'fire': '🔥', 'clap': '👏', 'adore': '😍', 'care': '🤗', 'pray': '🙏', 'hundred': '💯', 'cool': '😎'};
@@ -337,7 +338,7 @@ class _PostCardState extends State<PostCard> {
   void _openPost() {
     widget.onOpened?.call();
     if (widget.alone) return;
-    if (widget.post['locked'] == true) return Native.openWeb('${widget.post['url']}');
+    if (widget.post['locked'] == true) { Native.push(SitePage('/posts/${widget.post['id']}', title: 'Post')); return; }
     Native.push(PostPage(id: widget.post['id'] as int, post: widget.post)).then((_) => widget.changed());
   }
 
@@ -358,10 +359,12 @@ class _PostCardState extends State<PostCard> {
             if (own && p['type'] == 'video') row(Icons.title, 'Video title and category', 'video'),
             if (own && '${p['group']}'.isEmpty) row(Icons.lock_outline, 'Who can see this', 'privacy'),
             if (own) row(Icons.comments_disabled_outlined, p['comments_off'] == true ? 'Turn comments on' : 'Turn comments off', 'comments'),
+            if (own && '${p['group']}'.isEmpty) row(Icons.push_pin_outlined, p['pinned'] == true ? 'Unpin from my profile' : 'Pin to the top of my profile', 'pin'),
+            if (own && plain && p['boost'] == true) row(Icons.rocket_launch_outlined, p['boosted'] == true ? 'Stop the boost' : 'Boost this post', 'boost'),
+            if (own && p['privacy'] == 'public' && !StoreRules.isBlocked(Uri(path: '/ads/new'))) row(Icons.campaign_outlined, 'Promote with an ad', 'ad'),
             if (own) row(Icons.delete_outline, 'Delete post', 'delete'),
             if (widget.onHidden != null && !own) row(Icons.visibility_off_outlined, 'Hide this post', 'hide'),
             if (!own) row(Icons.flag_outlined, 'Report', 'report'),
-            row(Icons.open_in_new, own ? 'More options on the website' : 'Open on the website', 'web'),
           ]),
         );
       },
@@ -417,8 +420,18 @@ class _PostCardState extends State<PostCard> {
           if (!mounted) return;
           Native.say(context, 'Deleted');
           widget.alone ? Navigator.of(context).maybePop() : widget.onHidden?.call();
-        case 'web':
-          Native.openWeb('${p['url']}');
+        case 'pin':
+          final on = p['pinned'] == true;
+          await GkApi.postAction(on ? 'unpin_post' : 'pin_post', id);
+          p['pinned'] = !on;
+          if (mounted) Native.say(context, on ? 'Unpinned' : 'Pinned to the top of your profile');
+        case 'boost':
+          final on = p['boosted'] == true;
+          await GkApi.postAction(on ? 'unboost_post' : 'boost_post', id);
+          p['boosted'] = !on;
+          if (mounted) Native.say(context, on ? 'The boost is stopped' : 'Your post is boosted');
+        case 'ad':
+          Native.open('${AppConfig.site}/ads/new?post=$id');
       }
     } catch (e) {
       if (mounted) Native.say(context, e);
@@ -546,7 +559,7 @@ class _PostCardState extends State<PostCard> {
             child: Text(text, maxLines: _full ? null : 6, overflow: _full ? null : TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, height: 1.38)),
           ),
         ),
-      if (p['locked'] == true) _cardBox(c, {'title': 'This post has restricted content', 'sub': 'Tap to open', 'image': ''}, () => Native.openWeb('${p['url']}')),
+      if (p['locked'] == true) _cardBox(c, {'title': 'This post has restricted content', 'sub': 'Tap to open', 'image': ''}, () => Native.push(SitePage('/posts/${p['id']}', title: 'Post'))),
       if (p['poll'] is List) PollBox(p, onChanged: _changed),
       if ('${p['audio'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 10), child: FilledButton.tonalIcon(onPressed: () => openVideo(context, '${p['audio']}'), icon: const Icon(Icons.play_arrow), label: const Text('Play audio'))),
       if (photos.isNotEmpty) nested || p['type'] == 'ad' || (p['id'] as int? ?? 0) <= 0 ? PhotoGrid(photos) : PhotoGrid(photos, less: _faces, more: () => superlike(context, p, _changed), acts: _picActs),
@@ -554,7 +567,7 @@ class _PostCardState extends State<PostCard> {
         VideoThumb(video, onTap: () {
           widget.onOpened?.call();
           final v = Map<String, dynamic>.from(video);
-          if ('${v['src']}'.isEmpty) return Native.openWeb('${p['url']}');
+          if ('${v['src']}'.isEmpty) return Native.say(context, 'This video is still being prepared. Please try again in a few minutes.');
           GkApi.videoSeen(v);
           openVideo(context, '${v['src']}');
         }),
@@ -566,7 +579,7 @@ class _PostCardState extends State<PostCard> {
         if (p['type'] == 'course') { Native.push(CoursePage(p['id'] as int)); return; }
         final u = '${card['url']}';
         if (p['live'] is Map) { Native.push(LivePage(p['id'] as int)); return; }
-        if (p['product'] != null) { widget.alone ? Native.openWeb(u) : Native.push(PostPage(id: p['id'] as int)); } else if (u == p['url']) { p['type'] == 'article' ? Native.push(SitePage('/blogs/${p['id']}')) : p['type'] == 'job' ? Native.push(JobPage(p['id'] as int)) : Native.openWeb(u); } else { Native.open(u); }
+        if (p['product'] != null) { if (!widget.alone) Native.push(PostPage(id: p['id'] as int)); } else if (u == p['url']) { p['type'] == 'article' ? Native.push(SitePage('/blogs/${p['id']}')) : p['type'] == 'job' ? Native.push(JobPage(p['id'] as int)) : Native.push(widget.alone ? SitePage('/posts/${p['id']}', title: 'Post') : PostPage(id: p['id'] as int)); } else { Native.open(u); }
       }),
       if (origin != null)
         Container(

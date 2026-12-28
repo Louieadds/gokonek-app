@@ -13,6 +13,7 @@ import 'pages.dart';
 import 'save.dart';
 import 'spaceedit.dart';
 import 'widgets.dart';
+import 'share_out.dart';
 
 /// The one button of a member, group or page: its words, what it asks the website, and the state after it.
 (String, String, String)? actionOf(Json x) {
@@ -242,7 +243,7 @@ class _SpacePageState extends State<SpacePage> {
                     ],
                   ],
                 )
-              else if (s != null) IconButton(tooltip: s['admin'] == true ? 'Settings' : 'Open on the website', icon: Icon(s['admin'] == true ? Icons.settings_outlined : Icons.open_in_new), onPressed: () => s['admin'] == true ? _settings() : Native.openWeb('${s['url']}')),
+              else if (s != null) IconButton(tooltip: s['admin'] == true ? 'Settings' : 'Share', icon: Icon(s['admin'] == true ? Icons.settings_outlined : Icons.ios_share), onPressed: () => s['admin'] == true ? _settings() : shareLink(context, '${s['url']}', title: '${s['title']}')),
             ]),
             floatingActionButton: s?['post'] != true ? null : FloatingActionButton.extended(onPressed: () async { final ok = await Native.push<bool>(ComposePage(handle: widget.kind, id: s!['id'] as int, where: '${s['title']}')); if (ok == true) _d.refresh(); }, icon: const Icon(Icons.edit), label: const Text('Post')),
             body: PagedList(_d, header: s == null ? null : Column(children: [for (final a in s['appeal'] is List ? s['appeal'] as List : const []) if (a is Map) Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 0), child: AppealCard(a.cast<String, dynamic>(), done: _d.refresh)), if (widget.kind == 'page') PageNotes(s, invite: mapOf(_d.first['invite']), appeal: mapOf(_d.first['appeal']), done: _d.refresh), _head(context, s), if (widget.kind == 'page' && _d.first['business'] is Map) PageBusiness(s, Map<String, dynamic>.from(_d.first['business'] as Map), reload: _d.refresh)]), empty: s?['open'] == false ? 'Join this group to see its posts.' : s?['paid'] == true ? 'Subscribe on the website to see the posts.' : 'No posts yet', item: (_, p, __) => FeedItem(p, key: ObjectKey(p), changed: () {})),

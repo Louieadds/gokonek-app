@@ -10,6 +10,7 @@ import 'form.dart' show chooseOne;
 import 'look.dart';
 import 'people.dart';
 import 'widgets.dart';
+import 'files.dart';
 
 List<Json> _maps(dynamic l) => [for (final x in (l as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
 const _paper = {'white': Color(0xFFFFFFFF), 'yellow': Color(0xFFFEF3B4), 'orange': Color(0xFFFFE0BF), 'pink': Color(0xFFFFD6E3), 'purple': Color(0xFFE7DCFF), 'blue': Color(0xFFD5E7FF), 'teal': Color(0xFFCBF2EE), 'green': Color(0xFFD8F3D0), 'gray': Color(0xFFE6E9EF)};
@@ -141,7 +142,7 @@ class _NotesPageState extends State<NotesPage> {
     return Scaffold(
       backgroundColor: pageGrey(context),
       appBar: AppBar(title: const Text('GoNotes'), actions: [
-        PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => v == 'board' ? _boards() : (v == 'settings' ? Native.openWeb : Native.open)('${AppConfig.site}/gonotes#/$v'), itemBuilder: (_) => const [PopupMenuItem(value: 'board', child: Text('Boards')), PopupMenuItem(value: 'calendar', child: Text('GoCalendar')), PopupMenuItem(value: 'budget', child: Text('GoBudget')), PopupMenuItem(value: 'resume', child: Text('GoResume')), PopupMenuItem(value: 'settings', child: Text('Settings'))]),
+        PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => v == 'board' ? _boards() : v == 'settings' ? Native.push(const NotesSettingsPage()) : Native.open('${AppConfig.site}/gonotes#/$v'), itemBuilder: (_) => const [PopupMenuItem(value: 'board', child: Text('Boards')), PopupMenuItem(value: 'calendar', child: Text('GoCalendar')), PopupMenuItem(value: 'budget', child: Text('GoBudget')), PopupMenuItem(value: 'resume', child: Text('GoResume')), PopupMenuItem(value: 'settings', child: Text('Settings'))]),
       ]),
       floatingActionButton: FloatingActionButton.extended(onPressed: _new, icon: const Icon(Icons.add), label: Text(const ['New note', 'New task', 'New reminder'][_tab])),
       body: Column(children: [
@@ -330,6 +331,19 @@ class _NotePageState extends State<NotePage> {
     if (_l.isEmpty) _l.add(_Line('p', ''));
   }
 
+  /// Adds words under a styled note. What is there already is not touched.
+  Future<void> _more() async {
+    final t = await askText(context, 'Add to this note', lines: 6, max: 5000, button: 'Add');
+    if (t == null || t.trim().isEmpty || !mounted) return;
+    setState(() { _html = '$_html${t.trim().split('\n').map((x) => '<p>${_safe(x)}</p>').join()}'; _dirty = true; _parse(_html); });
+    if (await _save() && mounted) Native.say(context, 'Added');
+  }
+
+  Future<void> _simple() async {
+    if (!await sure(context, 'Change to a simple note?', 'Change', text: 'You can then edit every line here. Pictures, links, tables and styled words in this note are removed; the words stay.')) return;
+    setState(() { _rich = false; _dirty = true; });
+  }
+
   Future<void> _load() async {
     setState(() => _error = null);
     try {
@@ -426,7 +440,7 @@ class _NotePageState extends State<NotePage> {
         ] : [
           IconButton(tooltip: fav ? 'Remove from favorites' : 'Favorite', onPressed: () => _meta({'favorite': fav ? '0' : '1'}), icon: Icon(fav ? Icons.star : Icons.star_border)),
           IconButton(tooltip: 'Remind me', onPressed: _remind, icon: const Icon(Icons.alarm_add_outlined)),
-          PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => switch (v) { 'pin' => _meta({'pinned': pin ? '0' : '1'}), 'web' => Native.openWeb('${AppConfig.site}/gonotes#/note/$_id'), 'archive' => _bulk('archive', 'Archived'), 'board' => _onBoard(), _ => _bulk('trash', 'Moved to the Trash') }, itemBuilder: (_) => [PopupMenuItem(value: 'pin', child: Text(pin ? 'Unpin' : 'Pin to the top')), const PopupMenuItem(value: 'board', child: Text('Put on a board')), const PopupMenuItem(value: 'archive', child: Text('Archive')), if (_id > 0) const PopupMenuItem(value: 'web', child: Text('Open on the website')), const PopupMenuItem(value: 'trash', child: Text('Move to the Trash'))]),
+          PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => switch (v) { 'pin' => _meta({'pinned': pin ? '0' : '1'}), 'simple' => _simple(), 'pdf' => openFile(context, '${AppConfig.site}/content/plugins/gonotes/export.php?note=$_id&format=pdf'), 'archive' => _bulk('archive', 'Archived'), 'board' => _onBoard(), _ => _bulk('trash', 'Moved to the Trash') }, itemBuilder: (_) => [PopupMenuItem(value: 'pin', child: Text(pin ? 'Unpin' : 'Pin to the top')), const PopupMenuItem(value: 'board', child: Text('Put on a board')), const PopupMenuItem(value: 'archive', child: Text('Archive')), if (_rich) const PopupMenuItem(value: 'simple', child: Text('Change to a simple note')), if (_id > 0) const PopupMenuItem(value: 'pdf', child: Text('Save as PDF')), const PopupMenuItem(value: 'trash', child: Text('Move to the Trash'))]),
         ]),
         body: !ready
             ? Center(child: _error == null ? const CircularProgressIndicator() : TextButton(onPressed: _load, child: Text(_error!)))
@@ -434,7 +448,7 @@ class _NotePageState extends State<NotePage> {
                 Expanded(
                   child: ListView(padding: const EdgeInsets.fromLTRB(18, 6, 10, 30), children: [
                     TextField(controller: _title, readOnly: widget.trash, onChanged: (_) => _dirty = true, maxLength: 255, maxLines: null, textCapitalization: TextCapitalization.sentences, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800), decoration: const InputDecoration(border: InputBorder.none, hintText: 'Title', counterText: '')),
-                    if (_rich) Container(margin: const EdgeInsets.only(bottom: 10, right: 8), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: c.primary.withValues(alpha: .1), borderRadius: BorderRadius.circular(12)), child: Row(children: [const Expanded(child: Text('This note has pictures, links or styled text. Change the text with the full editor.', style: TextStyle(fontSize: 13))), TextButton(onPressed: () => Native.openWeb('${AppConfig.site}/gonotes#/note/$_id'), child: const Text('Open'))])),
+                    if (_rich) Container(margin: const EdgeInsets.only(bottom: 10, right: 8), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: c.primary.withValues(alpha: .1), borderRadius: BorderRadius.circular(12)), child: Row(children: [const Expanded(child: Text('This note has pictures, links or styled text. It stays as it is; you can add more below it.', style: TextStyle(fontSize: 13))), TextButton(onPressed: _more, child: const Text('Add text'))])),
                     for (final (i, x) in _l.indexed) _row(c, i, x),
                   ]),
                 ),
@@ -465,4 +479,81 @@ class _NotePageState extends State<NotePage> {
         ),
         if (_l.length > 1 && !widget.trash && !_rich) IconButton(tooltip: 'Remove line', visualDensity: VisualDensity.compact, icon: Icon(Icons.close, size: 16, color: c.onSurfaceVariant), onPressed: () => setState(() { _l.removeAt(i).dispose(); _dirty = true; })),
       ]);
+}
+
+/// Settings of GoNotes: how reminders reach the member, when they ring, and how notes look.
+class NotesSettingsPage extends StatefulWidget {
+  const NotesSettingsPage({super.key});
+  @override
+  State<NotesSettingsPage> createState() => _NotesSettingsPageState();
+}
+
+class _NotesSettingsPageState extends State<NotesSettingsPage> {
+  Json? _p;
+  String? _error;
+  num _used = 0;
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    setState(() => _error = null);
+    try {
+      final p = Map<String, dynamic>.from((await GkApi.notes('prefs'))['prefs'] as Map), u = await GkApi.notes('usage');
+      if (mounted) setState(() { _p = p; _used = (u['used'] as num?) ?? 0; });
+    } catch (e) {
+      if (mounted) setState(() => _error = e is GkError ? e.message : 'No connection. Tap to try again');
+    }
+  }
+
+  Future<void> _put(String k, String v) async {
+    try {
+      final p = Map<String, dynamic>.from((await GkApi.notes('prefs', {k: v}))['prefs'] as Map);
+      if (mounted) { setState(() => _p = p); Native.say(context, 'Saved'); }
+    } catch (e) {
+      if (mounted) Native.say(context, e);
+    }
+  }
+
+  Widget _sw(String k, String t, [String? s]) => SwitchListTile(value: _p![k] == true, title: Text(t), subtitle: s == null ? null : Text(s), onChanged: (v) => _put(k, v ? '1' : '0'));
+  Widget _sel(String k, String t, List<List> o) => ListTile(title: Text(t), subtitle: Text('${o.where((x) => '${x[0]}' == '${_p![k]}').firstOrNull?[1] ?? _p![k]}'), trailing: const Icon(Icons.chevron_right), onTap: () async { final v = await chooseOne(context, t, o, '${_p![k]}'); if (v != null) _put(k, v); });
+  Widget _time(String k, String t) => ListTile(title: Text(t), subtitle: Text(_say('${_p![k]}')), trailing: const Icon(Icons.schedule), onTap: () async {
+        final x = '${_p![k]}'.split(':'), v = await showTimePicker(context: context, initialTime: TimeOfDay(hour: int.tryParse(x.first) ?? 8, minute: int.tryParse(x.last) ?? 0));
+        if (v != null) _put(k, '${_two(v.hour)}:${_two(v.minute)}');
+      });
+  String _say(String s) { final x = s.split(':'), h = int.tryParse(x.first) ?? 0; return '${h % 12 == 0 ? 12 : h % 12}:${x.last} ${h < 12 ? 'AM' : 'PM'}'; }
+
+  Widget _box(String t, List<Widget> l) => Container(margin: const EdgeInsets.fromLTRB(10, 10, 10, 0), clipBehavior: Clip.antiAlias, decoration: Look.card(context), child: Material(type: MaterialType.transparency, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 4), child: Text(t, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800))), ...l])));
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: pageGrey(context),
+        appBar: AppBar(title: const Text('GoNotes settings')),
+        body: _p == null
+            ? Center(child: _error == null ? const CircularProgressIndicator() : TextButton(onPressed: _load, child: Text(_error!, textAlign: TextAlign.center)))
+            : ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+                _box('How reminders reach me', [
+                  _sw('notify_bell', 'GoKonek notifications'),
+                  _sw('notify_phone', 'This phone', 'Rings even when the app is closed'),
+                  _sw('notify_email', 'Email'),
+                  ListTile(title: const Text('Send a test'), subtitle: const Text('It rings in about 1 minute'), trailing: const Icon(Icons.notifications_active_outlined), onTap: () async { try { await GkApi.notes('rem_test'); if (context.mounted) Native.say(context, 'Test sent. It rings in about 1 minute.'); } catch (e) { if (context.mounted) Native.say(context, e); } }),
+                ]),
+                _box('When reminders ring', [
+                  _time('remind_time', 'My usual reminder time'),
+                  _sel('auto_remind', 'Remind me about task due dates', const [['off', 'Do not add'], ['0', 'On the due date'], ['1', '1 day before'], ['2', '2 days before'], ['7', '1 week before']]),
+                  _sw('quiet', 'Quiet hours', 'Reminders wait until quiet hours end'),
+                  if (_p!['quiet'] == true) ...[_time('quiet_from', 'Quiet from'), _time('quiet_to', 'Quiet until')],
+                  _sw('summary', 'Daily summary', 'One notification with your tasks and reminders'),
+                  if (_p!['summary'] == true) _time('summary_time', 'Summary time'),
+                ]),
+                _box('Notes', [
+                  _sel('color', 'Color of new notes', [for (final e in _paper.keys) [e, '${e[0].toUpperCase()}${e.substring(1)}']]),
+                  _sw('to_board', 'Put new notes on my board'),
+                ]),
+                _box('My data', [
+                  ListTile(title: const Text('File storage'), subtitle: Text('${(_used / 1048576).toStringAsFixed(1)} MB used')),
+                  ListTile(title: const Text('Download all my notes'), subtitle: const Text('A ZIP file with your notes and attachments'), trailing: const Icon(Icons.download_outlined), onTap: () => openFile(context, '${AppConfig.site}/content/plugins/gonotes/export.php?all=1&format=zip')),
+                ]),
+              ]),
+      );
 }

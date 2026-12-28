@@ -137,7 +137,7 @@ class _MatchPageState extends State<MatchPage> {
         appBar: AppBar(title: Text('${_j['title'] ?? 'GoMatch'}'), actions: [
           IconButton(tooltip: 'My dating profile', icon: const Icon(Icons.account_circle_outlined), onPressed: () => Native.push(const MatchProfilePage()).then((_) { if (mounted) _load(); })),
           IconButton(tooltip: 'Privacy & safety', icon: const Icon(Icons.shield_outlined), onPressed: () => Native.push(const MatchSafetyPage()).then((_) { if (mounted) _load(); })),
-          if (_j['premium'] == true && !StoreRules.isBlocked(Uri(path: '/gomatch/premium'))) IconButton(tooltip: 'Premium', icon: const Icon(Icons.workspace_premium_outlined), onPressed: () => Native.openWeb('${AppConfig.site}/gomatch/premium')),
+          if (_j['premium'] == true && !StoreRules.isBlocked(Uri(path: '/gomatch/premium'))) IconButton(tooltip: 'Premium', icon: const Icon(Icons.workspace_premium_outlined), onPressed: () => Native.open('${AppConfig.site}/gomatch/premium')),
         ]),
         body: _boot
             ? const Center(child: CircularProgressIndicator())
@@ -455,7 +455,7 @@ class _LikesListState extends State<LikesList> {
                 none: (f) {
                   final n = f['total'] as int? ?? 0;
                   if (n == 0) return const Nothing(icon: Icons.favorite_outline, title: 'No likes yet', text: 'More photos and a few words about you help people notice you.');
-                  return Nothing(icon: Icons.lock_outline, title: '$n ${n == 1 ? 'person likes' : 'people like'} you', text: 'You match with them when you like them in Discover.${widget.page['premium'] == true ? ' Premium members see who they are.' : ''}', button: widget.page['premium'] == true ? 'See Premium' : null, onTap: () => Native.openWeb('${AppConfig.site}/gomatch/premium'));
+                  return Nothing(icon: Icons.lock_outline, title: '$n ${n == 1 ? 'person likes' : 'people like'} you', text: 'You match with them when you like them in Discover.${widget.page['premium'] == true ? ' Premium members see who they are.' : ''}', button: widget.page['premium'] == true ? 'See Premium' : null, onTap: () => Native.open('${AppConfig.site}/gomatch/premium'));
                 },
                 item: (context, x, again) => _Tile(x, () => _open(context, x, again)))),
       ]);

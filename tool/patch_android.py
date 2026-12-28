@@ -38,7 +38,7 @@ for name in ('build.gradle.kts', 'build.gradle'):
             s += '\nandroid {\n    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n            excludes += [%s]\n        }\n    }\n}\n' % items
     # Keep the ringing-screen plugin's classes in release builds.
     if 'proguard-rules.pro' not in s:
-        (root / 'proguard-rules.pro').write_text('-keep class com.hiennv.flutter_callkit_incoming.** { *; }\n')
+        (root / 'proguard-rules.pro').write_text('-keep class com.hiennv.flutter_callkit_incoming.** { *; }\n-keep class androidx.core.content.FileProvider { *; }\n')
         if name.endswith('kts'):
             s += '\nandroid {\n    buildTypes {\n        getByName("release") {\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")\n        }\n    }\n}\n'
         else:

@@ -1,4 +1,6 @@
 import android.content.ContentResolver
+import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -6,7 +8,9 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.provider.ContactsContract
+import android.provider.MediaStore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -104,6 +108,14 @@ class MainActivity : FlutterActivity() {
                     contact = null
                     result.success(null)
                 }
+            } else if (call.method == "file") {
+                val path = call.argument<String>("path") ?: ""
+                val name = call.argument<String>("name") ?: "GoKonek"
+                val type = call.argument<String>("type") ?: "application/octet-stream"
+                Thread {
+                    val uri = keep(File(path), name, type)
+                    runOnUiThread { result.success(if (uri == null) "" else if (view(uri, type)) "opened" else "saved") }
+                }.start()
             } else if (call.method == "opened") {
                 result.success(opened)
             } else if (call.method != "take") {
@@ -120,6 +132,34 @@ class MainActivity : FlutterActivity() {
                 }.start()
             }
         }
+    }
+
+    /** A file from GoKonek goes to Downloads/GoKonek, where the member finds it again. Phones older than Android 10 keep it inside the app. */
+    private fun keep(from: File, name: String, type: String): Uri? = try {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val about = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, type)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/GoKonek")
+            }
+            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, about)
+            if (uri != null) contentResolver.openOutputStream(uri)?.use { to -> from.inputStream().use { it.copyTo(to) } }
+            uri
+        } else {
+            val copy = File(File(cacheDir, "files").apply { mkdirs() }, name)
+            from.copyTo(copy, true)
+            Class.forName("androidx.core.content.FileProvider").getMethod("getUriForFile", Context::class.java, String::class.java, File::class.java)
+                .invoke(null, this, "$packageName.flutter.image_provider", copy) as Uri
+        }
+    } catch (e: Throwable) {
+        null
+    }
+
+    private fun view(uri: Uri, type: String): Boolean = try {
+        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        true
+    } catch (e: Exception) {
+        false
     }
 
     @Suppress("DEPRECATION")

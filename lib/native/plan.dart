@@ -11,6 +11,8 @@ import 'form.dart';
 import 'look.dart';
 import 'people.dart';
 import 'widgets.dart';
+import 'files.dart';
+import 'site.dart';
 
 List<Json> _maps(dynamic l) => [for (final x in (l as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
 Json _map(dynamic m) => m is Map ? Map<String, dynamic>.from(m) : {};
@@ -103,7 +105,7 @@ Widget _card(BuildContext c, List<Widget> l) => Container(margin: const EdgeInse
 Widget _head(String t, [String? b, VoidCallback? f]) => Padding(padding: const EdgeInsets.fromLTRB(16, 8, 6, 0), child: Row(children: [Expanded(child: Text(t, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800))), if (b != null) TextButton(onPressed: f, child: Text(b)) else const SizedBox(height: 40)]));
 Widget _wrong(String? e, VoidCallback again) => Center(child: e == null ? const CircularProgressIndicator() : Padding(padding: const EdgeInsets.all(24), child: TextButton(onPressed: again, child: Text(e, textAlign: TextAlign.center))));
 Future<String?> _export(BuildContext c, List<(String, IconData, String)> l) => showModalBottomSheet<String>(context: c, useRootNavigator: true, showDragHandle: true, builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [for (final x in l) ListTile(leading: Icon(x.$2), title: Text(x.$3), onTap: () => Navigator.pop(c, x.$1))])));
-void _file(String q) => Native.openWeb('${AppConfig.site}/content/plugins/gonotes/export.php?$q');
+void _file(BuildContext c, String q) => openFile(c, '${AppConfig.site}/content/plugins/gonotes/export.php?$q');
 
 /* ---------------- GoCalendar ---------------- */
 
@@ -174,7 +176,7 @@ class _CalendarPageState extends State<CalendarPage> {
       backgroundColor: pageGrey(context),
       appBar: AppBar(title: const Text('GoCalendar'), actions: [
         TextButton(onPressed: () { final n = DateTime.now(); setState(() { _m = DateTime(n.year, n.month); _day = _iso(n); _l = []; }); _load(); }, child: const Text('Today')),
-        IconButton(tooltip: 'Save to another calendar', icon: const Icon(Icons.ios_share), onPressed: () => _file('ics=1')),
+        IconButton(tooltip: 'Save to another calendar', icon: const Icon(Icons.ios_share), onPressed: () => _file(context, 'ics=1')),
       ]),
       floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Event')),
       body: RefreshIndicator(onRefresh: _load, child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.only(bottom: 90), children: [
@@ -250,7 +252,7 @@ class _BudgetPageState extends State<BudgetPage> {
       ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Delete'), onTap: () => Navigator.pop(c, 'del')),
     ])));
     if (v == null || !mounted) return;
-    if (v.startsWith('f:')) Native.openWeb(Uri.parse(AppConfig.site).resolve(v.substring(2)).toString());
+    if (v.startsWith('f:')) openFile(context, v.substring(2));
     if (v == 'edit') await _entry(e['kind'] == 'income', e);
     if (v == 'receipt') { final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1800, maxHeight: 1800, imageQuality: 85); if (x != null) await _do('bud_receipt', {'id': '${e['id']}'}, x.path); }
     if (v == 'del' && await sure(context, 'Delete this entry?', 'Delete', text: 'Its receipts are deleted too.')) await _do('bud_entry_delete', {'id': '${e['id']}'});
@@ -269,7 +271,7 @@ class _BudgetPageState extends State<BudgetPage> {
     final c = Theme.of(context).colorScheme, p = _ym.split('-').map(int.parse).toList(), t = _map(_j['total']), i = _n(t['income']), o = _n(t['expense']);
     return Scaffold(
       backgroundColor: pageGrey(context),
-      appBar: AppBar(title: const Text('GoBudget'), actions: [IconButton(tooltip: 'Save the report', icon: const Icon(Icons.ios_share), onPressed: _j.isEmpty ? null : () async { final v = await _export(context, const [('print', Icons.picture_as_pdf_outlined, 'PDF or print'), ('doc', Icons.description_outlined, 'Word'), ('csv', Icons.table_chart_outlined, 'Excel (CSV)')]); if (v != null) _file('budget=$_ym&format=$v'); })]),
+      appBar: AppBar(title: const Text('GoBudget'), actions: [IconButton(tooltip: 'Save the report', icon: const Icon(Icons.ios_share), onPressed: _j.isEmpty ? null : () async { final v = await _export(context, const [('print', Icons.picture_as_pdf_outlined, 'PDF or print'), ('doc', Icons.description_outlined, 'Word'), ('csv', Icons.table_chart_outlined, 'Excel (CSV)')]); if (v != null) _file(context, 'budget=$_ym&format=$v'); })]),
       floatingActionButton: FloatingActionButton.extended(onPressed: _j.isEmpty ? null : () => switch (_tab) { 0 => _entry(false), 1 => _bill(), 2 => _goal(), _ => _debt() }, icon: const Icon(Icons.add), label: Text(const ['Money out', 'Bill', 'Goal', 'Debt'][_tab])),
       body: _j.isEmpty ? _wrong(_error, _load) : Column(children: [
         TopTabs(const [('Money', 0), ('Bills', 0), ('Savings', 0), ('Debts', 0)], _tab, (x) => setState(() => _tab = x)),
@@ -398,7 +400,7 @@ class _ResumePageState extends State<ResumePage> {
     final d = _d, look = _map(d['look']), show = _map(d['show']), pub = _map(_j['public']), photo = '${_j['photo'] ?? ''}', works = _maps(_j['works']), c = Theme.of(context).colorScheme, open = pub['on'] == 1;
     return Scaffold(
       backgroundColor: pageGrey(context),
-      appBar: AppBar(title: const Text('GoResume'), actions: [IconButton(tooltip: 'Save as PDF or Word', icon: const Icon(Icons.ios_share), onPressed: _j['saved'] != true ? null : () async { final v = await _export(context, const [('pdf', Icons.picture_as_pdf_outlined, 'PDF'), ('doc', Icons.description_outlined, 'Word')]); if (v != null) _file('resume=$v'); })]),
+      appBar: AppBar(title: const Text('GoResume'), actions: [IconButton(tooltip: 'Save as PDF or Word', icon: const Icon(Icons.ios_share), onPressed: _j['saved'] != true ? null : () async { final v = await _export(context, const [('pdf', Icons.picture_as_pdf_outlined, 'PDF'), ('doc', Icons.description_outlined, 'Word')]); if (v != null) _file(context, 'resume=$v'); })]),
       floatingActionButton: _tab == 1 && _j.isNotEmpty ? FloatingActionButton.extended(onPressed: () => _work(), icon: const Icon(Icons.add), label: const Text('Work')) : null,
       body: _j.isEmpty ? _wrong(_error, _load) : Column(children: [
         TopTabs([const ('Resume', 0), ('Portfolio', works.length)], _tab, (i) => setState(() => _tab = i)),
@@ -428,14 +430,14 @@ class _ResumePageState extends State<ResumePage> {
             _head('Design'),
             SizedBox(height: 48, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 10), children: [for (final s in _styles) Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ChoiceChip(label: Text(s[1]), selected: look['style'] == s[0], onSelected: (_) => _quick(() async { await _put({'look': {...look, 'style': s[0]}}); return _j; })))])),
             Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 14), child: Wrap(spacing: 10, runSpacing: 10, children: [for (final e in _colors.entries) Semantics(label: e.key, button: true, selected: look['color'] == e.key, child: InkWell(customBorder: const CircleBorder(), onTap: () => _quick(() async { await _put({'look': {...look, 'color': e.key}}); return _j; }), child: Container(width: 34, height: 34, decoration: BoxDecoration(shape: BoxShape.circle, color: e.value, border: Border.all(width: 3, color: look['color'] == e.key ? c.primary : c.outlineVariant)))))])),
-            if (_j['saved'] == true) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 14), child: FilledButton.icon(onPressed: () => _file('resume=view'), icon: const Icon(Icons.visibility_outlined), label: const Text('See my resume'))),
+            if (_j['saved'] == true) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 14), child: FilledButton.icon(onPressed: () => _file(context, 'resume=view'), icon: const Icon(Icons.visibility_outlined), label: const Text('See my resume'))),
           ]),
         ] : [
           _card(context, [
             SwitchListTile(value: open, title: const Text('Public page', style: TextStyle(fontWeight: FontWeight.w700)), subtitle: Text(pub['blocked'] == 1 ? 'Turned off by an admin' : open ? 'Anyone with the link can see it' : 'Only you can see it'), onChanged: _busy ? null : (v) async { if (v && !await sure(context, 'Open your portfolio to the public?', 'Open', text: 'Your name, photo and works can be seen by anyone with the link.')) return; _quick(() => GkApi.notes('res_public', {'on': v ? '1' : '0', 'search': '${pub['search'] ?? 0}'})); }),
             if (open) SwitchListTile(value: pub['search'] == 1, title: const Text('Show in Google'), onChanged: _busy ? null : (v) => _quick(() => GkApi.notes('res_public', {'on': '1', 'search': v ? '1' : '0'}))),
             if (open) for (final (k, t) in const [('phone', 'Show my phone'), ('email', 'Show my email'), ('history', 'Show my work history')]) SwitchListTile(value: show[k] == true, title: Text(t), onChanged: _busy ? null : (v) => _quick(() async { await _put({'show': {...show, k: v}}); return _j; })),
-            if (open) ListTile(leading: const Icon(Icons.open_in_new), title: const Text('See my page'), onTap: () => Native.openWeb('${pub['url']}')),
+            if (open) ListTile(leading: const Icon(Icons.open_in_new), title: const Text('See my page'), onTap: () => Native.push(SitePage(Uri.parse('${pub['url']}').path, title: 'My page'))),
           ]),
           if (works.isEmpty) const Nothing(icon: Icons.photo_library_outlined, title: 'No works yet', text: 'Add your projects with photos, so people see what you can do.'),
           for (final w in works) _card(context, [
