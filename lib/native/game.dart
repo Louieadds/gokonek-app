@@ -7,7 +7,6 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../config.dart';
 import 'api.dart';
-import 'look.dart';
 import 'post.dart';
 import 'widgets.dart';
 import 'extras.dart';

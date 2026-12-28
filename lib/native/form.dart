@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../config.dart';
 import 'api.dart';
 import 'extras.dart';
 import 'pick_map.dart';

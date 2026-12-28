@@ -1772,6 +1772,8 @@ void main() {
     await settle(t);
     expect(find.text('Add a cover'), findsOneWidget);
     await t.scrollUntilVisible(find.text('Excel'), 200);
+    await t.ensureVisible(find.text('Excel'));
+    await settle(t);
     await t.tap(find.text('Excel'));
     await settle(t);
     expect(find.text('Saved in Downloads'), findsOneWidget);
