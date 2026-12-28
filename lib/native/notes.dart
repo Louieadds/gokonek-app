@@ -440,7 +440,7 @@ class _NotePageState extends State<NotePage> {
         ] : [
           IconButton(tooltip: fav ? 'Remove from favorites' : 'Favorite', onPressed: () => _meta({'favorite': fav ? '0' : '1'}), icon: Icon(fav ? Icons.star : Icons.star_border)),
           IconButton(tooltip: 'Remind me', onPressed: _remind, icon: const Icon(Icons.alarm_add_outlined)),
-          PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => switch (v) { 'pin' => _meta({'pinned': pin ? '0' : '1'}), 'simple' => _simple(), 'pdf' => openFile(context, '${AppConfig.site}/content/plugins/gonotes/export.php?note=$_id&format=pdf'), 'archive' => _bulk('archive', 'Archived'), 'board' => _onBoard(), _ => _bulk('trash', 'Moved to the Trash') }, itemBuilder: (_) => [PopupMenuItem(value: 'pin', child: Text(pin ? 'Unpin' : 'Pin to the top')), const PopupMenuItem(value: 'board', child: Text('Put on a board')), const PopupMenuItem(value: 'archive', child: Text('Archive')), if (_rich) const PopupMenuItem(value: 'simple', child: Text('Change to a simple note')), if (_id > 0) const PopupMenuItem(value: 'pdf', child: Text('Save as PDF')), const PopupMenuItem(value: 'trash', child: Text('Move to the Trash'))]),
+          PopupMenuButton<String>(tooltip: 'More', onSelected: (v) => switch (v) { 'pin' => _meta({'pinned': pin ? '0' : '1'}), 'simple' => _simple(), 'pdf' => openDoc(context, '${AppConfig.site}/content/plugins/gonotes/export.php?note=$_id&format=pdf'), 'archive' => _bulk('archive', 'Archived'), 'board' => _onBoard(), _ => _bulk('trash', 'Moved to the Trash') }, itemBuilder: (_) => [PopupMenuItem(value: 'pin', child: Text(pin ? 'Unpin' : 'Pin to the top')), const PopupMenuItem(value: 'board', child: Text('Put on a board')), const PopupMenuItem(value: 'archive', child: Text('Archive')), if (_rich) const PopupMenuItem(value: 'simple', child: Text('Change to a simple note')), if (_id > 0) const PopupMenuItem(value: 'pdf', child: Text('Save as PDF')), const PopupMenuItem(value: 'trash', child: Text('Move to the Trash'))]),
         ]),
         body: !ready
             ? Center(child: _error == null ? const CircularProgressIndicator() : TextButton(onPressed: _load, child: Text(_error!)))
@@ -552,7 +552,7 @@ class _NotesSettingsPageState extends State<NotesSettingsPage> {
                 ]),
                 _box('My data', [
                   ListTile(title: const Text('File storage'), subtitle: Text('${(_used / 1048576).toStringAsFixed(1)} MB used')),
-                  ListTile(title: const Text('Download all my notes'), subtitle: const Text('A ZIP file with your notes and attachments'), trailing: const Icon(Icons.download_outlined), onTap: () => openFile(context, '${AppConfig.site}/content/plugins/gonotes/export.php?all=1&format=zip')),
+                  ListTile(title: const Text('Download all my notes'), subtitle: const Text('A ZIP file with your notes and attachments'), trailing: const Icon(Icons.download_outlined), onTap: () => openDoc(context, '${AppConfig.site}/content/plugins/gonotes/export.php?all=1&format=zip')),
                 ]),
               ]),
       );

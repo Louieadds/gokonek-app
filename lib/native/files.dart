@@ -29,7 +29,7 @@ String fileName(String url, String? disposition, String type) {
 
 /// Opens a file of GoKonek without leaving the app: a picture is shown here; PDF, Word, Excel and the rest go to the
 /// phone's Downloads and open in the member's own reader. The member's sign-in goes only to gokonek.com.
-Future<void> openFile(BuildContext context, String url) async {
+Future<void> openDoc(BuildContext context, String url) async {
   final u = Uri.parse(AppConfig.site).resolve(url);
   if (GkApi.sample != null) return Native.say(context, 'Saved in Downloads');
   Native.say(context, 'Opening the file…');

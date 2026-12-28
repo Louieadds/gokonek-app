@@ -10,6 +10,8 @@ import 'api.dart';
 import 'look.dart';
 import 'post.dart';
 import 'widgets.dart';
+import 'extras.dart';
+import 'share_out.dart';
 
 /// One game. The screen, the best score, the leaderboard and sharing belong to the app; only the game board itself is
 /// the game's own drawing (HTML5), shown without any part of the website around it.
